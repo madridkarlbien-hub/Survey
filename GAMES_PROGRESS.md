@@ -19,7 +19,7 @@ Draft original anime-style fighters on a budget, watch them fight. Synergy beats
 Design: 8 fights, 3 lives, shop of 5, two copies merge into a stronger form. Every fighter has an element and a trope
 (Bida, Karibal, Sensei, Kalasag, Pilyo) that give team bonuses. Fights are automatic and have no dice. Look: black and white
 manga page, one colour per element, cut-in panels for special moves.
-- [ ] logic.js with bots that prove synergy beats random picks
-- [ ] Art and page
-- [ ] Browser test
-- [ ] Private artifact created (link here)
+- [x] logic.js with bots that prove synergy beats random picks
+- [x] Art and page
+- [x] Browser test
+- [x] Private artifact created https://claude.ai/artifact/1GMzCqECWSQNrVCBA9icUs
