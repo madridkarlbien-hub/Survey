@@ -13,6 +13,7 @@
   - Keep a warm, conversational tone
   - Include caveats when they matter; flag only real risks and errors
   - Author every generated file under the name **Karl Bien Madrid**
+  - **Reply in English** (Karl writes in Taglish or Tagalog, but finds Tagalog replies harder to read)
 
 ## Project
 | Item | Detail |
@@ -46,7 +47,7 @@
 | Dev machine | Windows company laptop for now; project moves to a personal laptop later (Karl owns the Godot/GitHub accounts) |
 | Renderer | Compatibility (light on older laptop GPUs) |
 | Camera | **Straight top-down, like Vampire Survivors** (not Hades' angled 3/4 view) |
-| Graphics | **2D, Hades-like** (decided 2026-10-21; 3D rejected for art-pipeline, laptop and token cost). Finish gameplay with placeholders first, then a 2D art pass (sprites, lighting, glow, particles) |
+| Graphics | **Moving to 3D, top-down, painterly like Hades** (decided 2026-12-22 after Karl played: the 2D single-image sprites looked like "a stickman with a picture"). Step 1: a 3D test room (`prototype3d/`) with CC0 KayKit stand-in characters, for Karl to judge. Karl's own creatures later become rigged 3D models (image-to-3D costs ~47.5 Higgsfield credits each; Karl's account had 10) |
 | Constraint | The build approach should not use a lot of tokens |
 
 ## Rules for Claude (token-efficient workflow)
@@ -97,6 +98,7 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 | `scenes/ui/icons.gd` | 42 hand-drawn vector icons (one style); data files name their `icon` |
 | `scenes/ui/choice_card.gd`, `icon_row.gd`, `hud_art.gd` | Illustrated cards (boons, upgrades, heroes), icon rows, the drawn in-run HUD |
 | `shaders/` | `ground` (painted noise floor), `sprite_fx` (outline, rim, flash, dissolve), `vignette` |
+| `prototype3d/` | 3D test room: `toon`/`outline`/`ground`/`ring` shaders, `Look3D` (toon materials, leaf meshes), `Actor3D` (KayKit model + AnimationTree: idle/run blend, upper-body attack layer, full-body action layer), `Hero3D`, `Corrupted3D`, `proto_room` (forest clearing, palms, bananas, stone circle with Baybayin, braziers, cutaway trees, waves, HUD). Models in `prototype3d/models/` are CC0 KayKit (Kay Lousberg). Screenshot bot: `tools/proto3d_shot.gd` (software rendering is ~5 fps, keep runs short) |
 
 **Collision layers:** 1 = world/walls/obstacles, 2 = player, 3 = enemies (bit value 4).
 
@@ -110,7 +112,8 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 8. [x] Game feel (dash, juice, audio, lighting, biomes), 8 heroes, run variety (acts, bosses, store, relics, omens, Lagim), menus, web build, playtest bot balance pass
 9. [x] Boon rarities + duo boons, deity dialogue, first-run tips, low-effects setting, Bakunawa boss art
 10. [x] Visual overhaul: fonts/theme, icons, cards, drawn HUD, painted rooms, props, hub, title, sprite shaders, attack VFX, scene fades
-11. [ ] Next ideas: achievements/codex, more events/relics, real sound pass, Steam build
+11. [~] 3D conversion: test room done (title screen -> "3D Test Room"); waiting for Karl's verdict before converting the whole game
+12. [ ] Next ideas: achievements/codex, more events/relics, real sound pass, Steam build
 
 ## Balance Notes (from bot runs, not a human)
 - Bot win rate at Lagim 0 is about 70% (melee heroes lower). Reyna ng Gabi (room 10) is the mid-run wall. Humans will differ
