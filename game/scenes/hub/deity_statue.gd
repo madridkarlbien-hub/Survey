@@ -49,9 +49,35 @@ func _process(delta: float) -> void:
 			greeting = ""
 	_bubble_alpha = move_toward(_bubble_alpha, 1.0 if near else 0.0, delta * 3.0)
 	_bubble.modulate.a = _bubble_alpha
+	queue_redraw()
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, RADIUS + 10.0, Color(deity.color, 0.15))
-	draw_circle(Vector2.ZERO, RADIUS, deity.color.darkened(0.35))
-	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 32, deity.color, 3.0)
+	# A carved octagonal pedestal; the deity's sigil floats above it in a
+	# beam of their light.
+	var t := Time.get_ticks_msec() / 1000.0 + position.x * 0.01
+	var ink := Color(0.05, 0.03, 0.08)
+	draw_set_transform(Vector2(6, 12), 0.0, Vector2(1, 0.45))
+	draw_circle(Vector2.ZERO, RADIUS + 18.0, Color(0, 0, 0, 0.4))
+	draw_set_transform(Vector2.ZERO)
+	var octagon := PackedVector2Array()
+	for k in 8:
+		var a := TAU * k / 8.0 + PI / 8.0
+		octagon.append(Vector2(cos(a), sin(a) * 0.6) * (RADIUS + 8.0))
+	var top := PackedVector2Array()
+	for p in octagon:
+		top.append(p + Vector2(0, -14))
+	draw_colored_polygon(octagon, Color(0.32, 0.29, 0.42))
+	draw_colored_polygon(top, Color(0.55, 0.52, 0.68))
+	draw_polyline(_closed(top), Color(deity.color, 0.9), 2.0, true)
+	draw_polyline(_closed(octagon), ink, 2.0, true)
+	var beam := PackedVector2Array([Vector2(-22, -14), Vector2(-12, -110), Vector2(12, -110), Vector2(22, -14)])
+	draw_colored_polygon(beam, Color(deity.color, 0.07 + 0.03 * sin(t * 2.0)))
+	var bob := sin(t * 1.8) * 6.0
+	Icons.medallion(self, deity.icon, Vector2(0, -74 + bob), 26.0, deity.color, 0.7 + 0.3 * sin(t * 3.0))
+
+
+static func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	var copy := points.duplicate()
+	copy.append(points[0])
+	return copy

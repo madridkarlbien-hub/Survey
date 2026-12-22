@@ -15,6 +15,10 @@ var tag := ""
 var body := ""
 ## 0 Common, 1 Rare, 2 Epic, 3 Duo / Legendary: more ornament and glow.
 var tier := 0
+## Optional: a character portrait drawn in place of the medallion icon.
+var portrait: Texture2D
+var card_size := SIZE
+var locked := false
 
 var _hover := 0.0
 var _time := 0.0
@@ -30,7 +34,7 @@ func setup(new_title: String, new_tag: String, new_body: String, new_icon: Strin
 	icon_name = new_icon
 	accent = color
 	tier = new_tier
-	custom_minimum_size = SIZE
+	custom_minimum_size = card_size
 	flat = true
 	text = ""
 	focus_mode = Control.FOCUS_ALL
@@ -41,7 +45,7 @@ func setup(new_title: String, new_tag: String, new_body: String, new_icon: Strin
 
 ## Fly in from below, one after another.
 func deal(delay: float) -> void:
-	pivot_offset = SIZE / 2.0
+	pivot_offset = card_size / 2.0
 	modulate.a = 0.0
 	scale = Vector2(0.8, 0.8)
 	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -58,7 +62,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var lift := -10.0 * _hover
-	var rect := Rect2(Vector2(0, lift), SIZE)
+	var rect := Rect2(Vector2(0, lift), card_size)
 	var glow := 0.25 * tier + 0.6 * _hover
 	if glow > 0.0:
 		for i in 4:
@@ -73,7 +77,7 @@ func _draw() -> void:
 		colors.append(top.lerp(bottom, clampf((p.y - rect.position.y) / rect.size.y, 0.0, 1.0)))
 	draw_polygon(shape, colors)
 	# Header band behind the medallion, with a faint sunburst.
-	var center := rect.position + Vector2(SIZE.x / 2.0, 92)
+	var center := rect.position + Vector2(card_size.x / 2.0, 74 if portrait else 92)
 	for i in 16:
 		var a := TAU * i / 16.0 + _time * (0.15 + 0.1 * tier)
 		draw_line(center, center + Vector2(cos(a), sin(a)) * 110.0, Color(accent, 0.05 + 0.03 * tier), 6.0)
@@ -82,21 +86,32 @@ func _draw() -> void:
 	draw_polyline(_closed(shape), border, 2.5 + tier * 0.5, true)
 	draw_polyline(_closed(_rounded_points(rect.grow(-8.0), 9.0)), Color(border, 0.35), 1.2, true)
 	for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-		_curl(rect.position + Vector2(14 + corner.x * (SIZE.x - 28), 14 + corner.y * (SIZE.y - 28)), corner, border)
+		_curl(rect.position + Vector2(14 + corner.x * (card_size.x - 28), 14 + corner.y * (card_size.y - 28)), corner, border)
 	# A small diamond on the top and bottom edges.
 	for y in [rect.position.y, rect.end.y]:
-		var d := Vector2(rect.position.x + SIZE.x / 2.0, y)
+		var d := Vector2(rect.position.x + card_size.x / 2.0, y)
 		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -7), d + Vector2(7, 0), d + Vector2(0, 7), d + Vector2(-7, 0)]), border)
-	Icons.medallion(self, icon_name, center, 52.0 + 3.0 * _hover, accent, 0.6 + _hover)
+	if portrait:
+		var room := minf(card_size.x - 50.0, 120.0)
+		var scale_to := room / maxf(portrait.get_width(), portrait.get_height())
+		var tex_size := Vector2(portrait.get_width(), portrait.get_height()) * scale_to * (1.0 + 0.05 * _hover)
+		draw_circle(center, room * 0.48, Color(accent, 0.1))
+		draw_texture_rect(portrait, Rect2(center - tex_size / 2.0 + Vector2(0, -4), tex_size), false,
+				Color(0.15, 0.13, 0.2) if locked else Color.WHITE)
+		if locked:
+			Icons.medallion(self, "question", center + Vector2(0, 10), 20.0, accent, 0.4)
+	else:
+		Icons.medallion(self, icon_name, center, 52.0 + 3.0 * _hover, accent, 0.6 + _hover)
 	# Text.
-	var width := SIZE.x - 32.0
-	var y := rect.position.y + 172.0
+	var width := card_size.x - 32.0
+	var y := center.y + (72.0 if portrait else 80.0)
 	draw_multiline_string(_title_font, Vector2(rect.position.x + 16, y), title, HORIZONTAL_ALIGNMENT_CENTER, width, 23, 2, Color(1, 0.95, 0.85))
 	y += 26.0 * _lines(_title_font, title, width, 23, 2) + 4.0
 	if tag != "":
-		draw_string(_tag_font, Vector2(rect.position.x + 16, y), tag.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width, 13, accent.lerp(Color.WHITE, 0.3))
+		var tag_size := 13 if tag.length() < 22 else 11
+		draw_string(_tag_font, Vector2(rect.position.x + 12, y), tag.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width + 8, tag_size, accent.lerp(Color.WHITE, 0.3))
 		y += 10.0
-	var sep := rect.position.x + SIZE.x / 2.0
+	var sep := rect.position.x + card_size.x / 2.0
 	draw_line(Vector2(sep - 40, y), Vector2(sep + 40, y), Color(accent, 0.5), 1.0)
 	y += 24.0
 	draw_multiline_string(_body_font, Vector2(rect.position.x + 16, y), body, HORIZONTAL_ALIGNMENT_CENTER, width, 17, 6, Color(0.9, 0.87, 0.82))

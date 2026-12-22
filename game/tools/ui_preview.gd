@@ -34,6 +34,18 @@ func _ready() -> void:
 	room.choice_menu.close()
 	await _frames(30)
 	await _shot("ui_hud")
+	RunState.end_run()
+	get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")
+	await _frames(20)
+	var hub := get_tree().current_scene
+	SaveData.diwa = 70
+	hub.get_node("HeroMenu").open()
+	await _shot("ui_heroes")
+	hub.get_node("HeroMenu").close()
+	hub.get_node("ShrineMenu").open()
+	await _shot("ui_shrine")
+	hub.get_node("ShrineMenu").close()
+	await _shot("ui_hub")
 	get_tree().quit()
 
 

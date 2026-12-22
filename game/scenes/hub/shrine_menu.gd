@@ -4,6 +4,9 @@ extends CanvasLayer
 ## Bathala's shrine: spend Diwa on permanent upgrades. Pauses the hub while open.
 ## Choose with the mouse, arrow keys + Enter, or a gamepad; Esc closes.
 
+const ICONS := {"max_health": "heart", "attack_damage": "sword", "move_speed": "wind", "room_clear_heal": "drop",
+		"diwa_chance": "gem", "second_life": "egg"}
+
 @onready var _diwa_label: Label = %DiwaLabel
 @onready var _list: VBoxContainer = %Upgrades
 @onready var _leave_button: Button = %Leave
@@ -43,13 +46,11 @@ func _refresh(focus_index: int) -> void:
 		var level: int = SaveData.level_of(upgrade.effect)
 		var cost: int = SaveData.next_cost(upgrade)
 		var price := "MAX" if cost < 0 else "%d Diwa" % cost
-		var button := Button.new()
-		button.text = "%s   Lv %d/%d   %s   [%s]" % [
-			upgrade.display_name, level, upgrade.max_level(), upgrade.description, price]
+		var pips := "◆".repeat(level) + "◇".repeat(upgrade.max_level() - level)
+		var button := IconRow.new().setup("%s   %s   %s   [%s]" % [
+			upgrade.display_name, pips, upgrade.description, price], ICONS.get(upgrade.effect, "star"), Color(1, 0.85, 0.45))
 		button.disabled = not SaveData.can_buy(upgrade)
-		button.custom_minimum_size = Vector2(900, 52)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 19)
+		button.custom_minimum_size = Vector2(940, 58)
 		button.pressed.connect(buy.bind(i))
 		_list.add_child(button)
 	var focus: Control = _list.get_child(focus_index)

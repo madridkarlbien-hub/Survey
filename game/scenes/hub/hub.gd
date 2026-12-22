@@ -134,10 +134,46 @@ func _draw() -> void:
 	var half := ROOM_SIZE / 2.0
 	draw_rect(Rect2(-half - Vector2.ONE * 200.0, ROOM_SIZE + Vector2.ONE * 400.0), WALL_COLOR.darkened(0.5))
 	draw_rect(Rect2(-half, ROOM_SIZE), FLOOR_COLOR)
-	# Placeholder art: faint golden rings around the shrine, and scattered stars.
-	for ring in range(1, 8):
-		draw_arc(_bathala.position, ring * 90.0, 0.0, TAU, 64, PATTERN_COLOR, 2.0)
+	# Night-sky marble: big tiles, a golden mandala around Bathala's shrine,
+	# inlaid paths to the altar and the gate, stars, and a border of clouds.
+	var tile := 100.0
+	var x := -half.x
+	while x <= half.x:
+		draw_line(Vector2(x, -half.y), Vector2(x, half.y), Color(1, 1, 1, 0.035), 2.0)
+		x += tile
+	var y := -half.y
+	while y <= half.y:
+		draw_line(Vector2(-half.x, y), Vector2(half.x, y), Color(1, 1, 1, 0.035), 2.0)
+		y += tile
+	var gold := Color(1.0, 0.82, 0.4)
+	var center := _bathala.position
+	for ring in [70.0, 150.0, 240.0, 330.0]:
+		draw_arc(center, ring, 0.0, TAU, 96, Color(gold, 0.16), 3.0)
+	for k in 16:
+		var a := TAU * k / 16.0
+		draw_line(center + Vector2(cos(a), sin(a)) * 150.0, center + Vector2(cos(a), sin(a)) * 240.0, Color(gold, 0.1), 2.0)
+		var tip := center + Vector2(cos(a), sin(a)) * 330.0
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -8), tip + Vector2(8, 0), tip + Vector2(0, 8), tip + Vector2(-8, 0)]), Color(gold, 0.25))
+	for target in [_altar.position, _gate.position]:
+		draw_line(center, target, Color(gold, 0.1), 26.0)
+		draw_line(center, target, Color(gold, 0.18), 2.0)
 	for star in _stars:
-		draw_circle(star, 1.5, Color(1, 1, 1, 0.5))
+		draw_circle(star, 1.5, Color(1, 1, 1, 0.45))
 	for rect in _wall_rects:
-		draw_rect(rect, WALL_COLOR)
+		draw_rect(rect, WALL_COLOR.darkened(0.3))
+	# Clouds along the edges hide the walls.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for side in 4:
+		var length := ROOM_SIZE.x if side < 2 else ROOM_SIZE.y
+		var count := int(length / 60.0) + 2
+		for k in count:
+			var along := -length / 2.0 + k * 60.0
+			var out := rng.randf_range(-10, 20)
+			var at := Vector2(along, -half.y - out) if side == 0 else Vector2(along, half.y + out) if side == 1 \
+					else Vector2(-half.x - out, along) if side == 2 else Vector2(half.x + out, along)
+			var r := rng.randf_range(40, 62)
+			draw_circle(at + Vector2(4, 8), r, Color(0.08, 0.06, 0.14))
+			draw_circle(at, r, Color(0.24, 0.21, 0.38))
+			draw_circle(at + Vector2(-r * 0.25, -r * 0.3), r * 0.6, Color(0.32, 0.29, 0.5))
+			draw_arc(at + Vector2(-r * 0.25, -r * 0.3), r * 0.6, PI * 1.1, PI * 1.6, 10, Color(0.6, 0.55, 0.85, 0.5), 2.0)

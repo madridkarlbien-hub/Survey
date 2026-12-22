@@ -91,43 +91,53 @@ func _input(event: InputEvent) -> void:
 
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	# The corrupted Bakunawa looms behind the moon.
+	# Right side: the corrupted Bakunawa coiled around the last moon (drawn in
+	# _draw), with the serpent art on top.
 	var serpent := TextureRect.new()
 	serpent.texture = load("res://art/enemies/bakunawa.png")
-	serpent.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	serpent.position = Vector2(150, 20)
-	serpent.size = Vector2(330, 470)
+	serpent.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	serpent.position = Vector2(-560, -330)
+	serpent.size = Vector2(470, 660)
 	serpent.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	serpent.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	serpent.modulate = Color(1, 1, 1, 0.55)
 	serpent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(serpent)
+	# Left side: the logo and the menu.
+	var logo := VBoxContainer.new()
+	logo.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	logo.position = Vector2(110, -250)
+	logo.size = Vector2(520, 0)
+	logo.add_theme_constant_override("separation", 0)
+	add_child(logo)
+	var baybayin := Label.new()
+	baybayin.text = "ᜀᜎᜋᜆ᜔"
+	baybayin.add_theme_font_override("font", load("res://fonts/NotoSansTagalog-Regular.ttf"))
+	baybayin.add_theme_font_size_override("font_size", 34)
+	baybayin.add_theme_color_override("font_color", Color(0.9, 0.3, 0.35))
+	logo.add_child(baybayin)
 	var title := Label.new()
 	title.text = "ALAMAT"
-	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	title.position = Vector2(-300, 250)
-	title.size = Vector2(600, 90)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 84)
+	title.add_theme_font_override("font", load("res://fonts/AlegreyaSC-Black.ttf"))
+	title.add_theme_font_size_override("font_size", 112)
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
-	title.add_theme_color_override("font_outline_color", Color(0.15, 0.05, 0.1))
-	title.add_theme_constant_override("outline_size", 14)
-	add_child(title)
+	title.add_theme_color_override("font_outline_color", Color(0.2, 0.05, 0.08))
+	title.add_theme_constant_override("outline_size", 16)
+	title.add_theme_color_override("font_shadow_color", Color(0.9, 0.2, 0.25, 0.35))
+	title.add_theme_constant_override("shadow_offset_y", 6)
+	logo.add_child(title)
 	var subtitle := Label.new()
 	subtitle.text = "Gabi ng Bakunawa"
-	subtitle.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	subtitle.position = Vector2(-300, 346)
-	subtitle.size = Vector2(600, 40)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 28)
+	subtitle.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Italic.ttf"))
+	subtitle.add_theme_font_size_override("font_size", 32)
 	subtitle.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
-	add_child(subtitle)
+	logo.add_child(subtitle)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 36)
+	logo.add_child(spacer)
 	_buttons = VBoxContainer.new()
-	_buttons.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_buttons.position = Vector2(-130, 410)
-	_buttons.size = Vector2(260, 0)
 	_buttons.add_theme_constant_override("separation", 10)
-	add_child(_buttons)
+	_buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	logo.add_child(_buttons)
 	_add_button("Play", play)
 	_add_button("Settings", func() -> void: _settings.open())
 	_add_button("Credits", _show_credits)
@@ -138,15 +148,15 @@ func _build() -> void:
 	_story_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_story_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_story_label.offset_top = 300
-	_story_label.add_theme_font_size_override("font_size", 26)
+	_story_label.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Italic.ttf"))
+	_story_label.add_theme_font_size_override("font_size", 30)
 	_story_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_story_label.add_theme_constant_override("outline_size", 8)
+	_story_label.add_theme_constant_override("outline_size", 10)
 	_story_label.hide()
 	add_child(_story_label)
 	_hint = Label.new()
 	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position = Vector2(-400, -50)
+	_hint.position = Vector2(-400, -44)
 	_hint.size = Vector2(800, 30)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_font_size_override("font_size", 16)
@@ -158,8 +168,8 @@ func _build() -> void:
 func _add_button(text: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(260, 50)
-	button.add_theme_font_size_override("font_size", 22)
+	button.custom_minimum_size = Vector2(300, 52)
+	button.add_theme_font_size_override("font_size", 24)
 	button.pressed.connect(action)
 	button.focus_entered.connect(func() -> void: Fx.play("click", 0.05, -12.0))
 	_buttons.add_child(button)
@@ -177,21 +187,33 @@ func _show_credits() -> void:
 
 func _draw() -> void:
 	var view := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view), Color("0d0a14"))
+	# Sky: a deep gradient with a red haze near the horizon.
+	var sky := PackedColorArray([Color("0b0812"), Color("0b0812"), Color("2a0d1a"), Color("2a0d1a")])
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(view.x, 0), view, Vector2(0, view.y)]), sky)
 	for star in _stars:
 		var twinkle := 0.5 + 0.5 * sin(_time * star.z * 2.0 + star.x * 40.0)
-		draw_circle(Vector2(star.x * view.x, star.y * view.y * 0.8), star.z, Color(1, 1, 1, 0.3 + 0.5 * twinkle))
-	# The last moon, with the Bakunawa's shadow creeping across it.
-	var moon := Vector2(view.x / 2.0, 150)
-	draw_circle(moon, 110.0, Color(0.95, 0.9, 0.75, 0.08))
-	draw_circle(moon, 80.0, Color(0.96, 0.92, 0.78))
-	draw_circle(moon + Vector2(-22, -14), 14.0, Color(0.88, 0.84, 0.7))
-	draw_circle(moon + Vector2(18, 20), 9.0, Color(0.88, 0.84, 0.7))
-	var bite := 40.0 + 15.0 * sin(_time * 0.4)
-	draw_circle(moon + Vector2(bite, -6), 78.0, Color("0d0a14"))
-	# Serpent coils on the horizon.
-	for i in 30:
-		var x := view.x * (i / 29.0)
-		var y := view.y - 90.0 + sin(_time * 0.8 + i * 0.5) * 18.0
-		draw_circle(Vector2(x, y), 34.0 + sin(i * 0.7) * 8.0, Color(0.12, 0.16, 0.3))
-		draw_arc(Vector2(x, y), 30.0, PI * 1.1, PI * 1.9, 8, Color(0.9, 0.15, 0.25, 0.5), 2.0)
+		draw_circle(Vector2(star.x * view.x, star.y * view.y * 0.85), star.z, Color(1, 1, 1, 0.25 + 0.5 * twinkle))
+	# The last moon behind the serpent, a shadow biting into it.
+	var moon := Vector2(view.x - 560, 190)
+	for k in 5:
+		draw_circle(moon, 150.0 + k * 26.0, Color(0.95, 0.5, 0.45, 0.05))
+	draw_circle(moon, 140.0, Color(0.97, 0.9, 0.78))
+	draw_circle(moon + Vector2(-40, -26), 22.0, Color(0.9, 0.82, 0.7))
+	draw_circle(moon + Vector2(34, 40), 15.0, Color(0.9, 0.82, 0.7))
+	draw_circle(moon + Vector2(-10, 60), 10.0, Color(0.9, 0.82, 0.7))
+	var bite := 70.0 + 20.0 * sin(_time * 0.35)
+	draw_circle(moon + Vector2(bite, -16), 132.0, Color(0.11, 0.05, 0.1, 0.94))
+	# Waves of the sea along the bottom, rolling.
+	for row in 3:
+		var y0 := view.y - 70.0 + row * 26.0
+		var color := Color(0.08, 0.1, 0.2).lerp(Color(0.04, 0.04, 0.08), row / 2.0)
+		var pts := PackedVector2Array([Vector2(0, view.y)])
+		for k in 41:
+			var x := view.x * k / 40.0
+			pts.append(Vector2(x, y0 + sin(_time * (0.8 + row * 0.3) + k * 0.6 + row) * 10.0))
+		pts.append(view)
+		draw_colored_polygon(pts, color)
+		for k in 20:
+			var x := fmod(k * 97.0 + _time * (20.0 + row * 10.0), view.x)
+			var y := y0 + sin(_time * (0.8 + row * 0.3) + x / view.x * 40.0 * 0.6 + row) * 10.0
+			draw_arc(Vector2(x, y + 6), 10.0, PI * 1.15, PI * 1.85, 6, Color(0.9, 0.25, 0.3, 0.35), 2.0)

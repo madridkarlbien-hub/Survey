@@ -33,6 +33,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2(8, 10), 0.0, Vector2(1, 0.5))
 	draw_circle(Vector2.ZERO, RADIUS + 8.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
-	draw_circle(Vector2.ZERO, RADIUS, Color("5d567a"))
-	draw_circle(Vector2.ZERO, RADIUS - 8.0, Color("7a73a0"))
-	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 40, Color(1, 0.85, 0.45, 0.8), 3.0)
+	# A round stone altar ringed with gold, with three steps.
+	for k in 3:
+		var r := RADIUS + 14.0 - k * 7.0
+		draw_set_transform(Vector2(0, -k * 5.0), 0.0, Vector2(1, 0.6))
+		draw_circle(Vector2.ZERO, r + 2.0, Color(0.05, 0.03, 0.08))
+		draw_circle(Vector2.ZERO, r, Color(0.36, 0.33, 0.48).lightened(k * 0.1))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(1, 0.85, 0.45, 0.5 + k * 0.2), 2.0)
+	draw_set_transform(Vector2.ZERO)

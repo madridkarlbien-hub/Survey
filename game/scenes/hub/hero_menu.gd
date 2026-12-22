@@ -13,6 +13,7 @@ var heroes: Array[CharacterData] = []
 var _buttons: Array[Button] = []
 var _detail: Label
 var _title: Label
+var _grid: GridContainer
 
 
 func _ready() -> void:
@@ -56,7 +57,7 @@ func choose(index: int) -> bool:
 
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
+	dim.color = Color(0.03, 0.02, 0.06, 0.8)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()
@@ -73,29 +74,16 @@ func _build() -> void:
 	margin.add_child(layout)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.theme_type_variation = &"TitleLabel"
 	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
 	layout.add_child(_title)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	layout.add_child(grid)
-	for i in heroes.size():
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(190, 150)
-		button.icon = heroes[i].sprite
-		button.expand_icon = true
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_font_size_override("font_size", 16)
-		button.pressed.connect(choose.bind(i))
-		button.focus_entered.connect(_show_detail.bind(i))
-		button.mouse_entered.connect(_show_detail.bind(i))
-		grid.add_child(button)
-		_buttons.append(button)
+	_grid = GridContainer.new()
+	_grid.columns = 4
+	_grid.add_theme_constant_override("h_separation", 18)
+	_grid.add_theme_constant_override("v_separation", 16)
+	layout.add_child(_grid)
 	_detail = Label.new()
-	_detail.custom_minimum_size = Vector2(790, 96)
+	_detail.custom_minimum_size = Vector2(820, 96)
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.add_theme_font_size_override("font_size", 17)
 	layout.add_child(_detail)
@@ -108,13 +96,27 @@ func _build() -> void:
 
 func _refresh() -> void:
 	_title.text = "Dambana ng mga Bayani  -  Altar of Heroes      Diwa: %d" % SaveData.diwa
+	for old in _grid.get_children():
+		_grid.remove_child(old)
+		old.queue_free()
+	_buttons.clear()
 	for i in heroes.size():
 		var hero := heroes[i]
 		var unlocked := SaveData.is_hero_unlocked(hero)
 		var picked: bool = HERO_KEYS[i] == SaveData.selected_hero
-		_buttons[i].text = hero.display_name + ("  (playing)" if picked else "") if unlocked \
-				else "%s  -  %d Diwa" % [hero.display_name, hero.unlock_cost]
-		_buttons[i].modulate = Color.WHITE if unlocked else Color(0.55, 0.55, 0.65)
+		var card := ChoiceCard.new()
+		card.card_size = Vector2(190, 212)
+		card.portrait = hero.sprite
+		card.locked = not unlocked
+		var tag := "Playing" if picked else hero.title if unlocked else "%d Diwa to free" % hero.unlock_cost
+		var color := Color(1, 0.85, 0.45) if picked else hero.color if unlocked else Color(0.55, 0.5, 0.65)
+		card.setup(hero.display_name, tag, "", "", color, 2 if picked else 0)
+		card.pressed.connect(choose.bind(i))
+		card.focus_entered.connect(_show_detail.bind(i))
+		card.mouse_entered.connect(_show_detail.bind(i))
+		_grid.add_child(card)
+		card.deal(0.03 * i)
+		_buttons.append(card)
 
 
 func _show_detail(index: int) -> void:
