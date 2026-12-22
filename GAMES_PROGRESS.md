@@ -8,14 +8,18 @@ Author: Karl Bien Madrid. Built in order. Check a step off only when it is pushe
 - [x] Browser test (desktop and phone), full case played
 - [x] Private artifact created https://claude.ai/artifact/W2mdwDtraP2HmzKEqvj4CL
 
-## 2. Couch game for two (folder: couch/)
+## 2. Bayanihan o Kanya-kanya, the couch game for two (folder: couch/)
 Quick rounds of co-op and betrayal for two people on one keyboard or phone.
-- [ ] Design and build
-- [ ] Browser test
-- [ ] Private artifact created (link here)
+- [x] Design and build
+- [x] Browser test
+- [x] Private artifact created https://claude.ai/artifact/GwoofHYXDYDxA3ZqyEdzoL
 
-## 3. Anime draft battle (folder: draft/)
+## 3. Tournament Arc, the anime draft battle (folder: draft/)
 Draft original anime-style fighters on a budget, watch them fight. Synergy beats luck. About 10 minutes a run.
-- [ ] Design and build
+Design: 8 fights, 3 lives, shop of 5, two copies merge into a stronger form. Every fighter has an element and a trope
+(Bida, Karibal, Sensei, Kalasag, Pilyo) that give team bonuses. Fights are automatic and have no dice. Look: black and white
+manga page, one colour per element, cut-in panels for special moves.
+- [ ] logic.js with bots that prove synergy beats random picks
+- [ ] Art and page
 - [ ] Browser test
 - [ ] Private artifact created (link here)
