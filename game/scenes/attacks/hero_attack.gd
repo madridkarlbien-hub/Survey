@@ -486,30 +486,83 @@ func _draw() -> void:
 		var radius := orbit_radius()
 		for i in count:
 			var angle := _orbit_angle + TAU * i / count
+			# A fading trail behind each blade, then the blade itself.
+			for k in 4:
+				var back := angle - 0.12 * (k + 1)
+				_slash(Vector2.ZERO, radius, back + PI / 2.0 - 0.5, 0.18, BLADE_REACH * 0.5, Color(stats.color, 0.18 - k * 0.04))
 			var at := Vector2.RIGHT.rotated(angle) * radius
-			draw_circle(at, BLADE_REACH * 0.9, Color(stats.color, 0.25))
-			draw_arc(at, BLADE_REACH * 0.7, angle - 1.2, angle + 1.2, 10, stats.color, 5.0)
+			draw_circle(at, BLADE_REACH * 0.8, Color(stats.color, 0.12))
+			_slash(at, BLADE_REACH * 0.75, angle + PI / 2.0, 1.1, 9.0, stats.color)
+			_slash(at, BLADE_REACH * 0.75, angle + PI / 2.0, 0.8, 3.0, Color(1, 1, 1, 0.8))
 	for effect in _effects:
 		var progress: float = 1.0 - effect.time / effect.max_time
 		var color: Color = effect.color
 		var alpha := 1.0 - progress
 		match effect.kind:
 			"ring", "special_ring":
-				draw_arc(effect.pos, effect.radius * progress, 0.0, TAU, 64, Color(color, alpha), 6.0 if effect.kind == "ring" else 10.0)
+				# A shockwave: a soft filled disc, a bright leading edge and dust.
+				var r: float = effect.radius * (1.0 - pow(1.0 - progress, 2.5))
+				var thick := 14.0 if effect.kind == "ring" else 22.0
+				draw_circle(effect.pos, r, Color(color, alpha * 0.10))
+				draw_arc(effect.pos, maxf(r - thick * 0.5, 1.0), 0.0, TAU, 72, Color(color, alpha * 0.45), thick)
+				draw_arc(effect.pos, r, 0.0, TAU, 72, Color(color.lerp(Color.WHITE, 0.6), alpha), 3.0)
+				for k in 12:
+					var a := TAU * k / 12.0 + float(effect.radius)
+					var p: Vector2 = effect.pos + Vector2(cos(a), sin(a)) * r * (0.85 + 0.1 * sin(k * 3.7))
+					draw_circle(p, 3.0 * alpha + 1.0, Color(color.lightened(0.3), alpha * 0.7))
 			"bite":
+				# Three claw slashes.
 				var angle: float = effect.dir.angle()
 				for k in 3:
-					draw_arc(Vector2.ZERO, effect.radius * (0.55 + 0.18 * k), angle - 0.7, angle + 0.7, 12, Color(color, alpha), 4.0)
+					var offset := (k - 1) * 0.28
+					_slash(Vector2.ZERO, effect.radius * (0.6 + 0.12 * k), angle + offset, 0.9, 10.0 * alpha + 2.0, Color(color, alpha))
+					_slash(Vector2.ZERO, effect.radius * (0.6 + 0.12 * k), angle + offset, 0.7, 3.0 * alpha + 1.0, Color(1, 1, 1, alpha))
 			"wave":
 				var angle: float = effect.dir.angle()
-				draw_arc(Vector2.ZERO, effect.radius * (0.3 + 0.7 * progress), angle - 0.95, angle + 0.95, 20, Color(0.5, 0.8, 1.0, alpha), 10.0)
-				draw_arc(Vector2.ZERO, effect.radius * (0.2 + 0.6 * progress), angle - 0.8, angle + 0.8, 20, Color(1, 1, 1, alpha * 0.6), 4.0)
+				var r: float = effect.radius * (0.3 + 0.7 * progress)
+				_slash(Vector2.ZERO, r, angle, 1.9, 26.0 * alpha + 6.0, Color(0.3, 0.6, 0.95, alpha * 0.8))
+				_slash(Vector2.ZERO, r + 6.0, angle, 1.6, 8.0 * alpha + 2.0, Color(0.85, 0.95, 1.0, alpha))
+				for k in 7:
+					var a := angle - 0.8 + k * 0.27
+					draw_circle(Vector2(cos(a), sin(a)) * (r + 14.0 + sin(k * 2.0) * 6.0), 3.0 * alpha + 1.0, Color(1, 1, 1, alpha * 0.8))
 			"beam":
-				draw_line(Vector2.ZERO, effect.dir * effect.radius, Color(color, alpha * 0.4), 26.0)
-				draw_line(Vector2.ZERO, effect.dir * effect.radius, Color(1, 1, 1, alpha), 6.0)
+				var dir: Vector2 = effect.dir
+				var side := Vector2(-dir.y, dir.x)
+				var length: float = effect.radius
+				var width := 22.0 * alpha + 4.0
+				draw_colored_polygon(PackedVector2Array([side * width * 0.3, dir * length + side * width, dir * length - side * width, -side * width * 0.3]), Color(color, alpha * 0.35))
+				draw_colored_polygon(PackedVector2Array([side * 3.0, dir * length + side * width * 0.3, dir * length - side * width * 0.3, -side * 3.0]), Color(1, 1, 1, alpha))
+				for k in 6:
+					var t := fmod(k * 0.17 + progress * 0.8, 1.0)
+					draw_circle(dir * length * t + side * sin(k * 5.0) * width * 0.6, 2.5, Color(color.lightened(0.5), alpha))
 	if _bolt_time_left > 0.0:
 		for bolt in _bolts:
 			var points := PackedVector2Array()
-			for point in bolt:
-				points.append(to_local(point))
+			for n in bolt.size():
+				var point := to_local(bolt[n])
+				if n > 0:
+					# Jag the bolt between its joints.
+					var last := points[points.size() - 1]
+					var mid := last.lerp(point, 0.5) + (point - last).orthogonal().normalized() * randf_range(-14, 14)
+					points.append(mid)
+				points.append(point)
+			draw_polyline(points, Color(LIGHTNING_COLOR, 0.35), 9.0)
 			draw_polyline(points, LIGHTNING_COLOR, 3.0)
+			draw_polyline(points, Color(1, 1, 1, 0.9), 1.2)
+
+
+## A filled crescent slash: tapers to points at both ends.
+func _slash(center: Vector2, radius: float, angle: float, spread: float, thickness: float, color: Color) -> void:
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var steps := 12
+	for k in steps + 1:
+		var t := float(k) / steps
+		var a := angle - spread / 2.0 + spread * t
+		var w := sin(t * PI) * thickness
+		outer.append(center + Vector2(cos(a), sin(a)) * (radius + w * 0.5))
+		inner.append(center + Vector2(cos(a), sin(a)) * (radius - w * 0.5))
+	inner.reverse()
+	outer.append_array(inner)
+	draw_colored_polygon(outer, color)
+

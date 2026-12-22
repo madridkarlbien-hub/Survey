@@ -9,6 +9,7 @@ const COLLECT_DISTANCE := 18.0
 var value := 1
 
 var _flying := false
+var _shimmer := randf() * TAU
 var _player: Player
 
 
@@ -22,6 +23,9 @@ func attract() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# A gentle pulse (cheap: changes the node's scale, no redraw).
+	_shimmer += delta * 4.0
+	_animate()
 	if _player == null or _player.health <= 0:
 		return
 	if global_position.distance_to(_player.global_position) <= _player.character.pickup_radius:
@@ -39,7 +43,12 @@ func _collect() -> void:
 	Fx.play("xp", 0.15, -14.0)
 
 
+func _animate() -> void:
+	scale = Vector2.ONE * (1.0 + 0.12 * sin(_shimmer))
+
+
 func _draw() -> void:
-	# Placeholder art: a small glowing cyan gem.
-	draw_circle(Vector2.ZERO, 6.0, Color(0.3, 0.9, 1.0, 0.35))
-	draw_circle(Vector2.ZERO, 4.0, Color(0.5, 0.95, 1.0))
+	# A small spirit wisp: a glowing teardrop with a bright core.
+	draw_circle(Vector2.ZERO, 9.0, Color(0.3, 0.85, 1.0, 0.18))
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -9), Vector2(4.5, -1), Vector2(4, 3), Vector2(0, 5.5), Vector2(-4, 3), Vector2(-4.5, -1)]), Color(0.35, 0.85, 1.0))
+	draw_circle(Vector2(0, 1), 2.5, Color(0.9, 1.0, 1.0))

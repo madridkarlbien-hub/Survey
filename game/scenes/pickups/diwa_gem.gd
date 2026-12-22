@@ -13,8 +13,16 @@ func _collect() -> void:
 	Fx.play("diwa", 0.05, -6.0)
 
 
+func _animate() -> void:
+	scale = Vector2.ONE * (1.1 + 0.15 * sin(_shimmer * 1.5))
+	rotation = sin(_shimmer * 0.5) * 0.25
+
+
 func _draw() -> void:
-	# Placeholder art: a small violet diamond.
-	var points := PackedVector2Array([Vector2(0, -8), Vector2(6, 0), Vector2(0, 8), Vector2(-6, 0)])
-	draw_colored_polygon(points, COLOR)
-	draw_polyline(points + PackedVector2Array([points[0]]), Color(1, 0.9, 1), 1.5)
+	# A faceted spirit crystal with a halo.
+	draw_circle(Vector2.ZERO, 14.0, Color(COLOR, 0.15))
+	var points := PackedVector2Array([Vector2(0, -11), Vector2(7, -3), Vector2(4, 9), Vector2(-4, 9), Vector2(-7, -3)])
+	draw_colored_polygon(points, COLOR.darkened(0.2))
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -11), Vector2(7, -3), Vector2(0, 0), Vector2(-7, -3)]), COLOR.lightened(0.25))
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -11), Vector2(-7, -3), Vector2(0, 0)]), Color(1, 0.9, 1, 0.8))
+	draw_polyline(points + PackedVector2Array([points[0]]), Color(0.2, 0.05, 0.3), 1.2)

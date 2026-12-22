@@ -25,5 +25,10 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	# Placeholder effect: an orange glow that fades out.
 	var fade := 1.0 - _age / lifetime
-	draw_circle(Vector2.ZERO, RADIUS, Color(1.0, 0.45, 0.1, 0.35 * fade))
-	draw_circle(Vector2.ZERO, RADIUS * 0.5, Color(1.0, 0.75, 0.2, 0.5 * fade))
+	draw_circle(Vector2.ZERO, RADIUS, Color(1.0, 0.35, 0.1, 0.22 * fade))
+	var t := _age * 9.0 + position.x
+	for k in 5:
+		var at := Vector2(cos(k * 1.3) * RADIUS * 0.5, sin(k * 2.1) * RADIUS * 0.35)
+		var h := (10.0 + 6.0 * sin(t + k * 1.7)) * fade
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-5, 0), at + Vector2(0, -h), at + Vector2(5, 0)]), Color(1.0, 0.55, 0.15, 0.8 * fade))
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-2.5, 0), at + Vector2(0, -h * 0.55), at + Vector2(2.5, 0)]), Color(1.0, 0.9, 0.5, 0.9 * fade))

@@ -76,8 +76,17 @@ func _draw() -> void:
 		var height := sin(share * PI) * 80.0
 		# Landing marker, so players see where it will burst.
 		draw_arc(to_local(target_position), explode_radius, 0.0, TAU, 32, Color(color, 0.35), 2.0)
+		draw_set_transform(Vector2(0, 2), 0.0, Vector2(1, 0.45))
+		draw_circle(Vector2.ZERO, 8.0 * (1.0 - share * 0.3), Color(0, 0, 0, 0.3))
+		draw_set_transform(Vector2.ZERO)
+		draw_circle(Vector2(0, -height), 13.0, Color(color, 0.3))
 		draw_circle(Vector2(0, -height), 9.0, color)
-		draw_circle(Vector2(0, -height), 4.5, Color(1, 1, 0.8))
+		draw_circle(Vector2(-2, -height - 2), 4.5, Color(1, 1, 0.8))
 		return
-	draw_circle(Vector2.ZERO, 9.0, Color(color, 0.3))
-	draw_circle(Vector2.ZERO, 5.0, color)
+	# A bright bolt with a tapering trail.
+	var back := -velocity.normalized() if velocity != Vector2.ZERO else Vector2.LEFT
+	var side := Vector2(-back.y, back.x)
+	draw_colored_polygon(PackedVector2Array([side * 5.0, back * 34.0, -side * 5.0]), Color(color, 0.45))
+	draw_circle(Vector2.ZERO, 10.0, Color(color, 0.25))
+	draw_circle(Vector2.ZERO, 5.5, color)
+	draw_circle(Vector2.ZERO, 2.5, Color(1, 1, 0.9))

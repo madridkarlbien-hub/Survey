@@ -187,3 +187,37 @@ func light_texture() -> GradientTexture2D:
 		_light_texture.width = 256
 		_light_texture.height = 256
 	return _light_texture
+
+
+## Change scene behind a quick fade through the night (instant when headless,
+## so tests and the playtest bot are unaffected).
+func change_scene(path: String) -> void:
+	if muted or _fading:
+		get_tree().change_scene_to_file.call_deferred(path)
+		return
+	_fading = true
+	if _fade == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(layer)
+		_fade = ColorRect.new()
+		_fade.color = Color(0.03, 0.02, 0.05, 0.0)
+		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_fade)
+	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(_fade, "color:a", 1.0, 0.22)
+	await tween.finished
+	get_tree().paused = false
+	get_tree().change_scene_to_file(path)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var back := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	back.tween_property(_fade, "color:a", 0.0, 0.35)
+	await back.finished
+	_fading = false
+
+
+var _fade: ColorRect
+var _fading := false

@@ -64,7 +64,7 @@ func _show_story() -> void:
 
 
 func _go_to_hub() -> void:
-	get_tree().change_scene_to_file(HUB_SCENE)
+	Fx.change_scene(HUB_SCENE)
 
 
 func _input(event: InputEvent) -> void:

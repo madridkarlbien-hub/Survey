@@ -38,7 +38,7 @@ func _ready() -> void:
 	var pause := PauseMenu.new()
 	pause.blocking_menus = [_choice, _shrine_menu, _hero_menu]
 	pause.leave_text = "Back to the title screen"
-	pause.on_leave = func() -> void: get_tree().change_scene_to_file(PauseMenu.TITLE_SCENE)
+	pause.on_leave = func() -> void: Fx.change_scene(PauseMenu.TITLE_SCENE)
 	add_child(pause)
 	_choice.closed.connect(func() -> void: _gate.reset())
 	_wall_rects = RoomWalls.build(self, ROOM_SIZE, WALL_THICKNESS)
@@ -127,7 +127,7 @@ func start_run(lagim_level: int) -> void:
 	Fx.play("door")
 	RunState.start_run(RunState.DEFAULT_RUN, lagim_level)
 	get_tree().paused = false
-	get_tree().change_scene_to_file.call_deferred(ARENA_SCENE)
+	Fx.change_scene(ARENA_SCENE)
 
 
 func _draw() -> void:

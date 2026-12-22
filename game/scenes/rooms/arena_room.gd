@@ -255,7 +255,7 @@ func _on_door_entered(reward: RewardData) -> void:
 	Fx.play("door")
 	RunState.store_player(_player)
 	RunState.advance(reward)
-	get_tree().change_scene_to_file.call_deferred(ROOM_SCENE)
+	Fx.change_scene(ROOM_SCENE)
 
 
 # ----------------------------------------------------------- peaceful rooms
@@ -438,7 +438,7 @@ func _end_run(won: bool) -> void:
 
 func return_to_hub() -> void:
 	get_tree().paused = false
-	get_tree().change_scene_to_file.call_deferred(HUB_SCENE)
+	Fx.change_scene(HUB_SCENE)
 
 
 # ---------------------------------------------------------------------- HUD
@@ -455,8 +455,13 @@ func _show_intro() -> void:
 
 
 func show_banner(text: String, hide_after := 0.0) -> void:
+	var was_shown := _banner_label.visible
 	_banner_label.text = text
 	_banner_label.show()
+	if not was_shown:
+		_banner_label.modulate.a = 0.0
+		var tween := _banner_label.create_tween()
+		tween.tween_property(_banner_label, "modulate:a", 1.0, 0.25)
 	if hide_after > 0.0:
 		await get_tree().create_timer(hide_after).timeout
 		if is_inside_tree() and _banner_label.text == text:
@@ -494,6 +499,46 @@ func _install_hud_art() -> void:
 	$HUD.move_child(_hud_art, 1)
 	for node in [_xp_bar, _stats_label, _hp_bar, _special_bar, _dash_label, _portrait, _diwa_label, _ginto_label, _boon_label, _relic_label]:
 		node.visible = false
+	# Banner: a dark band with gold rules across the middle of the screen.
+	var band := StyleBoxFlat.new()
+	band.bg_color = Color(0.04, 0.02, 0.06, 0.78)
+	band.border_color = Color(1, 0.82, 0.45, 0.8)
+	band.border_width_top = 2
+	band.border_width_bottom = 2
+	band.content_margin_top = 22
+	band.content_margin_bottom = 22
+	band.shadow_color = Color(0, 0, 0, 0.4)
+	band.shadow_size = 20
+	_banner_label.add_theme_stylebox_override("normal", band)
+	_banner_label.add_theme_font_override("font", preload("res://fonts/AlegreyaSC-Bold.ttf"))
+	_banner_label.add_theme_font_size_override("font_size", 44)
+	_banner_label.anchor_top = 0.5
+	_banner_label.anchor_bottom = 0.5
+	_banner_label.offset_top = -40
+	_banner_label.offset_bottom = 40
+	_banner_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.04, 0.02, 0.06, 0.72)
+	plate.border_color = Color(1, 0.82, 0.45, 0.5)
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(6)
+	plate.content_margin_left = 16
+	plate.content_margin_right = 16
+	plate.content_margin_top = 4
+	plate.content_margin_bottom = 4
+	for label: Label in [_objective_label, _prompt]:
+		label.add_theme_stylebox_override("normal", plate)
+		label.add_theme_font_override("font", preload("res://fonts/AlegreyaSC-Bold.ttf"))
+		label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		label.add_theme_font_size_override("font_size", 20)
+	_objective_label.anchor_left = 0.5
+	_objective_label.anchor_right = 0.5
+	_objective_label.offset_left = -220
+	_objective_label.offset_right = 220
+	_prompt.anchor_left = 0.5
+	_prompt.anchor_right = 0.5
+	_prompt.offset_left = -360
+	_prompt.offset_right = 360
 
 
 func _update_hud() -> void:

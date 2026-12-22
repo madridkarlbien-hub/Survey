@@ -39,8 +39,22 @@ func _on_body_entered(body: Node2D) -> void:
 		queue_free()
 
 
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
 func _draw() -> void:
-	# Placeholder effect: a glowing ball with a bright core.
-	draw_circle(Vector2.ZERO, RADIUS + 4.0, Color(color, 0.3))
-	draw_circle(Vector2.ZERO, RADIUS, color)
-	draw_circle(Vector2.ZERO, RADIUS * 0.45, Color(1, 1, 0.9))
+	# A cursed spark: a dark core in a spiky glow, with a short tail, so it
+	# reads clearly as "dodge this" against any ground.
+	var t := Time.get_ticks_msec() / 1000.0
+	var back := -velocity.normalized() if velocity != Vector2.ZERO else Vector2.LEFT
+	for k in 4:
+		draw_circle(back * (6.0 + k * 6.0), RADIUS * (0.8 - k * 0.17), Color(color, 0.35 - k * 0.08))
+	draw_circle(Vector2.ZERO, RADIUS + 6.0, Color(color, 0.25))
+	var spikes := PackedVector2Array()
+	for k in 12:
+		var a := TAU * k / 12.0 + t * 5.0
+		spikes.append(Vector2(cos(a), sin(a)) * (RADIUS + (4.0 if k % 2 == 0 else 0.5)))
+	draw_colored_polygon(spikes, color)
+	draw_circle(Vector2.ZERO, RADIUS * 0.6, Color(0.12, 0.0, 0.05))
+	draw_circle(Vector2.ZERO, RADIUS * 0.3, Color(1, 0.9, 0.85))
