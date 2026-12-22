@@ -499,6 +499,9 @@ func _install_hud_art() -> void:
 	$HUD.move_child(_hud_art, 1)
 	for node in [_xp_bar, _stats_label, _hp_bar, _special_bar, _dash_label, _portrait, _diwa_label, _ginto_label, _boon_label, _relic_label]:
 		node.visible = false
+	# The drawn HUD paints the boss bar; the old one stays (invisible) for tests.
+	_boss_bar.modulate.a = 0.0
+	_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# Banner: a dark band with gold rules across the middle of the screen.
 	var band := StyleBoxFlat.new()
 	band.bg_color = Color(0.04, 0.02, 0.06, 0.78)
@@ -506,6 +509,8 @@ func _install_hud_art() -> void:
 	band.border_width_top = 2
 	band.border_width_bottom = 2
 	band.content_margin_top = 22
+	band.content_margin_left = 80
+	band.content_margin_right = 80
 	band.content_margin_bottom = 22
 	band.shadow_color = Color(0, 0, 0, 0.4)
 	band.shadow_size = 20
@@ -588,6 +593,7 @@ func _update_boss_bar() -> void:
 			boss = enemy
 			break
 	_boss_bar.visible = boss != null
+	_hud_art.boss = boss
 	if boss:
 		_boss_bar.max_value = boss.max_health()
 		_boss_bar.value = maxf(boss.health, 0.0)

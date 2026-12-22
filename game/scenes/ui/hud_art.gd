@@ -19,6 +19,15 @@ const GINTO_COLOR := Color(1.0, 0.82, 0.3)
 var player: Player
 ## Text for the top-centre objective is drawn by the old label; we only frame it.
 var room_label := ""
+## The boss currently fought (set by the room), or null.
+var boss: Enemy:
+	set(value):
+		if value != boss and value != null:
+			_boss_shown = value.health
+			_boss_trail = value.health
+		boss = value
+var _boss_shown := 0.0
+var _boss_trail := 0.0
 
 var _shown_health := 0.0
 var _trail_health := 0.0
@@ -46,6 +55,10 @@ func _process(delta: float) -> void:
 		_trail_health = _shown_health
 	else:
 		_trail_health = move_toward(_trail_health, _shown_health, delta * 45.0)
+	if boss and is_instance_valid(boss):
+		var b := maxf(boss.health, 0.0)
+		_boss_shown = move_toward(_boss_shown, b, maxf(absf(_boss_shown - b) * delta * 10.0, delta * 40.0))
+		_boss_trail = _boss_shown if _boss_trail < _boss_shown else move_toward(_boss_trail, _boss_shown, delta * 60.0)
 	_update_tooltip()
 	queue_redraw()
 
@@ -70,6 +83,8 @@ func _draw() -> void:
 	_draw_currency(Vector2(view.x - 18, 18))
 	_draw_boons(Vector2(view.x - 20, view.y - 24))
 	_draw_relics(Vector2(view.x - 20, 92))
+	if boss and is_instance_valid(boss):
+		_draw_boss(Vector2(view.x / 2.0, 92))
 	if _tooltip_text != "":
 		_draw_tooltip()
 
@@ -198,6 +213,37 @@ func _draw_relics(corner: Vector2) -> void:
 		var c := corner + Vector2(-radius - (i % 8) * (radius * 2 + 6), radius + (i / 8) * (radius * 2 + 6))
 		Icons.medallion(self, relic.icon, c, radius, relic.color, 0.6 if relic.rarity >= RelicData.Rarity.LEGENDARY else 0.0)
 		_icon_spots.append([Rect2(c - Vector2.ONE * radius, Vector2.ONE * radius * 2), relic.display_name, relic.description])
+
+
+# --- Top centre: the boss's name and health ---------------------------------
+
+func _draw_boss(center: Vector2) -> void:
+	var width := 560.0
+	var rect := Rect2(center.x - width / 2.0, center.y, width, 16)
+	var top := maxf(boss.max_health(), 1.0)
+	var share := clampf(_boss_shown / top, 0.0, 1.0)
+	var trail := clampf(_boss_trail / top, 0.0, 1.0)
+	# Name plate with a skull medallion.
+	var name_text := boss.data.display_name.to_upper()
+	var name_width := _title_font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	draw_string(_title_font, Vector2(center.x - name_width / 2.0 + 1, center.y - 9), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0, 0, 0, 0.8))
+	draw_string(_title_font, Vector2(center.x - name_width / 2.0, center.y - 10), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.72, 0.68))
+	for side in [-1.0, 1.0]:
+		var x: float = center.x + side * (name_width / 2.0 + 26.0)
+		Icons.medallion(self, "skull", Vector2(x, center.y - 17), 11.0, Color(0.95, 0.3, 0.3), false)
+	# Frame, damage trail, fill, shine, and quarter ticks.
+	draw_rect(rect.grow(4), INK)
+	draw_rect(rect.grow(4), GOLD, false, 1.5)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * trail, rect.size.y)), Color(1.0, 0.85, 0.6, 0.85))
+	var fill := Color(0.75, 0.08, 0.16) if not (boss.has_method("is_enraged") and boss.is_enraged()) else Color(0.95, 0.2 + 0.1 * sin(_time * 8.0), 0.1)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * share, rect.size.y)), fill)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * share, 5)), Color(1, 1, 1, 0.18))
+	for k in range(1, 4):
+		var x := rect.position.x + rect.size.x * k / 4.0
+		draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(0, 0, 0, 0.5), 2.0)
+	for side in [rect.position.x - 4.0, rect.end.x + 4.0]:
+		var mid := Vector2(side, rect.get_center().y)
+		draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -10), mid + Vector2(8, 0), mid + Vector2(0, 10), mid + Vector2(-8, 0)]), GOLD_BRIGHT)
 
 
 func _boon_color(boon: BoonData) -> Color:
