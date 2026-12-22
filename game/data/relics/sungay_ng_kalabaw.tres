@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Sungay ng Kalabaw"
+description = "Carabao horn: enemies that touch you take 15 damage."
+rarity = 0
+color = Color(0.6, 0.45, 0.3, 1)
+effect = "thorns"
+power = 15.0

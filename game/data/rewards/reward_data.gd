@@ -8,6 +8,11 @@ enum Kind {
 	HEAL, ## Restore `amount` HP.
 	BONUS_XP, ## Gain `amount` XP.
 	BOON, ## Choose a boon from `deity`.
+	GINTO, ## Gain `amount` ginto.
+	RELIC, ## An elite room; choose 1 of 3 anting-anting when cleared.
+	SHOP, ## The sari-sari store: spend ginto (no fight).
+	SPRING, ## A spring to rest at (no fight).
+	EVENT, ## A mystery event with choices (no fight).
 }
 
 @export var display_name: String = ""
@@ -18,3 +23,8 @@ enum Kind {
 @export var deity: DeityData
 ## Door color until real door art exists.
 @export var color: Color = Color.WHITE
+
+
+## True for rooms with no fight (shop, spring, event).
+func is_peaceful() -> bool:
+	return kind in [Kind.SHOP, Kind.SPRING, Kind.EVENT]

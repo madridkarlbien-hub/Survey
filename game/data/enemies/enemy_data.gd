@@ -64,3 +64,12 @@ extends Resource
 @export var projectile_homing: float = 0.0
 @export var projectile_lifetime: float = 4.0
 @export var projectile_color: Color = Color(1.0, 0.5, 0.2)
+
+@export_group("Boss")
+## Attacks a boss takes turns with: charge, slam, ring, spread, summon, teleport.
+@export var boss_patterns: PackedStringArray = []
+## Called in by "summon".
+@export var minion: EnemyData
+@export var minion_count: int = 4
+## Projectiles in a "ring" burst.
+@export var ring_count: int = 14

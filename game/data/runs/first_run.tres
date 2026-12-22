@@ -1,30 +1,61 @@
 [gd_resource type="Resource" script_class="RunData" format=3]
 
-[ext_resource type="Script" path="res://data/runs/run_data.gd" id="1_run"]
-[ext_resource type="Script" path="res://data/rooms/room_data.gd" id="2_room"]
+[ext_resource type="Script" path="res://data/runs/run_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://data/acts/act_data.gd" id="2_act"]
 [ext_resource type="Script" path="res://data/rewards/reward_data.gd" id="3_reward"]
-[ext_resource type="Resource" path="res://data/rooms/tyanak_nest.tres" id="4_swarm"]
-[ext_resource type="Resource" path="res://data/rooms/kapre_thicket.tres" id="15_thicket"]
-[ext_resource type="Resource" path="res://data/rooms/enchanted_spring.tres" id="16_spring"]
-[ext_resource type="Resource" path="res://data/rooms/cursed_mound.tres" id="17_mound"]
-[ext_resource type="Resource" path="res://data/rooms/balete_path.tres" id="18_balete"]
-[ext_resource type="Resource" path="res://data/rooms/haunted_grove.tres" id="5_grove"]
-[ext_resource type="Resource" path="res://data/rooms/narrow_pass.tres" id="6_pass"]
-[ext_resource type="Resource" path="res://data/rooms/boss_lair.tres" id="7_boss"]
-[ext_resource type="Resource" path="res://data/rewards/upgrade.tres" id="8_upgrade"]
-[ext_resource type="Resource" path="res://data/rewards/heal.tres" id="9_heal"]
-[ext_resource type="Resource" path="res://data/rewards/bonus_xp.tres" id="10_xp"]
-[ext_resource type="Resource" path="res://data/rewards/boon_apolaki.tres" id="11_apolaki"]
-[ext_resource type="Resource" path="res://data/rewards/boon_mayari.tres" id="12_mayari"]
-[ext_resource type="Resource" path="res://data/rewards/boon_amanikable.tres" id="13_amanikable"]
-[ext_resource type="Resource" path="res://data/rewards/boon_anitun_tabu.tres" id="14_anitun_tabu"]
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="4_relic"]
+[ext_resource type="Script" path="res://data/omens/omen_data.gd" id="5_omen"]
+[ext_resource type="Resource" path="res://data/acts/act1_gubat.tres" id="6_x"]
+[ext_resource type="Resource" path="res://data/acts/act2_latian.tres" id="7_x"]
+[ext_resource type="Resource" path="res://data/acts/act3_bundok.tres" id="8_x"]
+[ext_resource type="Resource" path="res://data/rewards/upgrade.tres" id="9_x"]
+[ext_resource type="Resource" path="res://data/rewards/heal.tres" id="10_x"]
+[ext_resource type="Resource" path="res://data/rewards/bonus_xp.tres" id="11_x"]
+[ext_resource type="Resource" path="res://data/rewards/ginto.tres" id="12_x"]
+[ext_resource type="Resource" path="res://data/rewards/boon_apolaki.tres" id="13_x"]
+[ext_resource type="Resource" path="res://data/rewards/boon_mayari.tres" id="14_x"]
+[ext_resource type="Resource" path="res://data/rewards/boon_amanikable.tres" id="15_x"]
+[ext_resource type="Resource" path="res://data/rewards/boon_anitun_tabu.tres" id="16_x"]
+[ext_resource type="Resource" path="res://data/rewards/elite.tres" id="17_x"]
+[ext_resource type="Resource" path="res://data/rewards/shop.tres" id="18_x"]
+[ext_resource type="Resource" path="res://data/rewards/spring.tres" id="19_x"]
+[ext_resource type="Resource" path="res://data/rewards/event.tres" id="20_x"]
+[ext_resource type="Resource" path="res://data/relics/abo_ng_santelmo.tres" id="21_x"]
+[ext_resource type="Resource" path="res://data/relics/agimat_ng_bilis.tres" id="22_x"]
+[ext_resource type="Resource" path="res://data/relics/apoy_ng_santelmo.tres" id="23_x"]
+[ext_resource type="Resource" path="res://data/relics/asin_ng_dagat.tres" id="24_x"]
+[ext_resource type="Resource" path="res://data/relics/bangkang_papel.tres" id="25_x"]
+[ext_resource type="Resource" path="res://data/relics/bao_ng_pagong.tres" id="26_x"]
+[ext_resource type="Resource" path="res://data/relics/bunga_ng_balete.tres" id="27_x"]
+[ext_resource type="Resource" path="res://data/relics/hangin_ng_amihan.tres" id="28_x"]
+[ext_resource type="Resource" path="res://data/relics/hikaw_ng_diwata.tres" id="29_x"]
+[ext_resource type="Resource" path="res://data/relics/itlog_ng_sarimanok.tres" id="30_x"]
+[ext_resource type="Resource" path="res://data/relics/kalasag_na_rattan.tres" id="31_x"]
+[ext_resource type="Resource" path="res://data/relics/kampanilya.tres" id="32_x"]
+[ext_resource type="Resource" path="res://data/relics/katawang_bakal.tres" id="33_x"]
+[ext_resource type="Resource" path="res://data/relics/kuwintas_ng_ngipin.tres" id="34_x"]
+[ext_resource type="Resource" path="res://data/relics/lumang_barya.tres" id="35_x"]
+[ext_resource type="Resource" path="res://data/relics/mutya_ng_buwan.tres" id="36_x"]
+[ext_resource type="Resource" path="res://data/relics/pusong_bato.tres" id="37_x"]
+[ext_resource type="Resource" path="res://data/relics/salamin_ni_mayari.tres" id="38_x"]
+[ext_resource type="Resource" path="res://data/relics/sungay_ng_kalabaw.tres" id="39_x"]
+[ext_resource type="Resource" path="res://data/relics/tabak_ng_ninuno.tres" id="40_x"]
+[ext_resource type="Resource" path="res://data/relics/tali_ng_sigbin.tres" id="41_x"]
+[ext_resource type="Resource" path="res://data/relics/talim_ni_bathala.tres" id="42_x"]
+[ext_resource type="Resource" path="res://data/omens/gabi_ng_lagim.tres" id="43_x"]
+[ext_resource type="Resource" path="res://data/omens/pista_ng_bayan.tres" id="44_x"]
+[ext_resource type="Resource" path="res://data/omens/pulang_buwan.tres" id="45_x"]
+[ext_resource type="Resource" path="res://data/omens/tagtuyot.tres" id="46_x"]
+[ext_resource type="Resource" path="res://data/omens/tahimik_na_gabi.tres" id="47_x"]
+[ext_resource type="Resource" path="res://data/omens/ulan_ng_bituin.tres" id="48_x"]
 
 [resource]
-script = ExtResource("1_run")
-room_pool = Array[ExtResource("2_room")]([ExtResource("4_swarm"), ExtResource("5_grove"), ExtResource("6_pass"), ExtResource("15_thicket"), ExtResource("16_spring"), ExtResource("17_mound"), ExtResource("18_balete")])
-rooms_before_boss = 6
-boss_room = ExtResource("7_boss")
-reward_pool = Array[ExtResource("3_reward")]([ExtResource("8_upgrade"), ExtResource("9_heal"), ExtResource("10_xp"), ExtResource("11_apolaki"), ExtResource("12_mayari"), ExtResource("13_amanikable"), ExtResource("14_anitun_tabu")])
-difficulty_per_room = 0.2
-min_doors = 2
-max_doors = 3
+script = ExtResource("1_s")
+acts = Array[ExtResource("2_act")]([ExtResource("6_x"), ExtResource("7_x"), ExtResource("8_x")])
+reward_pool = Array[ExtResource("3_reward")]([ExtResource("9_x"), ExtResource("10_x"), ExtResource("11_x"), ExtResource("12_x"), ExtResource("13_x"), ExtResource("14_x"), ExtResource("15_x"), ExtResource("16_x")])
+elite_reward = ExtResource("17_x")
+shop_reward = ExtResource("18_x")
+spring_reward = ExtResource("19_x")
+event_reward = ExtResource("20_x")
+relic_pool = Array[ExtResource("4_relic")]([ExtResource("21_x"), ExtResource("22_x"), ExtResource("23_x"), ExtResource("24_x"), ExtResource("25_x"), ExtResource("26_x"), ExtResource("27_x"), ExtResource("28_x"), ExtResource("29_x"), ExtResource("30_x"), ExtResource("31_x"), ExtResource("32_x"), ExtResource("33_x"), ExtResource("34_x"), ExtResource("35_x"), ExtResource("36_x"), ExtResource("37_x"), ExtResource("38_x"), ExtResource("39_x"), ExtResource("40_x"), ExtResource("41_x"), ExtResource("42_x")])
+omen_pool = Array[ExtResource("5_omen")]([ExtResource("43_x"), ExtResource("44_x"), ExtResource("45_x"), ExtResource("46_x"), ExtResource("47_x"), ExtResource("48_x")])

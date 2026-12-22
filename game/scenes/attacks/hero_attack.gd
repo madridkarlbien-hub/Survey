@@ -148,6 +148,8 @@ func perform(scale := 1.0) -> bool:
 func strike(enemy: Enemy, damage: float, push := Vector2.ZERO, extra: Hit = null) -> void:
 	if not is_instance_valid(enemy) or enemy.health <= 0.0 or not enemy.is_targetable():
 		return
+	if (enemy.is_champion or enemy.data.show_health_bar) and RunState.is_active():
+		damage *= 1.0 + RunState.relic_power("elite_damage")
 	var hit := _player.make_hit(damage, push)
 	if extra:
 		hit.stun_time = extra.stun_time

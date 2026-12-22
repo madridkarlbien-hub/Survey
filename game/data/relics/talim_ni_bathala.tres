@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+[ext_resource type="Resource" path="res://data/relics/tabak_ng_ninuno.tres" id="2_r"]
+[ext_resource type="Resource" path="res://data/relics/kuwintas_ng_ngipin.tres" id="3_r"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Talim ni Bathala"
+description = "Blade of Bathala (Tabak + Kuwintas): +40% damage and +25% critical chance."
+rarity = 2
+color = Color(1, 0.75, 0.2, 1)
+recipe = Array[Resource]([ExtResource("2_r"), ExtResource("3_r")])
+damage_pct = 0.4
+crit_chance = 0.25

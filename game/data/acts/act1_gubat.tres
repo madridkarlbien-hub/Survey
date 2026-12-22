@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ActData" format=3]
+
+[ext_resource type="Script" path="res://data/acts/act_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://data/rooms/room_data.gd" id="2_room"]
+[ext_resource type="Resource" path="res://data/biomes/gubat.tres" id="3_biome"]
+[ext_resource type="Resource" path="res://data/rooms/lair_haring_tikbalang.tres" id="4_boss"]
+[ext_resource type="Resource" path="res://data/rooms/tyanak_nest.tres" id="10_r"]
+[ext_resource type="Resource" path="res://data/rooms/haunted_grove.tres" id="11_r"]
+[ext_resource type="Resource" path="res://data/rooms/narrow_pass.tres" id="12_r"]
+[ext_resource type="Resource" path="res://data/rooms/kapre_thicket.tres" id="13_r"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Act I: Gubat"
+intro = "The forest whispers. The corrupted are hunting."
+biome = ExtResource("3_biome")
+room_pool = Array[ExtResource("2_room")]([ExtResource("10_r"), ExtResource("11_r"), ExtResource("12_r"), ExtResource("13_r")])
+rooms_before_boss = 4
+boss_room = ExtResource("4_boss")
+enemy_health_scale = 1.0
+enemy_damage_scale = 1.0

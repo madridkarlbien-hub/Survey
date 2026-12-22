@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/enemies/enemy_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/enemies/evil_tikbalang.png" id="2_sprite"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/champion_boss.tscn" id="3_scene"]
+[ext_resource type="Resource" path="res://data/enemies/evil_tyanak.tres" id="4_minion"]
+
+[resource]
+script = ExtResource("1_data")
+sprite = ExtResource("2_sprite")
+display_name = "Haring Tikbalang"
+max_health = 600
+move_speed = 95.0
+contact_damage = 16
+radius = 40.0
+xp_value = 30
+knockback_resistance = 0.92
+show_health_bar = true
+diwa_chance = 1.0
+diwa_amount = 15
+sprite_height = 190.0
+custom_scene = ExtResource("3_scene")
+projectile_speed = 230.0
+projectile_damage = 10
+projectile_lifetime = 4.0
+projectile_color = Color(1, 0.45, 0.25, 1)
+boss_patterns = PackedStringArray("charge", "summon", "slam", "charge", "ring")
+minion = ExtResource("4_minion")
+minion_count = 5
+ring_count = 14

@@ -29,7 +29,7 @@ func build(arena: Node2D) -> void:
 	var half := room_size / 2.0
 	var area := room_size.x * room_size.y
 	for i in int(area / 30000.0):
-		_blotches.append({"at": _random_point(rng, half), "r": rng.randf_range(30, 110),
+		_blotches.append({"at": _random_point(rng, half), "r": rng.randf_range(18, 70),
 				"color": biome.floor_dark if rng.randf() < 0.6 else biome.floor_light})
 	for i in int(area / 9000.0):
 		_tufts.append(_random_point(rng, half))
@@ -132,7 +132,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-half - Vector2.ONE * 200.0, room_size + Vector2.ONE * 400.0), biome.wall_color)
 	draw_rect(Rect2(-half, room_size), biome.floor_color)
 	for blotch in _blotches:
-		draw_circle(blotch.at, blotch.r, Color(blotch.color, 0.35))
+		draw_circle(blotch.at, blotch.r, Color(blotch.color, 0.16))
+		draw_circle(blotch.at + Vector2(blotch.r * 0.4, blotch.r * 0.2), blotch.r * 0.6, Color(blotch.color, 0.12))
 	for tuft in _tufts:
 		var c := Color(biome.grass_color, 0.7)
 		draw_line(tuft, tuft + Vector2(-3, -7), c, 1.5)
@@ -159,6 +160,6 @@ func _draw() -> void:
 				draw_arc(at, r * 2.6, 0.0, TAU, 32, biome.canopy_color, 3.0)
 				draw_circle(at + Vector2(-r * 0.8, -r * 0.6), r * 0.4, Color(biome.canopy_color, 0.5))
 	for bush in _bushes:
-		var shade: Color = biome.wall_color.lightened(0.1 + bush.shade)
+		var shade: Color = biome.canopy_color.darkened(0.35 + bush.shade)
 		draw_circle(bush.at, bush.r, shade)
-		draw_circle(bush.at + Vector2(-bush.r * 0.25, -bush.r * 0.25), bush.r * 0.55, shade.lightened(0.08))
+		draw_circle(bush.at + Vector2(-bush.r * 0.25, -bush.r * 0.25), bush.r * 0.55, shade.lerp(biome.canopy_color, 0.5))

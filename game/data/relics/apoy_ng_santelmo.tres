@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+[ext_resource type="Resource" path="res://data/relics/abo_ng_santelmo.tres" id="2_r"]
+[ext_resource type="Resource" path="res://data/relics/tali_ng_sigbin.tres" id="3_r"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Apoy ng Santelmo"
+description = "St. Elmo's Fire (Abo + Tali): defeated enemies burst for 30 damage."
+rarity = 2
+color = Color(1, 0.75, 0.2, 1)
+recipe = Array[Resource]([ExtResource("2_r"), ExtResource("3_r")])
+effect = "explode"
+power = 30.0
+damage_pct = 0.1

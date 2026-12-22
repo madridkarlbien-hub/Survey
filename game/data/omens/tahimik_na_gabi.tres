@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="OmenData" format=3]
+
+[ext_resource type="Script" path="res://data/omens/omen_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Tahimik na Gabi"
+description = "A quiet night. Nothing strange... for now."
+color = Color(0.8, 0.85, 1, 1)

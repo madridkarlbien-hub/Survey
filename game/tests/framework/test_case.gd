@@ -32,6 +32,7 @@ func check_eq(actual: Variant, expected: Variant, message: String) -> void:
 func start_room(room_data: RoomData = null) -> Node:
 	SaveData.reset() # no permanent upgrades unless a test buys them
 	RunState.start_run()
+	RunState.omen = null # no random twists in tests
 	RunState.current_room = room_data if room_data else load(ENDLESS_ROOM)
 	_room = load(ROOM_SCENE).instantiate()
 	tree.root.add_child(_room)

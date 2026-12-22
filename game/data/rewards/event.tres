@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RewardData" format=3]
+
+[ext_resource type="Script" path="res://data/rewards/reward_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Hiwaga"
+description = "A mystery. Who knows what waits"
+kind = 8
+amount = 0.0
+color = Color(0.8, 0.6, 1, 1)

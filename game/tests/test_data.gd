@@ -21,10 +21,31 @@ func test_upgrades_point_at_real_stats() -> void:
 
 func test_run_is_valid() -> void:
 	var run: RunData = load("res://data/runs/first_run.tres")
-	check(run.room_pool.size() >= 2, "need at least 2 rooms so rooms don't repeat back to back")
-	check(run.boss_room != null, "no boss room")
+	check_eq(run.acts.size(), 3, "three acts")
+	for act in run.acts:
+		check(act.room_pool.size() >= 2, "%s needs at least 2 rooms" % act.display_name)
+		check(act.boss_room != null, "%s has no boss" % act.display_name)
+		check(act.biome != null, "%s has no look" % act.display_name)
 	check(run.reward_pool.size() >= run.max_doors, "not enough rewards to fill every door")
-	check(run.min_doors >= 1 and run.min_doors <= run.max_doors, "door counts don't make sense")
+	for special in [run.elite_reward, run.shop_reward, run.spring_reward, run.event_reward]:
+		check(special != null, "a special door is missing")
+	check(run.relic_pool.size() >= 10, "need plenty of anting-anting")
+	check(run.omen_pool.size() >= 3, "need a few omens")
+
+
+func test_legendary_recipes_use_relics_in_the_pool() -> void:
+	var run: RunData = load("res://data/runs/first_run.tres")
+	for relic in run.relic_pool:
+		for part in relic.recipe:
+			check(part in run.relic_pool, "%s needs %s, which is not in the pool" % [relic.display_name, part.display_name])
+
+
+func test_heroes_are_valid() -> void:
+	for path in _find_files("res://data/characters", ".tres"):
+		var hero: CharacterData = load(path)
+		check(hero.sprite != null, "%s has no sprite" % path)
+		check(hero.special_name != "", "%s has no special" % path)
+		check(hero.max_health > 0 and hero.attack_damage > 0.0, "%s needs health and damage" % path)
 
 
 func test_rewards_are_valid() -> void:
@@ -33,7 +54,7 @@ func test_rewards_are_valid() -> void:
 		check(reward.display_name != "", "%s has no name" % path)
 		if reward.kind == RewardData.Kind.BOON:
 			check(reward.deity != null, "%s is a boon reward with no deity" % path)
-		elif reward.kind != RewardData.Kind.UPGRADE:
+		elif reward.kind in [RewardData.Kind.HEAL, RewardData.Kind.BONUS_XP, RewardData.Kind.GINTO]:
 			check(reward.amount > 0.0, "%s gives nothing (amount is 0)" % path)
 
 

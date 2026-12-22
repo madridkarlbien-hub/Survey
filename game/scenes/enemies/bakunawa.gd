@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func is_enraged() -> bool:
-	return health < data.max_health / 2.0
+	return health < max_health() / 2.0
 
 
 func _think(delta: float) -> Vector2:
@@ -133,5 +133,5 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, data.radius + 8.0, 0.0, TAU, 32, Color(data.projectile_color, 0.8), 4.0)
 	var bar := Rect2(-data.radius, -data.radius - 18.0, data.radius * 2.0, 7.0)
 	draw_rect(bar, Color(0, 0, 0, 0.6))
-	bar.size.x *= maxf(health, 0.0) / data.max_health
+	bar.size.x *= maxf(health, 0.0) / max_health()
 	draw_rect(bar, CRACK_COLOR)

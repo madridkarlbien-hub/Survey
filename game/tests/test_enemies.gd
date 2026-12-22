@@ -168,15 +168,6 @@ func test_room_clear_removes_projectiles() -> void:
 	check_eq(tree.get_nodes_in_group("enemy_projectiles").size(), 0, "embers vanish on clear")
 
 
-func test_rooms_respect_depth() -> void:
-	RunState.start_run()
-	for i in RunState.run.rooms_before_boss - 1:
-		var room := RunState.current_room
-		check(room.min_depth <= RunState.room_number and RunState.room_number <= room.max_depth,
-				"%s shouldn't appear in room %d" % [room.display_name, RunState.room_number])
-		RunState.advance(null)
-
-
 ## A sturdy copy of an enemy, so the shockwave doesn't end the test early.
 func _tough(key: String) -> EnemyData:
 	var data: EnemyData = load("res://data/enemies/%s.tres" % key).duplicate()

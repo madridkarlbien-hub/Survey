@@ -70,36 +70,69 @@ func test_upgrade_reward_opens_menu() -> void:
 
 func test_room_before_boss_has_one_boss_door() -> void:
 	RunState.start_run()
-	RunState.room_number = RunState.run.rooms_before_boss
+	RunState.room_in_act = RunState.act().rooms_before_boss
 	var rewards := RunState.next_door_rewards()
 	check_eq(rewards.size(), 1, "door count before the boss")
 	check(rewards[0] == null, "the only door should be the boss door")
 	RunState.advance(rewards[0])
 	check(RunState.is_boss_room(), "should now be in the boss room")
-	check_eq(RunState.current_room, RunState.run.boss_room, "boss room data")
+	check_eq(RunState.current_room, RunState.act().boss_room, "boss room data")
+
+
+func test_beating_an_act_boss_moves_to_the_next_act() -> void:
+	RunState.start_run()
+	RunState.room_in_act = RunState.act().rooms_before_boss + 1
+	var doors := RunState.next_door_rewards()
+	check_eq(doors.size(), 1, "one door on to the next act")
+	RunState.advance(doors[0])
+	check_eq(RunState.act_index, 1, "now in act 2")
+	check_eq(RunState.room_in_act, 1, "first room of the act")
+	check(RunState.current_room in RunState.act().room_pool, "room comes from act 2")
+	check_eq(RunState.current_biome(), RunState.act().biome, "act 2 look")
 
 
 func test_rooms_do_not_repeat_back_to_back() -> void:
 	RunState.start_run()
-	for i in RunState.run.rooms_before_boss - 1:
+	for i in RunState.act().rooms_before_boss - 1:
 		var before := RunState.current_room
-		RunState.advance(null)
+		RunState.advance(RunState.run.reward_pool[0])
 		check(RunState.current_room != before, "room %d repeated the previous room" % RunState.room_number)
 
 
 func test_deeper_rooms_spawn_more() -> void:
 	RunState.start_run()
+	RunState.omen = null
 	RunState.current_room = load("res://data/rooms/tyanak_nest.tres")
-	check_eq(RunState.difficulty_multiplier(), 1.0, "room 1 multiplier")
-	RunState.room_number = 6
-	check(is_equal_approx(RunState.difficulty_multiplier(), 2.0), "room 6 should double enemy counts")
-	RunState.current_room = RunState.run.boss_room
+	check_eq(RunState.difficulty_multiplier(), 1.0, "first room of the act")
+	RunState.room_in_act = 4
+	check(is_equal_approx(RunState.difficulty_multiplier(), 1.45), "fourth room: +45%%")
+	RunState.current_room = RunState.act().boss_room
 	check_eq(RunState.difficulty_multiplier(), 1.0, "boss room never scales")
 
 
-func test_clearing_boss_room_wins_the_run() -> void:
+func test_later_acts_have_tougher_enemies() -> void:
 	RunState.start_run()
-	RunState.room_number = RunState.run.rooms_before_boss + 1
+	RunState.omen = null
+	var first := RunState.enemy_health_multiplier()
+	RunState.act_index = 2
+	check(RunState.enemy_health_multiplier() > first * 2.0, "act 3 enemies much tougher")
+	RunState.lagim = 2
+	check(is_equal_approx(RunState.enemy_health_multiplier(), RunState.act().enemy_health_scale * 1.4), "Lagim 2: +40%% health")
+
+
+func test_shop_offered_before_the_boss_door() -> void:
+	RunState.start_run()
+	for attempt in 10:
+		RunState.room_in_act = RunState.act().rooms_before_boss - 1
+		check(RunState.run.shop_reward in RunState.next_door_rewards(), "a shop door before the boss door")
+
+
+func test_clearing_final_boss_wins_the_run() -> void:
+	SaveData.reset()
+	RunState.start_run()
+	RunState.omen = null
+	RunState.act_index = RunState.run.acts.size() - 1
+	RunState.room_in_act = RunState.act().rooms_before_boss + 1
 	var boss_room := _tiny_room(RoomData.ClearMode.SURVIVE, 0.5)
 	RunState.current_room = boss_room
 	_room = load(ROOM_SCENE).instantiate()
@@ -107,9 +140,11 @@ func test_clearing_boss_room_wins_the_run() -> void:
 	tree.current_scene = _room
 	_room.get_node("Player").health = 1_000_000
 	await wait_seconds(0.7)
-	check_eq(_room.state, _room.State.OVER, "room state after beating the boss")
+	check_eq(_room.state, _room.State.OVER, "room state after beating the final boss")
 	check(not RunState.is_active(), "run should be over")
-	check_eq(_room.doors.size(), 0, "no doors after the boss")
+	check_eq(_room.doors.size(), 0, "no doors after the final boss")
+	check_eq(SaveData.wins, 1, "win recorded")
+	check_eq(SaveData.lagim_unlocked, 1, "Lagim 1 unlocked")
 
 
 func test_death_ends_the_run() -> void:

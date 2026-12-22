@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://data/enemies/enemy_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/enemies/evil_white_lady.png" id="2_sprite"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/champion_boss.tscn" id="3_scene"]
+[ext_resource type="Resource" path="res://data/enemies/evil_manananggal.tres" id="4_minion"]
+
+[resource]
+script = ExtResource("1_data")
+sprite = ExtResource("2_sprite")
+display_name = "Reyna ng Gabi"
+max_health = 650
+move_speed = 85.0
+contact_damage = 18
+radius = 38.0
+xp_value = 40
+knockback_resistance = 0.92
+show_health_bar = true
+diwa_chance = 1.0
+diwa_amount = 20
+sprite_height = 200.0
+sprite_faces_right = true
+custom_scene = ExtResource("3_scene")
+projectile_speed = 210.0
+projectile_damage = 11
+projectile_lifetime = 4.5
+projectile_color = Color(0.75, 0.85, 1, 1)
+boss_patterns = PackedStringArray("teleport", "spread", "summon", "ring", "teleport", "spread")
+minion = ExtResource("4_minion")
+minion_count = 3
+ring_count = 16

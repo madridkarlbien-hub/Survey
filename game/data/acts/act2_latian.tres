@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ActData" format=3]
+
+[ext_resource type="Script" path="res://data/acts/act_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://data/rooms/room_data.gd" id="2_room"]
+[ext_resource type="Resource" path="res://data/biomes/latian.tres" id="3_biome"]
+[ext_resource type="Resource" path="res://data/rooms/lair_reyna_ng_gabi.tres" id="4_boss"]
+[ext_resource type="Resource" path="res://data/rooms/enchanted_spring.tres" id="10_r"]
+[ext_resource type="Resource" path="res://data/rooms/cursed_mound.tres" id="11_r"]
+[ext_resource type="Resource" path="res://data/rooms/bahay_ng_manananggal.tres" id="12_r"]
+[ext_resource type="Resource" path="res://data/rooms/ilog_ng_berberoka.tres" id="13_r"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Act II: Latian"
+intro = "The swamp has turned black. The moon is half gone."
+biome = ExtResource("3_biome")
+room_pool = Array[ExtResource("2_room")]([ExtResource("10_r"), ExtResource("11_r"), ExtResource("12_r"), ExtResource("13_r")])
+rooms_before_boss = 4
+boss_room = ExtResource("4_boss")
+enemy_health_scale = 1.7
+enemy_damage_scale = 1.25

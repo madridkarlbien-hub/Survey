@@ -12,6 +12,11 @@ const ENEMY_SCENE_PATH := "res://scenes/enemies/enemy.tscn"
 const PROJECTILE_SCENE_PATH := "res://scenes/enemies/enemy_projectile.tscn"
 const XP_ORB_SCENE_PATH := "res://scenes/pickups/xp_orb.tscn"
 const DIWA_GEM_SCENE_PATH := "res://scenes/pickups/diwa_gem.tscn"
+const GINTO_COIN_SCENE_PATH := "res://scenes/pickups/ginto_coin.tscn"
+## Chance an ordinary enemy drops ginto.
+const GINTO_CHANCE := 0.22
+## Tali ng Sigbin: how far a defeated enemy's burst reaches.
+const DEATH_BURST_RADIUS := 80.0
 ## Diwa lands a little to the side, so it doesn't hide under the XP orb.
 const DIWA_DROP_OFFSET := Vector2(10, -8)
 ## How fast knockback wears off (pixels per second, per second).
@@ -35,6 +40,12 @@ var target: Node2D
 var health: float
 ## Seconds the enemy takes to appear (harmless and untouchable meanwhile).
 var spawn_delay := 0.0
+## Multiplies the damage this enemy deals (later acts, Lagim levels).
+var damage_scale := 1.0
+## A golden elite: tougher, bigger, and drops ginto.
+var is_champion := false
+var _speed_scale := 1.0
+var _size_scale := 1.0
 ## The room's floor; teleports and summons stay inside it (empty = no limit).
 var play_area := Rect2()
 
@@ -53,6 +64,7 @@ var _sprite: Sprite2D
 var _stun_left := 0.0
 var _fear_left := 0.0
 var _spawn_left := 0.0
+var _max_health_seen := 0.0
 
 
 ## Call before adding the enemy to the scene.
@@ -60,6 +72,11 @@ func setup(enemy_data: EnemyData, chase_target: Node2D) -> void:
 	data = enemy_data
 	target = chase_target
 	health = data.max_health
+	if RunState.is_active():
+		health *= RunState.enemy_health_multiplier()
+		damage_scale = RunState.enemy_damage_multiplier()
+		_speed_scale = RunState.enemy_speed_multiplier()
+	_max_health_seen = health
 	var shape := CircleShape2D.new()
 	shape.radius = data.radius
 	$CollisionShape2D.shape = shape
@@ -151,9 +168,28 @@ func hurt(damage: float, flash := true) -> void:
 		_die()
 
 
-## Multiplier from slowing effects (Moonlit Stomp).
+## Multiplier from slowing effects (Moonlit Stomp) and the run's speed-ups.
 func speed_factor() -> float:
-	return 1.0 - _slow_amount if _slow_left > 0.0 else 1.0
+	return (1.0 - _slow_amount if _slow_left > 0.0 else 1.0) * _speed_scale
+
+
+func contact_damage() -> int:
+	return roundi(data.contact_damage * damage_scale)
+
+
+## Health at full strength (after the run's scaling and champion bonus).
+func max_health() -> float:
+	return _max_health_seen
+
+
+## Turn into a golden champion: much tougher, a little faster, bigger, richer.
+func make_champion() -> void:
+	is_champion = true
+	health *= 2.5
+	damage_scale *= 1.25
+	_speed_scale *= 1.15
+	_size_scale = 1.3
+	_max_health_seen = health
 
 
 ## Decide this frame's movement. Behaviors and bosses work here.
@@ -248,7 +284,7 @@ func _fire(dir: Vector2) -> void:
 func _shoot(dir: Vector2) -> void:
 	var shot: EnemyProjectile = load(PROJECTILE_SCENE_PATH).instantiate()
 	shot.velocity = dir * data.projectile_speed
-	shot.damage = data.projectile_damage
+	shot.damage = roundi(data.projectile_damage * damage_scale)
 	shot.homing = data.projectile_homing
 	shot.lifetime = data.projectile_lifetime
 	shot.color = data.projectile_color
@@ -307,10 +343,10 @@ func _update_status(delta: float) -> void:
 func _update_look() -> void:
 	if _sprite == null or not is_instance_valid(target):
 		return
-	_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height())
+	_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height()) * _size_scale
 	var moving_left := target.global_position.x < global_position.x
 	_sprite.flip_h = moving_left == data.sprite_faces_right
-	var tint := Color.WHITE
+	var tint := Color(1.35, 1.2, 0.7) if is_champion else Color.WHITE
 	if _slow_left > 0.0:
 		tint = SLOW_TINT
 	if _flash_left > 0.0:
@@ -352,9 +388,22 @@ func _die() -> void:
 	_drop(XP_ORB_SCENE_PATH, data.xp_value, Vector2.ZERO)
 	if randf() < data.diwa_chance + SaveData.bonus("diwa_chance"):
 		_drop(DIWA_GEM_SCENE_PATH, data.diwa_amount, DIWA_DROP_OFFSET)
+	if is_champion or randf() < GINTO_CHANCE:
+		_drop(GINTO_COIN_SCENE_PATH, 6 if is_champion else randi_range(1, 2), -DIWA_DROP_OFFSET)
+	if RunState.is_active() and target is Player:
+		var burst := RunState.relic_power("explode")
+		if burst > 0.0:
+			_explode_on_death.call_deferred(global_position, burst)
 	if data.split_into:
 		_spawn_child(data.split_into, Vector2.ZERO)
 	queue_free()
+
+
+func _explode_on_death(at: Vector2, damage: float) -> void:
+	Fx.burst(at, Color(0.6, 0.95, 0.5), 10, 160.0, 4.0)
+	for other: Enemy in get_tree().get_nodes_in_group("enemies"):
+		if other != self and other.health > 0.0 and other.global_position.distance_to(at) <= DEATH_BURST_RADIUS + other.data.radius:
+			other.hurt(damage)
 
 
 func _drop(scene_path: String, value: int, offset: Vector2) -> void:
@@ -389,14 +438,16 @@ func _draw() -> void:
 			body_color = Color.WHITE
 		draw_circle(Vector2.ZERO, data.radius, body_color)
 		draw_arc(Vector2.ZERO, data.radius, 0.0, TAU, 24, Color(0.9, 0.15, 0.2), 2.0)
+	if is_champion:
+		draw_arc(Vector2.ZERO, data.radius * 1.5, 0.0, TAU, 32, Color(1, 0.8, 0.25, 0.8), 3.0)
 	if _burn_left > 0.0:
 		draw_arc(Vector2.ZERO, data.radius + 3.0, 0.0, TAU, 24, BURN_COLOR, 2.0)
 	_draw_warning()
-	if data.show_health_bar:
-		var bar := Rect2(-data.radius, -data.sprite_height * 0.75 - 10.0, data.radius * 2.0, 6.0)
+	if data.show_health_bar or is_champion:
+		var bar := Rect2(-data.radius, -data.sprite_height * 0.75 * _size_scale - 10.0, data.radius * 2.0, 6.0)
 		draw_rect(bar, Color(0, 0, 0, 0.6))
-		bar.size.x *= maxf(health, 0.0) / data.max_health
-		draw_rect(bar, Color(0.9, 0.15, 0.2))
+		bar.size.x *= clampf(health / max_health(), 0.0, 1.0)
+		draw_rect(bar, Color(1, 0.8, 0.25) if is_champion else Color(0.9, 0.15, 0.2))
 
 
 ## Telegraphs, so every special move can be seen coming.

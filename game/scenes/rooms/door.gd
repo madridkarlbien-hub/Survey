@@ -12,13 +12,15 @@ const ARM_TIME := 0.5
 const BOSS_COLOR := Color(0.9, 0.2, 0.25)
 
 var reward: RewardData
+## This door leaves an act's boss room for the next act.
+var leads_to_next_act := false
 
 var _arm_left := ARM_TIME
 var _used := false
 
 
 func _ready() -> void:
-	$Label.text = reward.display_name if reward else "BOSS"
+	$Label.text = ("Onward: " if leads_to_next_act else "") + (reward.display_name if reward else "BOSS")
 	$Label.modulate = reward.color if reward else BOSS_COLOR
 
 

@@ -147,7 +147,11 @@ func test_run_end_returns_to_hub_and_counts_run() -> void:
 	var room := await start_quiet_room()
 	room.get_node("Player").take_damage(9999)
 	check_eq(SaveData.runs, 1, "run counted")
-	await wait_seconds(2.8)
+	await wait_seconds(2.0)
+	var summary: ChoiceMenu = room.choice_menu
+	check(summary.visible, "a run summary should show")
+	summary.pick(0)
+	await wait_frames(3)
 	check_eq(tree.current_scene.name, &"Hub", "back in the realm of the gods")
 
 

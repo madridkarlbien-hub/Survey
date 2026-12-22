@@ -42,6 +42,4 @@ clear_mode = 1
 survive_time = 50.0
 room_size = Vector2(2400, 1600)
 wave_set = SubResource("Waves")
-min_depth = 3
-max_depth = 6
 scales_with_depth = true

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Bao ng Pagong"
+description = "Turtle shell: take 12% less damage."
+rarity = 0
+color = Color(0.5, 0.75, 0.45, 1)
+armor = 0.12

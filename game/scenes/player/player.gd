@@ -47,6 +47,9 @@ var _forced_velocity := Vector2.ZERO
 var _hurt_flash := 0.0
 var _walk_time := 0.0
 var _sprite: Sprite2D
+var _shield_ready := false
+var _xp_fraction := 0.0
+var _dash_struck := {}
 
 @onready var attack: HeroAttack = $Attack
 @onready var _hurtbox: Area2D = $Hurtbox
@@ -112,6 +115,14 @@ func force_move(new_velocity: Vector2, _delta: float) -> void:
 func take_damage(amount: int) -> void:
 	if health <= 0:
 		return
+	if _shield_ready:
+		# Salamin ni Mayari: the first hit in each room is blocked.
+		_shield_ready = false
+		_invulnerable_left = invulnerable_time()
+		Fx.play("select", 0.0, -2.0)
+		Fx.burst(global_position, Color(0.8, 0.85, 1.0), 20, 200.0, 5.0)
+		Fx.number(global_position + Vector2(0, -24), 0, Color(0.8, 0.85, 1.0))
+		return
 	var taken := maxi(1, roundi(amount * (1.0 - character.armor)))
 	health = maxi(health - taken, 0)
 	_invulnerable_left = invulnerable_time()
@@ -131,12 +142,27 @@ func revive(health_share: float) -> void:
 	_invulnerable_left = REVIVE_SAFE_TIME
 
 
+## Called by the room when it starts (resets once-per-room relic effects).
+func begin_room() -> void:
+	_shield_ready = RunState.is_active() and RunState.relic_power("shield") > 0.0
+
+
 func heal(amount: int) -> void:
+	if RunState.is_active():
+		amount = roundi(amount * RunState.healing_multiplier())
 	if health > 0 and amount > 0:
 		var before := health
 		health = mini(health + amount, character.max_health)
 		if health > before:
 			Fx.number(global_position + Vector2(0, -24), health - before, Color(0.4, 1.0, 0.5))
+
+
+## XP from orbs, with the run's XP bonuses (fractions carry over).
+func gain_xp(base: int) -> void:
+	var total := base * (RunState.xp_multiplier() if RunState.is_active() else 1.0) + _xp_fraction
+	var whole := int(total)
+	_xp_fraction = total - whole
+	add_xp(whole)
 
 
 func add_xp(amount: int) -> void:
@@ -162,6 +188,31 @@ func apply_upgrade(upgrade: UpgradeData) -> void:
 		health = mini(health + int(upgrade.amount), character.max_health)
 	if upgrade.stat == "dash_charges":
 		dash_charges_left = character.dash_charges
+
+
+## Gain an anting-anting's stat bonuses (its special effect works by itself).
+func apply_relic(relic: RelicData) -> void:
+	if relic.damage_pct != 0.0:
+		character.attack_damage *= 1.0 + relic.damage_pct
+	if relic.max_health != 0:
+		character.max_health += relic.max_health
+		health = mini(health + relic.max_health, character.max_health)
+	character.move_speed += relic.move_speed
+	if relic.dash_charges != 0:
+		character.dash_charges += relic.dash_charges
+		dash_charges_left = character.dash_charges
+	character.crit_chance = minf(character.crit_chance + relic.crit_chance, 0.9)
+	character.armor = minf(character.armor + relic.armor, 0.75)
+	character.pickup_radius += relic.pickup_radius
+	if relic.special_pct != 0.0:
+		character.special_charge /= 1.0 + relic.special_pct
+	if relic.attack_count != 0:
+		if character.attack_kind in ["lob", "petal", "orbit", "turret"]:
+			character.attack_count += relic.attack_count
+		else:
+			character.attack_damage *= 1.0 + 0.15 * relic.attack_count
+	if relic.effect == "shield":
+		_shield_ready = true
 
 
 ## Seconds of safety after a hit (Lunar Veil makes it longer).
@@ -204,6 +255,11 @@ func make_hit(damage: float, push: Vector2) -> Hit:
 	var riptide := get_boon("riptide")
 	if riptide:
 		hit.wall_damage = riptide.power
+	if RunState.is_active():
+		var ash := RunState.relic_power("burn")
+		if ash > 0.0:
+			hit.burn_dps = maxf(hit.burn_dps, ash)
+			hit.burn_time = maxf(hit.burn_time, 2.0)
 	return hit
 
 
@@ -227,6 +283,11 @@ func register_kill() -> void:
 		heal(int(rain.power))
 	if attack.is_special_active("frenzy"):
 		heal(2)
+	if RunState.is_active():
+		RunState.kills += 1
+		var every := RunState.relic_power("heal_on_kill")
+		if every > 0.0 and kills % int(every) == 0:
+			heal(1)
 
 
 ## Permanent upgrades bought at Bathala's shrine.
@@ -244,6 +305,7 @@ func _update_dash(delta: float, input: Vector2) -> void:
 			_dash_recharge = character.dash_cooldown
 	if _dash_left > 0.0:
 		_dash_left -= delta
+		_dash_strike()
 		_afterimage_left -= delta
 		if _afterimage_left <= 0.0:
 			_afterimage_left = AFTERIMAGE_INTERVAL
@@ -253,8 +315,23 @@ func _update_dash(delta: float, input: Vector2) -> void:
 		if _dash_recharge <= 0.0:
 			_dash_recharge = character.dash_cooldown
 		_dash_left = DASH_TIME
+		_dash_struck.clear()
 		_dash_dir = input.normalized() if input != Vector2.ZERO else facing
 		Fx.play("dash", 0.1, -4.0)
+
+
+func _dash_strike() -> void:
+	# Hangin ng Amihan: dashing through enemies hits them.
+	if not RunState.is_active():
+		return
+	var power := RunState.relic_power("dash_strike")
+	if power <= 0.0:
+		return
+	for enemy: Enemy in get_tree().get_nodes_in_group("enemies"):
+		var id := enemy.get_instance_id()
+		if not _dash_struck.has(id) and enemy.global_position.distance_to(global_position) <= 40.0 + enemy.data.radius:
+			_dash_struck[id] = true
+			attack.strike(enemy, power, _dash_dir * 300.0)
 
 
 func _spawn_afterimage() -> void:
@@ -327,11 +404,18 @@ func _drop_fire(delta: float) -> void:
 func _check_contact_damage() -> void:
 	# Take one hit from the strongest enemy touching us.
 	var damage := 0
+	var touching: Array[Enemy] = []
 	for body in _hurtbox.get_overlapping_bodies():
 		if body is Enemy and body.is_targetable() and body.health > 0.0:
-			damage = maxi(damage, body.data.contact_damage)
+			damage = maxi(damage, body.contact_damage())
+			touching.append(body)
 	if damage > 0:
 		take_damage(damage)
+		# Sungay ng Kalabaw: whatever touches you gets hurt back.
+		var thorns := RunState.relic_power("thorns") if RunState.is_active() else 0.0
+		if thorns > 0.0:
+			for enemy in touching:
+				attack.strike(enemy, thorns, global_position.direction_to(enemy.global_position) * 200.0)
 
 
 func _draw() -> void:

@@ -16,9 +16,5 @@ enum ClearMode {
 @export var wave_set: WaveSet
 ## The room's look. Empty = the biome of the current act.
 @export var biome: BiomeData
-## The room can appear from this room number...
-@export var min_depth: int = 1
-## ...up to this one (so tougher rooms only show up deeper in a run).
-@export var max_depth: int = 99
 ## If on, deeper rooms in the run spawn more enemies. Off for the boss room.
 @export var scales_with_depth: bool = true

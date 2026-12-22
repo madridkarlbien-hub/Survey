@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Pusong Bato"
+description = "Heart of stone: +30 max HP."
+rarity = 0
+color = Color(0.7, 0.7, 0.75, 1)
+max_health = 30

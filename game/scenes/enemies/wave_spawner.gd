@@ -18,6 +18,9 @@ signal wave_started(wave_number: int)
 
 ## Seconds of warning (a red rift) before each enemy appears.
 const SPAWN_WARNING := 0.45
+const ELITE_CHAMPION_CHANCE := 0.3
+## Outside elite rooms, champions get more common each act (0 in act 1).
+const CHAMPION_CHANCE_PER_ACT := 0.04
 
 var wave_number := 0
 
@@ -27,6 +30,7 @@ var _wave: WaveData
 var _spawned_this_wave := 0
 var _spawn_timer := 0.0
 var _wave_time_left := 0.0
+var _champions := 0
 
 
 ## Begin wave 1. Enemies chase `target` and always spawn inside `play_area`.
@@ -75,6 +79,16 @@ func _next_wave() -> void:
 	wave_started.emit(wave_number)
 
 
+func _should_be_champion(enemy_data: EnemyData) -> bool:
+	if enemy_data.show_health_bar or not RunState.is_active():
+		return false
+	if RunState.is_elite_room():
+		# Elite rooms: the first enemy is always a champion, then about a third.
+		_champions += 1
+		return _champions == 1 or randf() < ELITE_CHAMPION_CHANCE
+	return randf() < CHAMPION_CHANCE_PER_ACT * RunState.act_index
+
+
 func _wave_count() -> int:
 	return roundi(_wave.enemy_count * count_multiplier)
 
@@ -87,6 +101,8 @@ func _spawn(enemy_data: EnemyData) -> void:
 	enemy.setup(enemy_data, _target)
 	enemy.play_area = _bounds
 	enemy.spawn_delay = SPAWN_WARNING
+	if _should_be_champion(enemy_data):
+		enemy.make_champion()
 	# Position it before adding, so it never appears at the room's center for a frame.
 	enemy.position = to_local(_pick_spawn_point())
 	add_child(enemy)

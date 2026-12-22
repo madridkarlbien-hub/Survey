@@ -25,6 +25,12 @@ func _physics_process(delta: float) -> void:
 			return
 
 
+## Let the gate trigger again (after the Lagim menu is closed without choosing).
+func reset() -> void:
+	_used = false
+	_arm_left = ARM_TIME
+
+
 func _draw() -> void:
 	# Placeholder art: a dark archway with a golden frame.
 	var rect := Rect2(-SIZE / 2.0, SIZE)

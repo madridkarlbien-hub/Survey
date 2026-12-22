@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Kuwintas ng Ngipin"
+description = "Necklace of fangs: +12% critical chance."
+rarity = 0
+color = Color(1, 0.95, 0.8, 1)
+crit_chance = 0.12

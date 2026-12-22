@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Tali ng Sigbin"
+description = "Sigbin's cord: defeated enemies burst for 10 damage."
+rarity = 1
+color = Color(0.6, 0.9, 0.5, 1)
+effect = "explode"
+power = 10.0

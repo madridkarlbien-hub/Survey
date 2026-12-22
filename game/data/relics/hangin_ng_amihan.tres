@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://data/relics/relic_data.gd" id="1_s"]
+[ext_resource type="Resource" path="res://data/relics/agimat_ng_bilis.tres" id="2_r"]
+[ext_resource type="Resource" path="res://data/relics/mutya_ng_buwan.tres" id="3_r"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "Hangin ng Amihan"
+description = "Northeast Wind (Agimat + Mutya): +50 speed, +2 dashes, and dashes strike for 25."
+rarity = 2
+color = Color(1, 0.75, 0.2, 1)
+recipe = Array[Resource]([ExtResource("2_r"), ExtResource("3_r")])
+move_speed = 50.0
+dash_charges = 2
+effect = "dash_strike"
+power = 25.0

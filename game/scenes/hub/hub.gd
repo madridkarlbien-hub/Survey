@@ -17,6 +17,7 @@ const WALL_COLOR := Color("4a3d6b")
 var _wall_rects: Array[Rect2] = []
 var _stars: Array[Vector2] = []
 var _touch := TouchControls.new()
+var _choice := ChoiceMenu.new()
 
 @onready var _player: Player = $Player
 @onready var _bathala: DeityStatue = $Bathala
@@ -33,6 +34,8 @@ func _ready() -> void:
 	RunState.end_run()
 	Fx.music("hub")
 	add_child(_touch)
+	add_child(_choice)
+	_choice.closed.connect(func() -> void: _gate.reset())
 	_wall_rects = RoomWalls.build(self, ROOM_SIZE, WALL_THICKNESS)
 	RoomWalls.limit_camera(_player.get_node("Camera2D"), ROOM_SIZE, WALL_THICKNESS)
 	# No fighting in the realm of the gods.
@@ -93,8 +96,22 @@ func _on_hero_chosen() -> void:
 
 
 func _on_gate_entered() -> void:
+	if SaveData.lagim_unlocked <= 0:
+		start_run(0)
+		return
+	var options: Array[Dictionary] = []
+	for level in SaveData.lagim_unlocked + 1:
+		var detail := "The night as it is." if level == 0 else \
+				"Enemies: +%d%% health, +%d%% damage, +%d%% speed." % [level * 20, level * 10, level * 5]
+		options.append({"text": "Lagim %d%s" % [level, "  (won)" if level <= SaveData.best_lagim_won else ""],
+				"detail": detail, "pick": start_run.bind(level)})
+	_choice.open("Choose the night's Lagim", "Win a run to unlock the next level of dread.", options)
+
+
+func start_run(lagim_level: int) -> void:
 	Fx.play("door")
-	RunState.start_run()
+	RunState.start_run(RunState.DEFAULT_RUN, lagim_level)
+	get_tree().paused = false
 	get_tree().change_scene_to_file.call_deferred(ARENA_SCENE)
 
 
