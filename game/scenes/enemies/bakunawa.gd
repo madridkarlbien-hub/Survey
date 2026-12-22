@@ -35,6 +35,12 @@ var _bursts_left := 0
 var _segments: Array[Vector2] = []
 
 
+func _ready() -> void:
+	super()
+	Fx.play("boss_roar")
+	Fx.shake(14.0)
+
+
 func is_enraged() -> bool:
 	return health < data.max_health / 2.0
 

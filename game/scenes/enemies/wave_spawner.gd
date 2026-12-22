@@ -16,6 +16,9 @@ signal wave_started(wave_number: int)
 ## Multiplies every wave's enemy count (deeper rooms spawn more).
 @export var count_multiplier: float = 1.0
 
+## Seconds of warning (a red rift) before each enemy appears.
+const SPAWN_WARNING := 0.45
+
 var wave_number := 0
 
 var _target: Node2D
@@ -83,6 +86,7 @@ func _spawn(enemy_data: EnemyData) -> void:
 	var enemy: Enemy = scene.instantiate()
 	enemy.setup(enemy_data, _target)
 	enemy.play_area = _bounds
+	enemy.spawn_delay = SPAWN_WARNING
 	# Position it before adding, so it never appears at the room's center for a frame.
 	enemy.position = to_local(_pick_spawn_point())
 	add_child(enemy)

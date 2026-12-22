@@ -1,13 +1,13 @@
 # Author: Karl Bien Madrid
 extends Node2D
-## Kaluwalhatian, the realm of the gods. A safe place between runs: speak with
-## Bathala at his shrine to buy permanent upgrades, then walk through the gate
-## to start a run. Runs return here when they end.
+## Kaluwalhatian, the realm of the gods. A safe place between runs: pick a hero
+## at the Altar of Heroes, speak with Bathala at his shrine to buy permanent
+## upgrades, then walk through the gate to start a run. Runs return here.
 
 const ARENA_SCENE := "res://scenes/rooms/arena_room.tscn"
 const ROOM_SIZE := Vector2(1600, 1000)
 const WALL_THICKNESS := 32.0
-## How close the player must be to Bathala to open the shrine.
+## How close the player must be to use the shrine or the altar.
 const TALK_DISTANCE := 120.0
 const STAR_COUNT := 140
 const FLOOR_COLOR := Color("1b1630")
@@ -16,11 +16,14 @@ const WALL_COLOR := Color("4a3d6b")
 
 var _wall_rects: Array[Rect2] = []
 var _stars: Array[Vector2] = []
+var _touch := TouchControls.new()
 
 @onready var _player: Player = $Player
 @onready var _bathala: DeityStatue = $Bathala
+@onready var _altar: HeroAltar = $Altar
 @onready var _gate: RunGate = $RunGate
 @onready var _shrine_menu: ShrineMenu = $ShrineMenu
+@onready var _hero_menu: HeroMenu = $HeroMenu
 @onready var _diwa_label: Label = $HubHUD/Diwa
 @onready var _record_label: Label = $HubHUD/Record
 @onready var _prompt: Label = $HubHUD/Prompt
@@ -28,15 +31,22 @@ var _stars: Array[Vector2] = []
 
 func _ready() -> void:
 	RunState.end_run()
+	Fx.music("hub")
+	add_child(_touch)
 	_wall_rects = RoomWalls.build(self, ROOM_SIZE, WALL_THICKNESS)
 	RoomWalls.limit_camera(_player.get_node("Camera2D"), ROOM_SIZE, WALL_THICKNESS)
-	# The hub is paused while the shrine is open, so hide the prompt right away.
-	_shrine_menu.visibility_changed.connect(func() -> void: _prompt.visible = false)
 	# No fighting in the realm of the gods.
-	var shockwave := _player.get_node("Shockwave")
-	shockwave.process_mode = Node.PROCESS_MODE_DISABLED
-	shockwave.hide()
+	var attack := _player.get_node("Attack")
+	attack.process_mode = Node.PROCESS_MODE_DISABLED
+	attack.hide()
 	_gate.entered.connect(_on_gate_entered)
+	# The hub is paused while a menu is open, so hide the prompt right away.
+	_shrine_menu.visibility_changed.connect(func() -> void: _prompt.visible = false)
+	_hero_menu.visibility_changed.connect(func() -> void: _prompt.visible = false)
+	_hero_menu.hero_chosen.connect(_on_hero_chosen)
+	var tint := CanvasModulate.new()
+	tint.color = Color(0.8, 0.78, 0.95)
+	add_child(tint)
 	# Fixed seed, so the stars are in the same place every visit.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -46,28 +56,51 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_prompt.visible = is_near_bathala() and not _shrine_menu.visible
+	var nearby := nearby_interaction()
+	_prompt.visible = nearby != "" and not _shrine_menu.visible and not _hero_menu.visible
+	_prompt.text = "Press E to speak with Bathala" if nearby == "shrine" else "Press E to choose your hero"
+	_touch.show_interact = _prompt.visible
 	_diwa_label.text = "Diwa %d" % SaveData.diwa
 	_record_label.text = "Runs %d    Wins %d" % [SaveData.runs, SaveData.wins]
 
 
+## "shrine", "altar" or "" depending on what the player is standing next to.
+func nearby_interaction() -> String:
+	if _player.global_position.distance_to(_bathala.global_position) <= TALK_DISTANCE:
+		return "shrine"
+	if _player.global_position.distance_to(_altar.global_position) <= TALK_DISTANCE:
+		return "altar"
+	return ""
+
+
+## Kept for tests and the bot.
 func is_near_bathala() -> bool:
-	return _player.global_position.distance_to(_bathala.global_position) <= TALK_DISTANCE
+	return nearby_interaction() == "shrine"
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and _prompt.visible:
 		get_viewport().set_input_as_handled()
-		_shrine_menu.open()
+		if nearby_interaction() == "shrine":
+			_shrine_menu.open()
+		else:
+			_hero_menu.open()
+
+
+func _on_hero_chosen() -> void:
+	# Rebuild the hub so the player wears the new hero.
+	get_tree().reload_current_scene.call_deferred()
 
 
 func _on_gate_entered() -> void:
+	Fx.play("door")
 	RunState.start_run()
 	get_tree().change_scene_to_file.call_deferred(ARENA_SCENE)
 
 
 func _draw() -> void:
 	var half := ROOM_SIZE / 2.0
+	draw_rect(Rect2(-half - Vector2.ONE * 200.0, ROOM_SIZE + Vector2.ONE * 400.0), WALL_COLOR.darkened(0.5))
 	draw_rect(Rect2(-half, ROOM_SIZE), FLOOR_COLOR)
 	# Placeholder art: faint golden rings around the shrine, and scattered stars.
 	for ring in range(1, 8):

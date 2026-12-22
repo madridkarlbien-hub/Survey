@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/diwata.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Diwata"
+title = "Guardian of the Forest"
+description = "A nature spirit of flowers and leaves. Her enchanted petals seek out the corrupted."
+sprite = ExtResource("2_sprite")
+sprite_height = 74.0
+color = Color(1, 0.55, 0.75, 1)
+unlock_cost = 0
+max_health = 85
+move_speed = 250.0
+attack_kind = "petal"
+attack_damage = 7.0
+attack_radius = 60.0
+attack_cooldown = 0.9
+attack_knockback = 100.0
+attack_count = 3
+attack_speed = 440.0
+special_kind = "bloom"
+special_name = "Blessing Bloom"
+special_description = "Heal 35% of your health and burst twenty homing petals."
+special_charge = 320.0

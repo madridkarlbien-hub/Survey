@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BiomeData" format=3]
+
+[ext_resource type="Script" path="res://data/biomes/biome_data.gd" id="1_biome"]
+
+[resource]
+script = ExtResource("1_biome")
+display_name = "Bundok ng Buwan (Moon Mountain)"
+floor_color = Color(0.204, 0.188, 0.247, 1)
+floor_dark = Color(0.145, 0.133, 0.180, 1)
+floor_light = Color(0.271, 0.251, 0.353, 1)
+grass_color = Color(0.369, 0.345, 0.471, 1)
+detail_colors = PackedColorArray(0.75, 0.6, 1, 1, 0.6, 0.85, 1, 1)
+wall_color = Color(0.090, 0.078, 0.122, 1)
+obstacle_kind = "rock"
+obstacle_color = Color(0.341, 0.314, 0.408, 1)
+canopy_color = Color(0.541, 0.498, 0.690, 1)
+ambient = Color(0.7, 0.62, 0.85, 1)
+mote_color = Color(0.8, 0.7, 1, 1)

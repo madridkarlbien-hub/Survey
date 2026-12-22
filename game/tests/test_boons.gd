@@ -52,7 +52,7 @@ func test_stomp_boons_stack_on_one_hit() -> void:
 	var player: Player = room.get_node("Player")
 	for effect in ["sunfire_stomp", "moonlit_stomp", "tidal_stomp", "riptide"]:
 		player.add_boon(_boon(effect))
-	var hit: Hit = player.get_node("Shockwave").make_hit(10.0, Vector2(250, 0))
+	var hit: Hit = player.make_hit(10.0, Vector2(250, 0))
 	check_eq(hit.burn_dps, 4.0, "burn from Sunfire Stomp")
 	check_eq(hit.slow_amount, 0.4, "slow from Moonlit Stomp")
 	check_eq(hit.push, Vector2(500, 0), "doubled push from Tidal Stomp")
@@ -63,14 +63,15 @@ func test_sunfire_burns_over_time() -> void:
 	var room := await start_quiet_room()
 	var player: Player = room.get_node("Player")
 	player.add_boon(_boon("sunfire_stomp"))
-	var shockwave: Shockwave = player.get_node("Shockwave")
-	shockwave._cooldown_left = 999.0 # only the stomp below, no automatic ones
+	var attack: HeroAttack = player.get_node("Attack")
+	attack._cooldown_left = 999.0 # only the stomp below, no automatic ones
 	var enemy := spawn_enemy(room, Vector2(60, 0), tough_enemy_data())
 	await wait_frames(1)
-	shockwave._pulse()
-	check_eq(enemy.health, 990.0, "health right after the hit")
+	attack.perform()
+	check_eq(enemy.health, 1000.0 - player.character.attack_damage, "health right after the hit")
 	await wait_seconds(1.0)
-	check(enemy.health < 987.0 and enemy.health > 984.0, "about 4 burn damage per second (health %.1f)" % enemy.health)
+	var after_hit := 1000.0 - player.character.attack_damage
+	check(enemy.health < after_hit - 3.0 and enemy.health > after_hit - 6.0, "about 4 burn damage per second (health %.1f)" % enemy.health)
 
 
 func test_moonlit_slows() -> void:
@@ -80,7 +81,7 @@ func test_moonlit_slows() -> void:
 	player.character.attack_knockback = 0.0
 	var enemy := spawn_enemy(room, Vector2(100, 0), tough_enemy_data())
 	await wait_frames(1)
-	player.get_node("Shockwave")._pulse()
+	player.get_node("Attack").perform()
 	await wait_frames(2)
 	check(is_equal_approx(enemy.velocity.length(), 110.0 * 0.6), "enemy should move at 60%% speed (got %.0f)" % enemy.velocity.length())
 
@@ -92,7 +93,7 @@ func test_crescent_echo_hits_twice() -> void:
 	player.character.attack_knockback = 0.0
 	var enemy := spawn_enemy(room, Vector2(40, 0), tough_enemy_data())
 	await wait_seconds(1.6) # first stomp at 1.0s, echo 0.4s later
-	check_eq(enemy.health, 1000.0 - 10.0 - 5.0, "health after stomp + half-damage echo")
+	check_eq(enemy.health, 1000.0 - player.character.attack_damage * 1.5, "health after stomp + half-damage echo")
 
 
 func test_undertow_pulls_enemies_in() -> void:
@@ -101,7 +102,7 @@ func test_undertow_pulls_enemies_in() -> void:
 	player.add_boon(_boon("undertow"))
 	var enemy := spawn_enemy(room, Vector2(180, 0), tough_enemy_data())
 	await wait_frames(1)
-	player.get_node("Shockwave")._pulse()
+	player.get_node("Attack").perform()
 	check_eq(enemy.health, 1000.0, "enemy outside the ring isn't damaged")
 	check(enemy._knockback.x < -300.0, "enemy should be pulled toward the player")
 
@@ -131,8 +132,8 @@ func test_stormcall_chains_lightning() -> void:
 	var third := spawn_enemy(room, Vector2(420, 0), tough)
 	var far := spawn_enemy(room, Vector2(-900, 0), tough)
 	await wait_frames(1)
-	player.get_node("Shockwave")._pulse()
-	check_eq(near.health, 990.0, "shockwave hit")
+	player.get_node("Attack").perform()
+	check_eq(near.health, 1000.0 - player.character.attack_damage, "shockwave hit")
 	check_eq(second.health, 992.0, "first lightning jump")
 	check_eq(third.health, 992.0, "second lightning jump")
 	check_eq(far.health, 1000.0, "lightning can't jump that far")
@@ -156,11 +157,10 @@ func test_blazing_trail_leaves_fire_that_burns() -> void:
 func test_warriors_fury_below_half_health() -> void:
 	var room := await start_quiet_room()
 	var player: Player = room.get_node("Player")
-	var shockwave: Shockwave = player.get_node("Shockwave")
 	player.add_boon(_boon("warriors_fury"))
-	check_eq(shockwave.fury_multiplier(), 1.0, "no bonus at full health")
+	check_eq(player.fury_multiplier(), 1.0, "no bonus at full health")
 	player.health = 30
-	check_eq(shockwave.fury_multiplier(), 1.5, "bonus below half health")
+	check_eq(player.fury_multiplier(), 1.5, "bonus below half health")
 
 
 func test_passive_boons() -> void:

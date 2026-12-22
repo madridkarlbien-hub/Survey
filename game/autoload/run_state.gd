@@ -106,3 +106,15 @@ func _pick_room(avoid: RoomData) -> RoomData:
 	if options.is_empty():
 		options = fits_depth
 	return options.pick_random()
+
+
+## The look of the current room: its own biome, or the one for this stage of the run.
+func current_biome() -> BiomeData:
+	if current_room and current_room.biome:
+		return current_room.biome
+	var biome_name := "gubat"
+	if run and room_number > run.rooms_before_boss * 2 / 3:
+		biome_name = "bundok"
+	elif run and room_number > run.rooms_before_boss / 3:
+		biome_name = "latian"
+	return load("res://data/biomes/%s.tres" % biome_name)

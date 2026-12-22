@@ -1,5 +1,19 @@
 [gd_scene format=3]
 
+[ext_resource type="Shader" path="res://shaders/vignette.gdshader" id="1_vignette"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vignette"]
+shader = ExtResource("1_vignette")
+shader_parameter/hurt = 0.0
+shader_parameter/low_health = 0.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_special_fill"]
+bg_color = Color(1, 0.8, 0.3, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [sub_resource type="StyleBoxFlat" id="StyleBox_xp_back"]
 bg_color = Color(0, 0, 0, 0.5)
 
@@ -26,6 +40,15 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [node name="HUD" type="CanvasLayer"]
+
+[node name="Vignette" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_vignette")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="XpBar" type="ProgressBar" parent="."]
 anchors_preset = 10
@@ -61,6 +84,60 @@ theme_override_styles/fill = SubResource("StyleBox_hp_fill")
 max_value = 90.0
 value = 90.0
 show_percentage = false
+
+[node name="Portrait" type="TextureRect" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -132.0
+offset_right = 84.0
+offset_bottom = -60.0
+grow_vertical = 0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpecialBar" type="ProgressBar" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 92.0
+offset_top = -76.0
+offset_right = 336.0
+offset_bottom = -62.0
+grow_vertical = 0
+theme_override_styles/background = SubResource("StyleBox_hp_back")
+theme_override_styles/fill = SubResource("StyleBox_special_fill")
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="SpecialLabel" type="Label" parent="SpecialBar"]
+layout_mode = 0
+offset_top = -26.0
+offset_right = 360.0
+offset_bottom = -2.0
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 17
+text = "Special"
+
+[node name="DashPips" type="Label" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 344.0
+offset_top = -52.0
+offset_right = 520.0
+offset_bottom = -18.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 18
+text = "Dash"
+vertical_alignment = 1
 
 [node name="HpText" type="Label" parent="HpBar"]
 layout_mode = 1

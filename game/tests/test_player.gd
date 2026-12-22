@@ -48,4 +48,4 @@ func test_hp_bar_shows_health() -> void:
 	var bar: ProgressBar = room.get_node("HUD/HpBar")
 	check_eq(bar.max_value, float(player.character.max_health), "HP bar maximum")
 	check_eq(bar.value, float(player.health), "HP bar value after a hit")
-	check_eq(room.get_node("HUD/HpBar/HpText").text, "HP 70 / 90", "HP bar text")
+	check_eq(room.get_node("HUD/HpBar/HpText").text, "HP 80 / 100", "HP bar text")

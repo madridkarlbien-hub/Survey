@@ -32,6 +32,7 @@ func _ready() -> void:
 	for file in DirAccess.get_files_at(OUT_DIR):
 		if file.ends_with(".png"):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(OUT_DIR + file))
+	get_tree().root.get_node("Fx").muted = true
 	var save_data := get_tree().root.get_node("SaveData")
 	save_data.save_path = "user://bot_save.json"
 	save_data.reset()
@@ -180,14 +181,18 @@ func _finish() -> void:
 	_busy = true
 	print("\n".join(_log))
 	print("Total time: %.1f s" % (_frames / FPS))
+	get_tree().root.get_node("Fx").shutdown()
+	await get_tree().process_frame
 	print("Saved: ", _taken.keys())
 	get_tree().quit()
 
 
 func _ring_visible(player: Player) -> bool:
 	# Mid-expansion, so the ring is big and still bright.
-	var left: float = player.get_node("Shockwave")._ring_time_left
-	return left > 0.08 and left < 0.13
+	for effect in player.get_node("Attack")._effects:
+		if effect.time > 0.08 and effect.time < 0.16:
+			return true
+	return false
 
 
 func _boss_near(player: Player) -> bool:

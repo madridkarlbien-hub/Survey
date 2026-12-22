@@ -1,0 +1,77 @@
+<!-- Author: Karl Bien Madrid. Web page shell for the game; filled in by tools/build_web.py. -->
+<title>Alamat game</title>
+<meta name="claude:search" content="A playable action roguelike game in the browser, inspired by Hades and Filipino mythology. You guide a folklore hero through rooms of corrupted creatures on the night the Bakunawa devours the moon, picking blessings from Filipino deities. Dark night palette with a moon loading screen; works with keyboard, gamepad or touch.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { --bg: #0d0a14; --ink: #f6e7c1; --accent: #e8b04a; --muted: #9a8fb0; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
+#canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; }
+#status { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; background: radial-gradient(circle at 50% 40%, #2a1d3d 0%, var(--bg) 70%); padding: 16px; text-align: center; }
+#moon { width: 96px; height: 96px; border-radius: 50%; background: #f4e9c8; box-shadow: 0 0 40px #f4e9c855;
+  position: relative; overflow: hidden; }
+#moon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #120c1c;
+  transform: translateX(var(--eaten, 100%)); transition: transform .3s; }
+h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); letter-spacing: .04em; color: var(--accent); }
+h2 { margin: -10px 0 0; font-weight: 400; font-size: clamp(14px, 3.5vw, 18px); color: var(--muted); }
+#bar { width: min(360px, 80vw); height: 8px; background: #ffffff18; border-radius: 4px; overflow: hidden; }
+#fill { height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
+#note { font-size: 14px; color: var(--muted); max-width: 520px; line-height: 1.5; }
+</style>
+<canvas id="canvas" tabindex="0">Your browser does not support the canvas tag.</canvas>
+<div id="status">
+  <div id="moon"></div>
+  <h1>Alamat</h1>
+  <h2>Gabi ng Bakunawa</h2>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="note">Loading the night...</div>
+</div>
+<script>
+// Big engine files are split into parts (hosting limit per file). Put them back
+// together when the engine asks for them.
+const SPLIT_FILES = __SPLIT_FILES__;
+const realFetch = window.fetch.bind(window);
+window.fetch = async function (input, init) {
+  const url = typeof input === "string" ? input : input.url;
+  const name = url.split("/").pop().split("?")[0];
+  const parts = SPLIT_FILES[name];
+  if (!parts) return realFetch(input, init);
+  const buffers = await Promise.all(parts.map(async (part) => {
+    const response = await realFetch(part);
+    if (!response.ok) throw new Error("Could not load " + part + " (" + response.status + ")");
+    return response.arrayBuffer();
+  }));
+  const type = name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
+  const blob = new Blob(buffers, { type });
+  return new Response(blob, { status: 200, headers: { "Content-Type": type, "Content-Length": String(blob.size) } });
+};
+</script>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = __GODOT_CONFIG__;
+const fill = document.getElementById("fill");
+const note = document.getElementById("note");
+const moon = document.getElementById("moon");
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) {
+  note.textContent = "This browser can't run the game: " + missing.join(", ") + ". Try the latest Chrome, Edge, Firefox or Safari.";
+} else {
+  const engine = new Engine(GODOT_CONFIG);
+  engine.startGame({
+    onProgress: (current, total) => {
+      if (total > 0) {
+        const share = current / total;
+        fill.style.width = (share * 100).toFixed(1) + "%";
+        moon.style.setProperty("--eaten", (100 - share * 100).toFixed(0) + "%");
+      }
+    },
+  }).then(() => {
+    document.getElementById("status").remove();
+    document.getElementById("canvas").focus();
+  }).catch((error) => {
+    note.textContent = "Something went wrong while loading: " + (error && error.message ? error.message : error);
+    console.error(error);
+  });
+}
+</script>

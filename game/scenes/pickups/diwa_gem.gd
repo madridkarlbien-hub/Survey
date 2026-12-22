@@ -10,6 +10,7 @@ const COLOR := Color(0.75, 0.45, 1.0)
 func _collect() -> void:
 	SaveData.diwa += value
 	RunState.run_diwa += value
+	Fx.play("diwa", 0.05, -6.0)
 
 
 func _draw() -> void:

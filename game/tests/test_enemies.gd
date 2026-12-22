@@ -121,7 +121,7 @@ func test_bakunawa_cycles_its_attacks() -> void:
 	var room := await start_quiet_room()
 	var player: Player = room.get_node("Player")
 	player.health = 100000
-	player.get_node("Shockwave").process_mode = Node.PROCESS_MODE_DISABLED
+	player.get_node("Attack").process_mode = Node.PROCESS_MODE_DISABLED
 	var boss: BakunawaBoss = spawn_enemy(room, Vector2(400, 0), load("res://data/enemies/bakunawa.tres"))
 	await wait_seconds(2.0)
 	check_eq(boss._move, BakunawaBoss.Move.BITE_WINDUP, "first attack is the bite")

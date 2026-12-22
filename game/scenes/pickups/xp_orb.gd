@@ -36,6 +36,7 @@ func _physics_process(delta: float) -> void:
 
 func _collect() -> void:
 	_player.add_xp(value)
+	Fx.play("xp", 0.15, -14.0)
 
 
 func _draw() -> void:

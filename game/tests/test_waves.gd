@@ -23,7 +23,7 @@ func test_enemy_cap() -> void:
 	var player: Player = room.get_node("Player")
 	var spawner: WaveSpawner = room.get_node("WaveSpawner")
 	player.health = 1_000_000
-	player.get_node("Shockwave").set_physics_process(false)
+	player.get_node("Attack").set_physics_process(false)
 	var flood := WaveData.new()
 	flood.enemy = load(PLACEHOLDER_ENEMY)
 	flood.enemy_count = 50

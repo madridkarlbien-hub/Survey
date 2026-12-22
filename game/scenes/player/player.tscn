@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_script"]
 [ext_resource type="Resource" path="res://data/characters/tikbalang.tres" id="2_data"]
-[ext_resource type="Script" path="res://scenes/attacks/shockwave.gd" id="3_shockwave"]
+[ext_resource type="Script" path="res://scenes/attacks/hero_attack.gd" id="3_attack"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 16.0
@@ -31,5 +31,5 @@ shape = SubResource("CircleShape2D_hurtbox")
 [node name="Camera2D" type="Camera2D" parent="."]
 position_smoothing_enabled = true
 
-[node name="Shockwave" type="Node2D" parent="."]
-script = ExtResource("3_shockwave")
+[node name="Attack" type="Node2D" parent="."]
+script = ExtResource("3_attack")

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/white_lady.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "White Lady"
+title = "The Wailing Spirit"
+description = "A pale ghost of the old roads. Her wail cuts through everything in its path."
+sprite = ExtResource("2_sprite")
+sprite_height = 76.0
+color = Color(0.85, 0.9, 1, 1)
+unlock_cost = 80
+max_health = 85
+move_speed = 240.0
+attack_kind = "beam"
+attack_damage = 18.0
+attack_radius = 360.0
+attack_cooldown = 1.25
+attack_knockback = 100.0
+special_kind = "wail"
+special_name = "Banshee Scream"
+special_description = "A scream that hurts everything nearby and sends them fleeing."
+special_charge = 360.0

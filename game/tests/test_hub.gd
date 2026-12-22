@@ -5,8 +5,8 @@ extends TestCase
 
 func test_hub_is_peaceful() -> void:
 	var hub := await start_hub()
-	var shockwave: Shockwave = hub.get_node("Player/Shockwave")
-	check_eq(shockwave.process_mode, Node.PROCESS_MODE_DISABLED, "no shockwave in the hub")
+	var attack: HeroAttack = hub.get_node("Player/Attack")
+	check_eq(attack.process_mode, Node.PROCESS_MODE_DISABLED, "no attacking in the hub")
 	check(not RunState.is_active(), "no run while in the hub")
 
 
@@ -80,9 +80,9 @@ func test_permanent_upgrades_apply_to_runs() -> void:
 	tree.current_scene = _room
 	await wait_frames(1)
 	var player: Player = _room.get_node("Player")
-	check_eq(player.character.max_health, 90 + 20, "Tibay x2")
-	check_eq(player.health, 110, "starts at the new max HP")
-	check_eq(player.character.attack_damage, 10.0 + 2.0, "Lakas x1")
+	check_eq(player.character.max_health, 100 + 20, "Tibay x2")
+	check_eq(player.health, 120, "starts at the new max HP")
+	check_eq(player.character.attack_damage, 12.0 + 2.0, "Lakas x1")
 	check_eq(player.character.move_speed, 260.0 + 30.0, "Bilis x3")
 
 
@@ -127,7 +127,7 @@ func test_room_clear_heal_from_biyaya() -> void:
 	var player: Player = room.get_node("Player")
 	player.take_damage(40)
 	await wait_seconds(0.7)
-	check_eq(player.health, 90 - 40 + 20, "Biyaya x2 heals 20 on clear")
+	check_eq(player.health, 100 - 40 + 20, "Biyaya x2 heals 20 on clear")
 
 
 func test_second_life_revives_once() -> void:
@@ -135,7 +135,7 @@ func test_second_life_revives_once() -> void:
 	SaveData.levels = {"second_life": 1}
 	var player: Player = room.get_node("Player")
 	player.take_damage(9999)
-	check_eq(player.health, 27, "revived with 30% of 90 HP")
+	check_eq(player.health, 30, "revived with 30% of 100 HP")
 	check(RunState.is_active(), "run continues after Second Life")
 	player._invulnerable_left = 0.0
 	player.take_damage(9999)

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/berberoka.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Berberoka"
+title = "Keeper of the Swamp"
+description = "A water spirit who drinks the river dry and sends it crashing back."
+sprite = ExtResource("2_sprite")
+sprite_height = 76.0
+color = Color(0.4, 0.75, 1, 1)
+unlock_cost = 120
+max_health = 105
+move_speed = 235.0
+attack_kind = "wave"
+attack_damage = 13.0
+attack_radius = 170.0
+attack_cooldown = 1.1
+attack_knockback = 420.0
+special_kind = "tidal"
+special_name = "Tidal Wave"
+special_description = "A wave in every direction that slams enemies away and slows them."
+special_charge = 340.0

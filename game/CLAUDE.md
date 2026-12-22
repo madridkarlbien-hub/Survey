@@ -35,7 +35,7 @@
 - **Target style:** Inspired by Hades 1/2
 - **Status:** Initial sprites were made in ChatGPT; they will be redone in the Hades-inspired style
 - **Uploads:** 25 originals sit in the repo's top folder (to move into `game/art/` during the art pass). Two styles: chibi stickers with transparency (8 heroes + all 8 Evil versions) and painterly concept sheets with backgrounds (Aswang forms, Bakunawa, Bungisngis, Santelmo, Sarimanok, Sigbin) that need redrawing
-- **In game now:** the 8 Evil sprites, shrunk to 192 px by `tools/import_enemy_art.py` into `art/enemies/`
+- **In game now:** the 8 Evil sprites, shrunk to 192 px by `tools/import_art.py` into `art/enemies/`
 
 ## Technical
 | Item | Decision |

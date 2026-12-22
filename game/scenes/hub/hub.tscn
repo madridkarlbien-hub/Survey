@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/hub/run_gate.tscn" id="4_gate"]
 [ext_resource type="PackedScene" path="res://scenes/hub/shrine_menu.tscn" id="5_shrine"]
 [ext_resource type="Resource" path="res://data/deities/bathala.tres" id="6_bathala"]
+[ext_resource type="Script" path="res://scenes/hub/hero_altar.gd" id="20_altar"]
+[ext_resource type="Script" path="res://scenes/hub/hero_menu.gd" id="21_hero_menu"]
 [ext_resource type="Resource" path="res://data/deities/apolaki.tres" id="7_apolaki"]
 [ext_resource type="Resource" path="res://data/deities/mayari.tres" id="8_mayari"]
 [ext_resource type="Resource" path="res://data/deities/amanikable.tres" id="9_amanikable"]
@@ -36,6 +38,10 @@ deity = ExtResource("9_amanikable")
 [node name="AnitunTabu" parent="." instance=ExtResource("3_statue")]
 position = Vector2(520, 180)
 deity = ExtResource("10_anitun_tabu")
+
+[node name="Altar" type="StaticBody2D" parent="."]
+position = Vector2(-260, 230)
+script = ExtResource("20_altar")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 position = Vector2(0, 300)
@@ -99,3 +105,6 @@ text = "Press E to speak with Bathala"
 horizontal_alignment = 1
 
 [node name="ShrineMenu" parent="." instance=ExtResource("5_shrine")]
+
+[node name="HeroMenu" type="CanvasLayer" parent="."]
+script = ExtResource("21_hero_menu")

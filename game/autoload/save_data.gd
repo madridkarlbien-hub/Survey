@@ -6,6 +6,8 @@ extends Node
 
 const DEFAULT_PATH := "user://save.json"
 const SHRINE: MetaUpgradePool = preload("res://data/meta/shrine_upgrades.tres")
+const HERO_DIR := "res://data/characters/"
+const DEFAULT_HERO := "tikbalang"
 
 var save_path := DEFAULT_PATH
 var diwa := 0
@@ -13,6 +15,13 @@ var runs := 0
 var wins := 0
 ## Upgrade effect name -> level bought.
 var levels := {}
+## The hero picked at the hub, and the heroes unlocked with Diwa.
+var selected_hero := DEFAULT_HERO
+var unlocked_heroes: Array = []
+## Settings (kept across resets of progress).
+var sfx_volume := 0.8
+var music_volume := 0.6
+var screen_shake := true
 
 
 func _ready() -> void:
@@ -24,6 +33,8 @@ func reset() -> void:
 	runs = 0
 	wins = 0
 	levels = {}
+	selected_hero = DEFAULT_HERO
+	unlocked_heroes = []
 
 
 func load_game() -> void:
@@ -37,6 +48,12 @@ func load_game() -> void:
 	diwa = int(parsed.get("diwa", 0))
 	runs = int(parsed.get("runs", 0))
 	wins = int(parsed.get("wins", 0))
+	selected_hero = str(parsed.get("selected_hero", DEFAULT_HERO))
+	unlocked_heroes = Array(parsed.get("unlocked_heroes", []))
+	var settings: Dictionary = parsed.get("settings", {})
+	sfx_volume = float(settings.get("sfx_volume", sfx_volume))
+	music_volume = float(settings.get("music_volume", music_volume))
+	screen_shake = bool(settings.get("screen_shake", screen_shake))
 	var saved_levels: Dictionary = parsed.get("levels", {})
 	for effect in saved_levels:
 		levels[effect] = int(saved_levels[effect])
@@ -47,7 +64,11 @@ func save_game() -> void:
 	if file == null:
 		push_warning("Could not write save file: " + save_path)
 		return
-	file.store_string(JSON.stringify({"diwa": diwa, "runs": runs, "wins": wins, "levels": levels}, "\t"))
+	file.store_string(JSON.stringify({
+		"diwa": diwa, "runs": runs, "wins": wins, "levels": levels,
+		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
+		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake},
+	}, "\t"))
 
 
 func level_of(effect: String) -> int:
@@ -79,3 +100,26 @@ func buy(upgrade: MetaUpgradeData) -> bool:
 	levels[upgrade.effect] = level_of(upgrade.effect) + 1
 	save_game()
 	return true
+
+
+## The picked hero's data (a fresh load; the player works on a copy).
+func selected_character() -> CharacterData:
+	var path := HERO_DIR + selected_hero + ".tres"
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+func is_hero_unlocked(hero: CharacterData) -> bool:
+	return hero.unlock_cost <= 0 or hero_key(hero) in unlocked_heroes
+
+
+func unlock_hero(hero: CharacterData) -> bool:
+	if is_hero_unlocked(hero) or diwa < hero.unlock_cost:
+		return false
+	diwa -= hero.unlock_cost
+	unlocked_heroes.append(hero_key(hero))
+	save_game()
+	return true
+
+
+static func hero_key(hero: CharacterData) -> String:
+	return hero.resource_path.get_file().get_basename()

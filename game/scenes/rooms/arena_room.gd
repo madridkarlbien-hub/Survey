@@ -20,16 +20,13 @@ const DOOR_INSET := 80.0
 enum State { FIGHTING, CLEARED, OVER }
 
 @export var wall_thickness := 32.0
-@export var grid_spacing := 64.0
-@export var floor_color := Color("2e2a24")
-@export var grid_color := Color("3a352d")
-@export var wall_color := Color("6b5640")
 
 var room: RoomData
 var state := State.FIGHTING
 var doors: Array[Door] = []
 
 var _room_size: Vector2
+var _hurt_glow := 0.0
 ## Remembered at load, because the run ends (and RunState resets) on death or victory.
 var _is_boss_room := false
 var _room_label := ""
@@ -49,6 +46,11 @@ var _time_in_room := 0.0
 @onready var _objective_label: Label = $HUD/Objective
 @onready var _banner_label: Label = $HUD/Banner
 @onready var _level_up_menu: LevelUpMenu = $LevelUpMenu
+@onready var _special_bar: ProgressBar = $HUD/SpecialBar
+@onready var _special_label: Label = $HUD/SpecialBar/SpecialLabel
+@onready var _dash_label: Label = $HUD/DashPips
+@onready var _portrait: TextureRect = $HUD/Portrait
+@onready var _vignette: ColorRect = $HUD/Vignette
 
 
 func _ready() -> void:
@@ -59,9 +61,21 @@ func _ready() -> void:
 	_is_boss_room = RunState.is_boss_room()
 	_room_label = "BOSS" if _is_boss_room else "%d/%d" % [RunState.room_number, RunState.total_rooms()]
 	_build_walls()
+	var decor := RoomDecor.new()
+	decor.biome = RunState.current_biome()
+	decor.room_size = _room_size
+	decor.wall_thickness = wall_thickness
+	decor.seed_value = hash(room.display_name) + RunState.room_number * 7919
+	add_child(decor)
+	move_child(decor, 0)
+	decor.build(self)
+	Fx.music("boss" if _is_boss_room else "battle")
+	add_child(TouchControls.new())
 
 	RunState.restore_player(_player)
 	_player.died.connect(_on_player_died)
+	_player.hurt.connect(func(_amount: int) -> void: _hurt_glow = 1.0)
+	_portrait.texture = _player.character.sprite
 	_level_up_menu.connect_player(_player)
 
 	_spawner.wave_set = room.wave_set
@@ -101,6 +115,7 @@ func _clear_room() -> void:
 		_win_run()
 		return
 	_show_banner("Room cleared!", CLEARED_BANNER_TIME)
+	Fx.play("select")
 	_open_doors()
 
 
@@ -112,6 +127,7 @@ func _grant_reward(reward: RewardData) -> void:
 			_level_up_menu.offer_upgrade()
 		RewardData.Kind.HEAL:
 			_player.heal(int(reward.amount))
+			Fx.play("heal")
 		RewardData.Kind.BONUS_XP:
 			_player.add_xp(int(reward.amount))
 		RewardData.Kind.BOON:
@@ -134,6 +150,7 @@ func _on_door_entered(reward: RewardData) -> void:
 	if state != State.CLEARED:
 		return
 	state = State.OVER
+	Fx.play("door")
 	RunState.store_player(_player)
 	RunState.advance(reward)
 	get_tree().change_scene_to_file.call_deferred(ROOM_SCENE)
@@ -142,6 +159,7 @@ func _on_door_entered(reward: RewardData) -> void:
 func _win_run() -> void:
 	state = State.OVER
 	SaveData.wins += 1
+	Fx.play("victory")
 	_end_run("Victory!\nRun complete", VICTORY_DELAY)
 
 
@@ -154,6 +172,7 @@ func _on_player_died() -> void:
 	state = State.OVER
 	_player.set_physics_process(false)
 	_spawner.stop()
+	Fx.play("defeat")
 	_end_run("Defeated!", RESTART_DELAY)
 
 
@@ -179,6 +198,15 @@ func _show_banner(text: String, hide_after := 0.0) -> void:
 func _update_hud() -> void:
 	_xp_bar.max_value = _player.xp_to_next_level()
 	_xp_bar.value = _player.xp
+	var meter := _player.attack.special_meter
+	_special_bar.value = meter
+	_special_label.text = "%s  READY! (Q)" % _player.character.special_name if meter >= 1.0 else _player.character.special_name
+	_special_bar.modulate = Color(1.3, 1.2, 0.8) if meter >= 1.0 else Color.WHITE
+	_dash_label.text = "Dash " + "●".repeat(_player.dash_charges_left) + "○".repeat(maxi(0, _player.character.dash_charges - _player.dash_charges_left))
+	_hurt_glow = move_toward(_hurt_glow, 0.0, get_process_delta_time() * 3.0)
+	var material := _vignette.material as ShaderMaterial
+	material.set_shader_parameter("hurt", _hurt_glow)
+	material.set_shader_parameter("low_health", 1.0 if _player.health > 0 and _player.health < _player.character.max_health * 0.3 else 0.0)
 	_hp_bar.max_value = _player.character.max_health
 	_hp_bar.value = _player.health
 	_hp_text.text = "HP %d / %d" % [_player.health, _player.character.max_health]
@@ -220,20 +248,3 @@ func _objective_text() -> String:
 func _build_walls() -> void:
 	_wall_rects = RoomWalls.build(self, _room_size, wall_thickness)
 	RoomWalls.limit_camera(_player.get_node("Camera2D"), _room_size, wall_thickness)
-	queue_redraw()
-
-
-func _draw() -> void:
-	var half := _room_size / 2.0
-	draw_rect(Rect2(-half, _room_size), floor_color)
-	# Grid lines make movement easy to see while there is no real art yet.
-	var x := -half.x
-	while x <= half.x:
-		draw_line(Vector2(x, -half.y), Vector2(x, half.y), grid_color)
-		x += grid_spacing
-	var y := -half.y
-	while y <= half.y:
-		draw_line(Vector2(-half.x, y), Vector2(half.x, y), grid_color)
-		y += grid_spacing
-	for rect in _wall_rects:
-		draw_rect(rect, wall_color)

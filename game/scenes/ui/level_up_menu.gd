@@ -44,6 +44,7 @@ func offer_boon(deity: DeityData) -> void:
 
 
 func choose(index: int) -> void:
+	Fx.play("select")
 	var choice := choices[index]
 	if choice is BoonData:
 		_player.add_boon(choice)
@@ -71,6 +72,7 @@ func _open() -> void:
 	get_tree().paused = true
 	var pick: Dictionary = _queue[0]
 	var deity: DeityData = pick.deity
+	Fx.play("relic" if deity else "levelup")
 	_title.text = pick.title
 	if _queue.size() > 1:
 		_title.text += " (%d more after this)" % (_queue.size() - 1)
@@ -80,7 +82,8 @@ func _open() -> void:
 	if deity:
 		choices.append_array(_unowned_boons(deity))
 	else:
-		choices.append_array(upgrade_pool.upgrades)
+		choices.append_array(upgrade_pool.upgrades.filter(func(upgrade: UpgradeData) -> bool:
+			return upgrade.fits(_player.character)))
 	choices.shuffle()
 	choices.resize(mini(CHOICE_COUNT, choices.size()))
 

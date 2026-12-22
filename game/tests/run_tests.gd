@@ -16,6 +16,7 @@ func _run() -> void:
 	var save_data := root.get_node("SaveData")
 	save_data.save_path = "user://test_save.json"
 	save_data.reset()
+	root.get_node("Fx").hitstop_enabled = false
 	var passed := 0
 	var failed: Array[String] = []
 	for file in DirAccess.get_files_at(TEST_DIR):
@@ -47,5 +48,7 @@ func _run() -> void:
 				print("  FAIL  ", label)
 				for failure in test.failures:
 					print("          - ", failure)
+	root.get_node("Fx").shutdown()
+	await process_frame
 	print("\n%d passed, %d failed" % [passed, failed.size()])
 	quit(1 if failed.size() > 0 else 0)

@@ -53,7 +53,7 @@ func test_upgrades_do_not_change_saved_character() -> void:
 	player.apply_upgrade(damage_upgrade)
 	var saved: CharacterData = load("res://data/characters/tikbalang.tres")
 	check_eq(player.character.attack_damage, saved.attack_damage + 50.0, "upgraded damage in the run")
-	check_eq(saved.attack_damage, 10.0, "saved Tikbalang file must stay unchanged")
+	check_eq(saved.attack_damage, 12.0, "saved Tikbalang file must stay unchanged")
 
 
 func test_attack_cooldown_has_a_floor() -> void:

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/nuno_sa_punso.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Nuno sa Punso"
+title = "Elder of the Anthill"
+description = "A tiny old spirit who guards his mound. Disturb him and the earth itself strikes back."
+sprite = ExtResource("2_sprite")
+sprite_height = 70.0
+sprite_faces_right = false
+color = Color(0.75, 0.6, 0.35, 1)
+unlock_cost = 100
+max_health = 110
+move_speed = 220.0
+armor = 0.1
+attack_kind = "turret"
+attack_damage = 7.0
+attack_radius = 380.0
+attack_cooldown = 2.2
+attack_knockback = 60.0
+attack_count = 3
+special_kind = "quake"
+special_name = "Earthquake"
+special_description = "Stun every enemy nearby and raise two extra mounds."
+special_charge = 340.0

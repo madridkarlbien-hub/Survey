@@ -14,6 +14,8 @@ enum ClearMode {
 @export var survive_time: float = 45.0
 @export var room_size: Vector2 = Vector2(2400, 1600)
 @export var wave_set: WaveSet
+## The room's look. Empty = the biome of the current act.
+@export var biome: BiomeData
 ## The room can appear from this room number...
 @export var min_depth: int = 1
 ## ...up to this one (so tougher rooms only show up deeper in a run).

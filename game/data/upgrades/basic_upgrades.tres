@@ -3,55 +3,108 @@
 [ext_resource type="Script" path="res://data/upgrades/upgrade_pool.gd" id="1_pool"]
 [ext_resource type="Script" path="res://data/upgrades/upgrade_data.gd" id="2_upgrade"]
 
-[sub_resource type="Resource" id="Heavy_Hooves"]
+[sub_resource type="Resource" id="Tapang"]
 script = ExtResource("2_upgrade")
-display_name = "Heavy Hooves"
-description = "Shockwave damage +5"
+display_name = "Tapang (Courage)"
+description = "+25% attack damage"
 stat = "attack_damage"
-amount = 5.0
+amount = 0.25
+multiply = true
 
-[sub_resource type="Resource" id="Wide_Stomp"]
+[sub_resource type="Resource" id="Lawak"]
 script = ExtResource("2_upgrade")
-display_name = "Wide Stomp"
-description = "Shockwave reaches 20 farther"
+display_name = "Lawak (Reach)"
+description = "+15% attack size and range"
 stat = "attack_radius"
-amount = 20.0
+amount = 0.15
+multiply = true
 
-[sub_resource type="Resource" id="Restless_Stamping"]
+[sub_resource type="Resource" id="Bilis"]
 script = ExtResource("2_upgrade")
-display_name = "Restless Stamping"
-description = "Shockwave comes 0.15s sooner"
+display_name = "Bilis ng Kamay (Quick Hands)"
+description = "Attack 12% faster"
 stat = "attack_cooldown"
-amount = -0.15
+amount = -0.12
+multiply = true
 
-[sub_resource type="Resource" id="Mountain_Force"]
+[sub_resource type="Resource" id="Bigat"]
 script = ExtResource("2_upgrade")
-display_name = "Mountain Force"
-description = "Shockwave pushes enemies harder"
+display_name = "Bigat (Weight)"
+description = "+40% knockback"
 stat = "attack_knockback"
-amount = 80.0
+amount = 0.4
+multiply = true
 
-[sub_resource type="Resource" id="Swift_Gallop"]
+[sub_resource type="Resource" id="Gaan"]
 script = ExtResource("2_upgrade")
-display_name = "Swift Gallop"
-description = "Move speed +25"
+display_name = "Gaan ng Paa (Light Feet)"
+description = "+25 move speed"
 stat = "move_speed"
 amount = 25.0
+multiply = false
 
-[sub_resource type="Resource" id="Tough_Hide"]
+[sub_resource type="Resource" id="Tibay"]
 script = ExtResource("2_upgrade")
-display_name = "Tough Hide"
-description = "Max HP +20 and heal 20"
+display_name = "Tibay ng Katawan (Toughness)"
+description = "+20 max HP and heal 20"
 stat = "max_health"
 amount = 20.0
+multiply = false
 
-[sub_resource type="Resource" id="Tricksters_Pull"]
+[sub_resource type="Resource" id="Hatak"]
 script = ExtResource("2_upgrade")
-display_name = "Trickster's Pull"
+display_name = "Hatak (Pull)"
 description = "Collect XP from 40 farther away"
 stat = "pickup_radius"
 amount = 40.0
+multiply = false
+stat_limit = 300.0
+
+[sub_resource type="Resource" id="Dagdag"]
+script = ExtResource("2_upgrade")
+display_name = "Dagdag (One More)"
+description = "+1 bomb, petal, blade or mound"
+stat = "attack_count"
+amount = 1.0
+multiply = false
+for_attack_kinds = PackedStringArray("lob", "petal", "orbit", "turret")
+stat_limit = 8.0
+
+[sub_resource type="Resource" id="Talas"]
+script = ExtResource("2_upgrade")
+display_name = "Talas (Sharpness)"
+description = "+8% chance for double-damage hits"
+stat = "crit_chance"
+amount = 0.08
+multiply = false
+stat_limit = 0.6
+
+[sub_resource type="Resource" id="Kalasag"]
+script = ExtResource("2_upgrade")
+display_name = "Kalasag (Shield)"
+description = "Take 6% less damage"
+stat = "armor"
+amount = 0.06
+multiply = false
+stat_limit = 0.5
+
+[sub_resource type="Resource" id="Liksi"]
+script = ExtResource("2_upgrade")
+display_name = "Liksi (Agility)"
+description = "+1 dash charge"
+stat = "dash_charges"
+amount = 1.0
+multiply = false
+stat_limit = 3.0
+
+[sub_resource type="Resource" id="Galit"]
+script = ExtResource("2_upgrade")
+display_name = "Diwa ng Galit (Fury)"
+description = "Your special fills 15% faster"
+stat = "special_charge"
+amount = -0.15
+multiply = true
 
 [resource]
 script = ExtResource("1_pool")
-upgrades = Array[ExtResource("2_upgrade")]([SubResource("Heavy_Hooves"), SubResource("Wide_Stomp"), SubResource("Restless_Stamping"), SubResource("Mountain_Force"), SubResource("Swift_Gallop"), SubResource("Tough_Hide"), SubResource("Tricksters_Pull")])
+upgrades = Array[ExtResource("2_upgrade")]([SubResource("Tapang"), SubResource("Lawak"), SubResource("Bilis"), SubResource("Bigat"), SubResource("Gaan"), SubResource("Tibay"), SubResource("Hatak"), SubResource("Dagdag"), SubResource("Talas"), SubResource("Kalasag"), SubResource("Liksi"), SubResource("Galit")])

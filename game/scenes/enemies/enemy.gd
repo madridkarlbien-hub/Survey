@@ -33,6 +33,8 @@ enum Act { CHASE, WINDUP, ACTION }
 var data: EnemyData
 var target: Node2D
 var health: float
+## Seconds the enemy takes to appear (harmless and untouchable meanwhile).
+var spawn_delay := 0.0
 ## The room's floor; teleports and summons stay inside it (empty = no limit).
 var play_area := Rect2()
 
@@ -48,6 +50,9 @@ var _act_left := 0.0
 var _cooldown_left := 0.0
 var _action_dir := Vector2.RIGHT
 var _sprite: Sprite2D
+var _stun_left := 0.0
+var _fear_left := 0.0
+var _spawn_left := 0.0
 
 
 ## Call before adding the enemy to the scene.
@@ -68,12 +73,33 @@ func setup(enemy_data: EnemyData, chase_target: Node2D) -> void:
 		add_child(_sprite)
 
 
+func _ready() -> void:
+	if spawn_delay > 0.0:
+		_spawn_left = spawn_delay
+		collision_layer = 0
+
+
 func _physics_process(delta: float) -> void:
+	if _spawn_left > 0.0:
+		_spawn_left -= delta
+		if _spawn_left <= 0.0:
+			collision_layer = ENEMY_LAYER
+		_update_look()
+		queue_redraw()
+		return
 	_update_status(delta)
 	if health <= 0.0 or not is_instance_valid(target):
 		return
 	_cooldown_left -= delta
-	velocity = _think(delta) + _knockback
+	var move := Vector2.ZERO
+	if _stun_left > 0.0:
+		_stun_left -= delta
+	elif _fear_left > 0.0:
+		_fear_left -= delta
+		move = target.global_position.direction_to(global_position) * data.move_speed * speed_factor()
+	else:
+		move = _think(delta)
+	velocity = move + _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 	move_and_slide()
 	_after_move()
@@ -93,12 +119,20 @@ func take_hit(hit: Hit) -> void:
 		_slow_left = maxf(_slow_left, hit.slow_time)
 	if hit.wall_damage > 0.0:
 		_wall_damage = hit.wall_damage
+	# Bosses shrug off most crowd control.
+	var resist := 0.3 if data.show_health_bar else 1.0
+	_stun_left = maxf(_stun_left, hit.stun_time * resist)
+	_fear_left = maxf(_fear_left, hit.fear_time * resist)
+	if hit.stun_time > 0.0 or hit.fear_time > 0.0:
+		_act = Act.CHASE
+		if data.behavior == "teleport" and not is_targetable() and _spawn_left <= 0.0:
+			collision_layer = ENEMY_LAYER
 	hurt(hit.damage)
 
 
-## False while faded out (White Lady teleporting).
+## False while appearing or faded out (White Lady teleporting).
 func is_targetable() -> bool:
-	return collision_layer != 0
+	return collision_layer != 0 and _spawn_left <= 0.0
 
 
 func push(force: Vector2) -> void:
@@ -271,8 +305,9 @@ func _update_status(delta: float) -> void:
 
 
 func _update_look() -> void:
-	if _sprite == null:
+	if _sprite == null or not is_instance_valid(target):
 		return
+	_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height())
 	var moving_left := target.global_position.x < global_position.x
 	_sprite.flip_h = moving_left == data.sprite_faces_right
 	var tint := Color.WHITE
@@ -282,7 +317,12 @@ func _update_look() -> void:
 		tint = FLASH_TINT
 	tint.a = 0.25 if not is_targetable() else 1.0
 	_sprite.modulate = tint
-	if _act != Act.CHASE:
+	if _spawn_left > 0.0:
+		var grow := 1.0 - _spawn_left / maxf(spawn_delay, 0.01)
+		_sprite.scale *= grow
+		tint.a = grow
+		_sprite.modulate = tint
+	if _act != Act.CHASE or _stun_left > 0.0 or _fear_left > 0.0:
 		queue_redraw()
 
 
@@ -302,6 +342,13 @@ func _check_wall_slam() -> void:
 func _die() -> void:
 	if target is Player:
 		target.register_kill()
+	Fx.burst(global_position, Color(0.9, 0.15, 0.3), 14, 180.0, 4.0)
+	Fx.play("kill", 0.2, -8.0)
+	if data.show_health_bar:
+		Fx.hitstop(0.2)
+		Fx.shake(16.0)
+		Fx.burst(global_position, Color(1.0, 0.85, 0.4), 40, 360.0, 7.0)
+		Fx.play("explode")
 	_drop(XP_ORB_SCENE_PATH, data.xp_value, Vector2.ZERO)
 	if randf() < data.diwa_chance + SaveData.bonus("diwa_chance"):
 		_drop(DIWA_GEM_SCENE_PATH, data.diwa_amount, DIWA_DROP_OFFSET)
@@ -318,6 +365,18 @@ func _drop(scene_path: String, value: int, offset: Vector2) -> void:
 
 
 func _draw() -> void:
+	if _spawn_left > 0.0:
+		# Warning: a dark rift opens where the enemy will appear.
+		var grow := 1.0 - _spawn_left / maxf(spawn_delay, 0.01)
+		draw_circle(Vector2.ZERO, data.radius * 1.6 * grow, Color(0.25, 0.0, 0.1, 0.6))
+		draw_arc(Vector2.ZERO, data.radius * 1.6, 0.0, TAU, 24, Color(0.9, 0.15, 0.3, 0.8), 2.0)
+		return
+	if _stun_left > 0.0:
+		for k in 3:
+			var angle := Time.get_ticks_msec() / 200.0 + TAU * k / 3.0
+			draw_circle(Vector2(cos(angle) * 12.0, -data.sprite_height * 0.7 + sin(angle) * 4.0), 3.0, Color(1, 0.9, 0.4))
+	if _fear_left > 0.0:
+		draw_string(ThemeDB.fallback_font, Vector2(-4, -data.sprite_height * 0.7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.8, 0.8, 1.0))
 	# A soft shadow grounds the sprite. Without art, a colored circle stands in.
 	draw_set_transform(Vector2(0, data.radius * 0.6), 0.0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, data.radius * 1.1, Color(0, 0, 0, 0.35))

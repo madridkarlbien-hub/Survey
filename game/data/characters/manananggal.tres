@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/manananggal.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Manananggal"
+title = "Wings of the Night"
+description = "She splits from her body and takes to the sky. Razor wings whirl around her."
+sprite = ExtResource("2_sprite")
+sprite_height = 74.0
+color = Color(0.9, 0.3, 0.35, 1)
+unlock_cost = 60
+max_health = 90
+move_speed = 280.0
+attack_kind = "orbit"
+attack_damage = 8.0
+attack_radius = 75.0
+attack_cooldown = 0.45
+attack_knockback = 150.0
+attack_count = 3
+special_kind = "blood_moon"
+special_name = "Blood Moon"
+special_description = "For six seconds, double your blades and spread them wider."
+special_charge = 320.0

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BiomeData" format=3]
+
+[ext_resource type="Script" path="res://data/biomes/biome_data.gd" id="1_biome"]
+
+[resource]
+script = ExtResource("1_biome")
+display_name = "Latian (The Swamp)"
+floor_color = Color(0.149, 0.212, 0.204, 1)
+floor_dark = Color(0.102, 0.149, 0.145, 1)
+floor_light = Color(0.200, 0.282, 0.290, 1)
+grass_color = Color(0.302, 0.431, 0.345, 1)
+detail_colors = PackedColorArray(0.6, 0.9, 0.85, 1, 0.9, 0.9, 0.6, 1)
+wall_color = Color(0.059, 0.102, 0.102, 1)
+obstacle_kind = "pool"
+obstacle_color = Color(0.110, 0.239, 0.278, 1)
+canopy_color = Color(0.173, 0.333, 0.376, 1)
+ambient = Color(0.55, 0.68, 0.8, 1)
+mote_color = Color(0.5, 1, 0.9, 1)

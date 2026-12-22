@@ -47,7 +47,7 @@ func test_walking_into_a_door_goes_to_next_room_with_stats() -> void:
 	var new_player: Player = next_room.get_node("Player")
 	check_eq(new_player.health, new_player.character.max_health - 20, "HP carries over")
 	check_eq(new_player.xp, 3, "XP carries over")
-	check_eq(new_player.character.attack_damage, 17.0, "upgrades carry over")
+	check_eq(new_player.character.attack_damage, 12.0 + 7.0, "upgrades carry over")
 
 
 func test_heal_reward_is_granted_on_clear() -> void:
