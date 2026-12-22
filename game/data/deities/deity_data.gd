@@ -7,3 +7,5 @@ extends Resource
 @export var domain: String = ""
 @export var color: Color = Color.WHITE
 @export var boons: Array[BoonData] = []
+## Things the deity says in the hub when you walk up to them.
+@export var lines: PackedStringArray = []

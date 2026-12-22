@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="DeityData" format=3]
+
+[ext_resource type="Script" path="res://data/deities/deity_data.gd" id="1_deity"]
+[ext_resource type="Script" path="res://data/deities/boon_data.gd" id="2_boon"]
+
+[sub_resource type="Resource" id="Duo_firestorm"]
+script = ExtResource("2_boon")
+display_name = "Bagyong Apoy"
+description = "Firestorm (Apolaki + Anitun Tabu): lightning jumps 2 more times and sets enemies ablaze"
+effect = "firestorm"
+power = 6.0
+duration = 3.0
+count = 2
+deity_name = "Apolaki+Anitun Tabu"
+requires_deities = PackedStringArray("Apolaki", "Anitun Tabu")
+
+[sub_resource type="Resource" id="Duo_moon_tide"]
+script = ExtResource("2_boon")
+display_name = "Taog ng Buwan"
+description = "Moon Tide (Mayari + Amanikable): every hit slows enemies by 30% and pushes 50% harder"
+effect = "moon_tide"
+power = 0.3
+duration = 1.5
+count = 0
+deity_name = "Mayari+Amanikable"
+requires_deities = PackedStringArray("Mayari", "Amanikable")
+
+[sub_resource type="Resource" id="Duo_night_heat"]
+script = ExtResource("2_boon")
+display_name = "Init ng Gabi"
+description = "Night Heat (Apolaki + Mayari): every attack strikes again at 60% damage"
+effect = "night_heat"
+power = 0.6
+duration = 0.0
+count = 0
+deity_name = "Apolaki+Mayari"
+requires_deities = PackedStringArray("Apolaki", "Mayari")
+
+[sub_resource type="Resource" id="Duo_tempest"]
+script = ExtResource("2_boon")
+display_name = "Unos"
+description = "Tempest (Amanikable + Anitun Tabu): every third attack calls lightning on 3 enemies near you"
+effect = "tempest"
+power = 3.0
+duration = 0.0
+count = 3
+deity_name = "Amanikable+Anitun Tabu"
+requires_deities = PackedStringArray("Amanikable", "Anitun Tabu")
+
+[resource]
+script = ExtResource("1_deity")
+display_name = "Duo"
+domain = "Two deities together"
+color = Color(1, 0.75, 0.3, 1)
+boons = Array[ExtResource("2_boon")]([SubResource("Duo_firestorm"), SubResource("Duo_moon_tide"), SubResource("Duo_night_heat"), SubResource("Duo_tempest")])

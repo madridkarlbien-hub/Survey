@@ -11,6 +11,7 @@ effect = "moonlit_stomp"
 power = 0.4
 duration = 2.0
 count = 0
+deity_name = "Mayari"
 
 [sub_resource type="Resource" id="Boon_lunar_veil"]
 script = ExtResource("2_boon")
@@ -20,6 +21,7 @@ effect = "lunar_veil"
 power = 0.5
 duration = 0.0
 count = 0
+deity_name = "Mayari"
 
 [sub_resource type="Resource" id="Boon_crescent_echo"]
 script = ExtResource("2_boon")
@@ -29,6 +31,7 @@ effect = "crescent_echo"
 power = 0.5
 duration = 0.0
 count = 0
+deity_name = "Mayari"
 
 [resource]
 script = ExtResource("1_deity")
@@ -36,3 +39,4 @@ display_name = "Mayari"
 domain = "Moon"
 color = Color(0.7, 0.75, 1, 1)
 boons = Array[ExtResource("2_boon")]([SubResource("Boon_moonlit_stomp"), SubResource("Boon_lunar_veil"), SubResource("Boon_crescent_echo")])
+lines = PackedStringArray("The Bakunawa has eaten my sisters' light. Do not let it take mine.", "Move like moonlight: quiet, cold, and everywhere at once.", "Even half a moon still lights the way home.", "My brother Apolaki boasts. I simply win.")

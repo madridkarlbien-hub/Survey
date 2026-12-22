@@ -19,6 +19,11 @@ var levels := {}
 var selected_hero := DEFAULT_HERO
 var unlocked_heroes: Array = []
 var seen_story := false
+var last_run_won := false
+## Fewer lights and particles (faster on phones). On by default on mobile.
+var low_effects := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+## First-run tips already shown.
+var hints_seen: Array = []
 ## Tests use a fixed hero, whatever is saved (null in the game).
 var hero_override: CharacterData
 ## Difficulty: the highest Lagim level unlocked (win at a level to unlock the next).
@@ -44,6 +49,7 @@ func reset() -> void:
 	lagim_unlocked = 0
 	best_lagim_won = -1
 	seen_story = false
+	hints_seen = []
 
 
 func load_game() -> void:
@@ -62,10 +68,13 @@ func load_game() -> void:
 	lagim_unlocked = int(parsed.get("lagim_unlocked", 0))
 	best_lagim_won = int(parsed.get("best_lagim_won", -1))
 	seen_story = bool(parsed.get("seen_story", false))
+	hints_seen = Array(parsed.get("hints_seen", []))
+	last_run_won = bool(parsed.get("last_run_won", false))
 	var settings: Dictionary = parsed.get("settings", {})
 	sfx_volume = float(settings.get("sfx_volume", sfx_volume))
 	music_volume = float(settings.get("music_volume", music_volume))
 	screen_shake = bool(settings.get("screen_shake", screen_shake))
+	low_effects = bool(settings.get("low_effects", low_effects))
 	var saved_levels: Dictionary = parsed.get("levels", {})
 	for effect in saved_levels:
 		levels[effect] = int(saved_levels[effect])
@@ -79,8 +88,8 @@ func save_game() -> void:
 	file.store_string(JSON.stringify({
 		"diwa": diwa, "runs": runs, "wins": wins, "levels": levels,
 		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
-		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story,
-		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake},
+		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story, "hints_seen": hints_seen, "last_run_won": last_run_won,
+		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake, "low_effects": low_effects},
 	}, "\t"))
 
 

@@ -9,6 +9,7 @@ var _sfx: HSlider
 var _music: HSlider
 var _shake: CheckButton
 var _fullscreen: CheckButton
+var _low: CheckButton
 
 
 func _ready() -> void:
@@ -23,6 +24,7 @@ func open() -> void:
 	_music.value = SaveData.music_volume
 	_shake.button_pressed = SaveData.screen_shake
 	_fullscreen.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	_low.button_pressed = SaveData.low_effects
 	get_tree().paused = true
 	show()
 	_sfx.grab_focus()
@@ -75,6 +77,11 @@ func _build() -> void:
 	_fullscreen.toggled.connect(func(on: bool) -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED))
 	layout.add_child(_fullscreen)
+	_low = CheckButton.new()
+	_low.text = "Low effects (faster on phones; applies to the next room)"
+	_low.add_theme_font_size_override("font_size", 18)
+	_low.toggled.connect(func(on: bool) -> void: SaveData.low_effects = on)
+	layout.add_child(_low)
 	var controls := Label.new()
 	controls.text = "Move: WASD / arrows / left stick\nDash: Space or Shift / B\nSpecial: Q or F / Y\nInteract: E / A      Pause: Esc or P / Start"
 	controls.add_theme_font_size_override("font_size", 15)

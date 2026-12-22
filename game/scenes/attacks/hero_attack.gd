@@ -36,6 +36,10 @@ var special_meter := 0.0
 var _player: Player
 var _cooldown_left := FIRST_ATTACK_DELAY
 var _echo_left := -1.0
+## Init ng Gabi: a second repeat of the attack.
+var _heat_left := -1.0
+## Unos: counts attacks to call lightning on every third.
+var _attack_count := 0
 var _lightning_left := 0.0
 ## Short-lived visuals: {kind, pos, dir, radius, time, max_time, color}.
 var _effects: Array[Dictionary] = []
@@ -72,12 +76,19 @@ func _physics_process(delta: float) -> void:
 				_cooldown_left = stats.attack_cooldown
 				if _player.get_boon("crescent_echo"):
 					_echo_left = ECHO_DELAY
+				if _player.get_boon("night_heat"):
+					_heat_left = ECHO_DELAY * 1.6
+				_tempest()
 			else:
 				_cooldown_left = RETRY_DELAY
 	if _echo_left >= 0.0:
 		_echo_left -= delta
 		if _echo_left < 0.0:
 			perform(_player.get_boon("crescent_echo").power)
+	if _heat_left >= 0.0:
+		_heat_left -= delta
+		if _heat_left < 0.0 and _player.get_boon("night_heat"):
+			perform(_player.get_boon("night_heat").power)
 	_lightning_left = maxf(_lightning_left - delta, 0.0)
 	_update_special(delta)
 	if Input.is_action_just_pressed("special"):
@@ -298,18 +309,23 @@ func _chain_lightning() -> void:
 	if storm == null or _struck.is_empty() or _lightning_left > 0.0:
 		return
 	_lightning_left = LIGHTNING_COOLDOWN
+	var firestorm := _player.get_boon("firestorm")
+	var jumps := storm.count + (firestorm.count if firestorm else 0)
 	var already: Array[Enemy] = _struck.duplicate()
 	var current: Enemy = _struck[0]
 	if not is_instance_valid(current):
 		return
 	var bolt := PackedVector2Array([current.global_position])
-	for jump in storm.count:
+	for jump in jumps:
 		var next := _nearest_unstruck(current.global_position, already)
 		if next == null:
 			break
 		bolt.append(next.global_position)
 		already.append(next)
 		var hit := Hit.new(storm.power)
+		if firestorm:
+			hit.burn_dps = firestorm.power
+			hit.burn_time = firestorm.duration
 		next.take_hit(hit)
 		Fx.number(next.global_position, storm.power, LIGHTNING_COLOR)
 		current = next
@@ -317,6 +333,26 @@ func _chain_lightning() -> void:
 		_bolts = [bolt]
 		_bolt_time_left = LIGHTNING_TIME
 		Fx.play("zap", 0.1, -6.0)
+
+
+## Unos: every third attack, lightning strikes up to three enemies near you.
+func _tempest() -> void:
+	var tempest := _player.get_boon("tempest")
+	if tempest == null:
+		return
+	_attack_count += 1
+	if _attack_count % 3 != 0:
+		return
+	var targets := nearest_enemies(8, 450.0)
+	targets.shuffle()
+	_bolts.clear()
+	for enemy in targets.slice(0, tempest.count):
+		strike(enemy, _player.character.attack_damage * tempest.power)
+		_bolts.append(PackedVector2Array([enemy.global_position + Vector2(randf_range(-30, 30), -340), enemy.global_position]))
+	if not _bolts.is_empty():
+		_bolt_time_left = LIGHTNING_TIME * 1.5
+		Fx.play("zap")
+		Fx.shake(3.0)
 
 
 func _nearest_unstruck(from: Vector2, exclude: Array[Enemy]) -> Enemy:

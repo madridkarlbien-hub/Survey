@@ -27,13 +27,13 @@ func test_boon_reward_offers_that_deitys_boons() -> void:
 	check(menu.visible and tree.paused, "boon menu should open and pause")
 	check_eq(menu.choices.size(), 3, "number of boon choices")
 	for choice in menu.choices:
-		check(choice in mayari.boons, "%s is not one of Mayari's boons" % choice.display_name)
+		check(choice.deity_name == "Mayari", "%s is not one of Mayari's boons" % choice.display_name)
 	var picked: BoonData = menu.choices[0]
 	menu.choose(0)
-	check(picked in player.boons, "picked boon should be owned")
+	check(player.get_boon(picked.effect) != null, "picked boon should be owned")
 	menu.offer_boon(mayari)
 	check_eq(menu.choices.size(), 2, "owned boons shouldn't be offered again")
-	check(not picked in menu.choices, "owned boon was offered again")
+	check(not menu.choices.any(func(c: BoonData) -> bool: return c.effect == picked.effect), "owned boon was offered again")
 
 
 func test_owning_every_boon_falls_back_to_upgrade() -> void:
@@ -197,3 +197,39 @@ func _boon(effect: String) -> BoonData:
 			if boon.effect == effect:
 				return boon
 	return null
+
+
+func test_rare_boons_are_stronger() -> void:
+	var sunfire := _boon("sunfire_stomp")
+	var epic := sunfire.with_rarity(2)
+	check_eq(epic.power, sunfire.power * 2.0, "epic doubles the power")
+	check(epic.display_name.ends_with("(Epic)"), "epic is labeled")
+	check_eq(sunfire.rarity, 0, "the original file is untouched")
+
+
+func test_duo_boon_offered_after_both_deities() -> void:
+	var room := await start_quiet_room()
+	var player: Player = room.get_node("Player")
+	var menu: LevelUpMenu = room.get_node("LevelUpMenu")
+	player.add_boon(_boon("sunfire_stomp")) # Apolaki
+	var duos := menu._available_duos(load("res://data/deities/anitun_tabu.tres"))
+	check(duos.any(func(d: BoonData) -> bool: return d.effect == "firestorm"), "Bagyong Apoy is available from Anitun Tabu")
+	check(menu._available_duos(load("res://data/deities/amanikable.tres")).is_empty(), "no duo without a boon from the partner")
+
+
+func test_tempest_strikes_every_third_attack() -> void:
+	var room := await start_quiet_room()
+	var player: Player = room.get_node("Player")
+	var attack: HeroAttack = player.get_node("Attack")
+	attack._cooldown_left = 999.0
+	var duos: DeityData = load("res://data/deities/duos.tres")
+	for duo in duos.boons:
+		if duo.effect == "tempest":
+			player.add_boon(duo)
+	var far := spawn_enemy(room, Vector2(300, 0), tough_enemy_data())
+	await wait_frames(1)
+	attack._tempest()
+	attack._tempest()
+	check_eq(far.health, 1000.0, "no lightning on the first two attacks")
+	attack._tempest()
+	check(far.health < 1000.0, "lightning on the third attack")

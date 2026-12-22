@@ -11,6 +11,7 @@ effect = "sunfire_stomp"
 power = 4.0
 duration = 3.0
 count = 0
+deity_name = "Apolaki"
 
 [sub_resource type="Resource" id="Boon_warriors_fury"]
 script = ExtResource("2_boon")
@@ -20,6 +21,7 @@ effect = "warriors_fury"
 power = 0.5
 duration = 0.0
 count = 0
+deity_name = "Apolaki"
 
 [sub_resource type="Resource" id="Boon_blazing_trail"]
 script = ExtResource("2_boon")
@@ -29,6 +31,7 @@ effect = "blazing_trail"
 power = 6.0
 duration = 2.0
 count = 0
+deity_name = "Apolaki"
 
 [resource]
 script = ExtResource("1_deity")
@@ -36,3 +39,4 @@ display_name = "Apolaki"
 domain = "Sun and war"
 color = Color(1, 0.55, 0.15, 1)
 boons = Array[ExtResource("2_boon")]([SubResource("Boon_sunfire_stomp"), SubResource("Boon_warriors_fury"), SubResource("Boon_blazing_trail")])
+lines = PackedStringArray("The sun will rise again, little one. Make sure you're there to see it.", "Strike first. Strike with fire.", "My sister Mayari and I once fought over who would rule the sky. Tonight we fight together.", "Burn the corruption out of them. They were our children once.")

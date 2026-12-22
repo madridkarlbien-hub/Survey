@@ -6,6 +6,12 @@ extends CanvasLayer
 ## happen at once. Choose with the mouse, arrow keys + Enter, a gamepad, or 1-3.
 
 const CHOICE_COUNT := 3
+const DUOS: DeityData = preload("res://data/deities/duos.tres")
+## Chance a duo boon (when you qualify) replaces one of the choices.
+const DUO_CHANCE := 0.45
+const EPIC_CHANCE := 0.05
+const RARE_CHANCE := 0.25
+const DUO_COLOR := Color(1, 0.75, 0.3)
 const UPGRADE_TITLE_COLOR := Color(1, 0.85, 0.4)
 
 @export var upgrade_pool: UpgradePool
@@ -37,7 +43,7 @@ func offer_upgrade() -> void:
 
 ## A boon pick from this deity. Falls back to an upgrade if you own all its boons.
 func offer_boon(deity: DeityData) -> void:
-	if _unowned_boons(deity).is_empty():
+	if _unowned_boons(deity).is_empty() and _available_duos(deity).is_empty():
 		offer_upgrade()
 	else:
 		_queue_pick("%s, deity of %s, offers a blessing" % [deity.display_name, deity.domain.to_lower()], deity)
@@ -80,12 +86,13 @@ func _open() -> void:
 
 	choices.clear()
 	if deity:
-		choices.append_array(_unowned_boons(deity))
+		choices.append_array(_roll_boons(deity))
 	else:
 		choices.append_array(upgrade_pool.upgrades.filter(func(upgrade: UpgradeData) -> bool:
 			return upgrade.fits(_player.character)))
-	choices.shuffle()
-	choices.resize(mini(CHOICE_COUNT, choices.size()))
+	if not deity:
+		choices.shuffle()
+		choices.resize(mini(CHOICE_COUNT, choices.size()))
 
 	for old_button in _choice_list.get_children():
 		_choice_list.remove_child(old_button)
@@ -96,13 +103,48 @@ func _open() -> void:
 		button.custom_minimum_size = Vector2(640, 64)
 		button.add_theme_font_size_override("font_size", 22)
 		button.pressed.connect(choose.bind(i))
+		var boon := choices[i] as BoonData
+		if boon:
+			button.add_theme_color_override("font_color", DUO_COLOR if boon.is_duo() else BoonData.RARITY_COLORS[boon.rarity])
 		_choice_list.add_child(button)
 	show()
 	_choice_list.get_child(0).grab_focus()
 
 
 func _unowned_boons(deity: DeityData) -> Array[BoonData]:
-	return deity.boons.filter(func(boon: BoonData) -> bool: return not boon in _player.boons)
+	return deity.boons.filter(func(boon: BoonData) -> bool: return _player.get_boon(boon.effect) == null)
+
+
+## Duo boons this deity takes part in, that you qualify for and don't own yet.
+func _available_duos(deity: DeityData) -> Array[BoonData]:
+	return DUOS.boons.filter(func(duo: BoonData) -> bool:
+		if not deity.display_name in duo.requires_deities or _player.get_boon(duo.effect) != null:
+			return false
+		return Array(duo.requires_deities).all(func(name: String) -> bool:
+			return name == deity.display_name or _has_boon_from(name)))
+
+
+func _has_boon_from(deity_name: String) -> bool:
+	return _player.boons.any(func(boon: BoonData) -> bool: return boon.deity_name == deity_name)
+
+
+## Up to three of the deity's boons, each at a random rarity, maybe with a duo.
+func _roll_boons(deity: DeityData) -> Array[BoonData]:
+	var picks := _unowned_boons(deity)
+	picks.shuffle()
+	picks.resize(mini(CHOICE_COUNT, picks.size()))
+	var rolled: Array[BoonData] = []
+	for boon in picks:
+		var roll := randf()
+		rolled.append(boon.with_rarity(2 if roll < EPIC_CHANCE else 1 if roll < EPIC_CHANCE + RARE_CHANCE else 0))
+	var duos := _available_duos(deity)
+	if not duos.is_empty() and (rolled.is_empty() or randf() < DUO_CHANCE):
+		var duo: BoonData = duos.pick_random()
+		if rolled.size() >= CHOICE_COUNT:
+			rolled[rolled.size() - 1] = duo
+		else:
+			rolled.append(duo)
+	return rolled
 
 
 func _unhandled_input(event: InputEvent) -> void:

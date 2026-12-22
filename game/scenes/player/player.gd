@@ -261,6 +261,11 @@ func make_hit(damage: float, push: Vector2) -> Hit:
 	var riptide := get_boon("riptide")
 	if riptide:
 		hit.wall_damage = riptide.power
+	var tide := get_boon("moon_tide")
+	if tide:
+		hit.push *= 1.5
+		hit.slow_amount = maxf(hit.slow_amount, tide.power)
+		hit.slow_time = maxf(hit.slow_time, tide.duration)
 	if RunState.is_active():
 		var ash := RunState.relic_power("burn")
 		if ash > 0.0:
@@ -362,6 +367,8 @@ func _build_look() -> void:
 		_sprite.scale = Vector2.ONE * (character.sprite_height / character.sprite.get_height())
 		_sprite.position.y = -character.sprite_height * 0.3
 		add_child(_sprite)
+	if SaveData.low_effects:
+		return
 	var light := PointLight2D.new()
 	light.texture = Fx.light_texture()
 	light.texture_scale = 5.0

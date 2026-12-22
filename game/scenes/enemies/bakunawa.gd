@@ -108,7 +108,12 @@ func _fire_ring() -> void:
 
 
 func _after_move() -> void:
-	# The body follows the head's path.
+	if _sprite:
+		# Karl's serpent art: float gently and face the hero.
+		_sprite.position.y = -data.sprite_height * 0.25 + sin(Time.get_ticks_msec() / 400.0) * 8.0
+		queue_redraw()
+		return
+	# Without art: a body of circles that follows the head's path.
 	if _segments.is_empty() or _segments[0].distance_to(global_position) >= SEGMENT_SPACING:
 		_segments.push_front(global_position)
 		if _segments.size() > SEGMENTS:
@@ -117,6 +122,9 @@ func _after_move() -> void:
 
 
 func _draw() -> void:
+	if _sprite:
+		_draw_with_art()
+		return
 	# Body from tail to head, getting thicker toward the head.
 	for i in range(_segments.size() - 1, 0, -1):
 		var size := data.radius * lerpf(0.9, 0.35, float(i) / SEGMENTS)
@@ -141,3 +149,19 @@ func _draw() -> void:
 	draw_rect(bar, Color(0, 0, 0, 0.6))
 	bar.size.x *= maxf(health, 0.0) / max_health()
 	draw_rect(bar, CRACK_COLOR)
+
+
+func _draw_with_art() -> void:
+	# A shadow and a pulsing corrupted aura under the sprite, then the warnings.
+	draw_set_transform(Vector2(0, data.radius * 0.6), 0.0, Vector2(1.0, 0.35))
+	draw_circle(Vector2.ZERO, data.radius * 2.0, Color(0, 0, 0, 0.4))
+	draw_set_transform(Vector2.ZERO)
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
+	draw_circle(Vector2(0, -data.sprite_height * 0.25), data.radius * 2.2, Color(CRACK_COLOR, 0.08 + 0.08 * pulse + (0.1 if is_enraged() else 0.0)))
+	if _burn_left > 0.0:
+		draw_arc(Vector2.ZERO, data.radius + 6.0, 0.0, TAU, 32, BURN_COLOR, 3.0)
+	if _move == Move.BITE_WINDUP:
+		draw_arc(Vector2.ZERO, data.radius + 10.0, 0.0, TAU, 32, WARNING_COLOR, 4.0)
+		draw_line(Vector2.ZERO, _action_dir * 300.0, Color(WARNING_COLOR, 0.6), 8.0)
+	elif _move == Move.MOONFIRE:
+		draw_arc(Vector2.ZERO, data.radius + 10.0, 0.0, TAU, 32, Color(data.projectile_color, 0.8), 4.0)

@@ -8,6 +8,12 @@ const RADIUS := 28.0
 
 @export var deity: DeityData
 
+## Set by the hub: the line to say when the player comes close (empty = a random one).
+var greeting := ""
+var _bubble: Label
+var _bubble_alpha := 0.0
+var _player: Node2D
+
 
 func _ready() -> void:
 	var shape := CircleShape2D.new()
@@ -18,6 +24,31 @@ func _ready() -> void:
 	$Name.text = deity.display_name
 	$Name.modulate = deity.color
 	$Domain.text = deity.domain
+	_bubble = Label.new()
+	_bubble.position = Vector2(-170, -150)
+	_bubble.size = Vector2(340, 80)
+	_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bubble.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_bubble.add_theme_font_size_override("font_size", 17)
+	_bubble.add_theme_color_override("font_outline_color", Color.BLACK)
+	_bubble.add_theme_constant_override("outline_size", 6)
+	_bubble.modulate = Color(deity.color.lightened(0.4), 0.0)
+	add_child(_bubble)
+
+
+## Speak when the hero comes near; fade out when they leave.
+func _process(delta: float) -> void:
+	if _player == null:
+		_player = get_tree().get_first_node_in_group("player")
+		return
+	var near := global_position.distance_to(_player.global_position) < 170.0
+	if near and _bubble_alpha <= 0.0:
+		_bubble.text = greeting if greeting != "" else (Array(deity.lines).pick_random() if not deity.lines.is_empty() else "")
+		if greeting != "":
+			greeting = ""
+	_bubble_alpha = move_toward(_bubble_alpha, 1.0 if near else 0.0, delta * 3.0)
+	_bubble.modulate.a = _bubble_alpha
 
 
 func _draw() -> void:

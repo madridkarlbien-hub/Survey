@@ -91,6 +91,17 @@ func _input(event: InputEvent) -> void:
 
 func _build() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The corrupted Bakunawa looms behind the moon.
+	var serpent := TextureRect.new()
+	serpent.texture = load("res://art/enemies/bakunawa.png")
+	serpent.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	serpent.position = Vector2(150, 20)
+	serpent.size = Vector2(330, 470)
+	serpent.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	serpent.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	serpent.modulate = Color(1, 1, 1, 0.55)
+	serpent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(serpent)
 	var title := Label.new()
 	title.text = "ALAMAT"
 	title.set_anchors_preset(Control.PRESET_CENTER_TOP)

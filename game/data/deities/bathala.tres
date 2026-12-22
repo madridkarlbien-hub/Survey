@@ -7,3 +7,4 @@ script = ExtResource("1_deity")
 display_name = "Bathala"
 domain = "Supreme god and creator"
 color = Color(1, 0.95, 0.75, 1)
+lines = PackedStringArray("Spend your Diwa wisely. My shrine remembers every offering.", "Every hero you free from the altar is a story the night cannot erase.", "The corrupted were once like you. Free them, and the land will heal.")

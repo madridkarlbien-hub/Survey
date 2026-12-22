@@ -140,6 +140,8 @@ func burst(at: Vector2, color: Color, amount := 12, speed := 160.0, size := 4.0)
 	var scene := get_tree().current_scene
 	if scene == null or get_tree().get_node_count_in_group("fx_bursts") >= MAX_BURSTS:
 		return
+	if SaveData.low_effects:
+		amount = maxi(4, amount / 2)
 	var particles := CPUParticles2D.new()
 	particles.add_to_group("fx_bursts")
 	particles.position = at

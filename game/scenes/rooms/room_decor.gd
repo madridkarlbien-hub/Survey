@@ -60,10 +60,11 @@ func build(arena: Node2D) -> void:
 					else Vector2(-half.x - out, along) if side == 2 else Vector2(half.x + out, along)
 			_bushes.append({"at": at, "r": rng.randf_range(36, 60), "shade": rng.randf_range(0.0, 0.25)})
 	_add_canopies(arena)
-	_add_motes(arena)
-	var tint := CanvasModulate.new()
-	tint.color = biome.ambient
-	arena.add_child(tint)
+	if not SaveData.low_effects:
+		_add_motes(arena)
+		var tint := CanvasModulate.new()
+		tint.color = biome.ambient
+		arena.add_child(tint)
 	queue_redraw()
 
 

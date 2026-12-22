@@ -11,6 +11,7 @@ effect = "stormcall_stomp"
 power = 8.0
 duration = 0.0
 count = 3
+deity_name = "Anitun Tabu"
 
 [sub_resource type="Resource" id="Boon_gale_step"]
 script = ExtResource("2_boon")
@@ -20,6 +21,7 @@ effect = "gale_step"
 power = 40.0
 duration = 0.0
 count = 0
+deity_name = "Anitun Tabu"
 
 [sub_resource type="Resource" id="Boon_cleansing_rain"]
 script = ExtResource("2_boon")
@@ -29,6 +31,7 @@ effect = "cleansing_rain"
 power = 5.0
 duration = 0.0
 count = 10
+deity_name = "Anitun Tabu"
 
 [resource]
 script = ExtResource("1_deity")
@@ -36,3 +39,4 @@ display_name = "Anitun Tabu"
 domain = "Wind and rain"
 color = Color(0.95, 0.95, 0.45, 1)
 boons = Array[ExtResource("2_boon")]([SubResource("Boon_stormcall_stomp"), SubResource("Boon_gale_step"), SubResource("Boon_cleansing_rain")])
+lines = PackedStringArray("Hear the thunder? That's me, cheering you on.", "A storm is only a song played very loudly.", "Why strike once, when lightning can jump five times?", "The rain washes everything clean. Even this night.")

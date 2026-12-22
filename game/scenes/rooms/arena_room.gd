@@ -52,6 +52,8 @@ var _time_in_room := 0.0
 var _shop_stock: Array[Dictionary] = []
 var _spring_used := false
 var _event_used := false
+var _hints_shown := {}
+var _hint_left := 0.0
 @onready var _touch := TouchControls.new()
 
 @onready var _player: Player = $Player
@@ -406,6 +408,7 @@ func _on_player_died() -> void:
 ## Record the run, then show the summary with a button back to the hub.
 func _end_run(won: bool) -> void:
 	SaveData.runs += 1
+	SaveData.last_run_won = won
 	SaveData.save_game()
 	var seconds := (Time.get_ticks_msec() - RunState.started_at) / 1000
 	var summary := "%s  -  %s\nReached room %d of %d   |   %d:%02d   |   Level %d   |   %d defeated\n+%d Diwa   |   %d boons   |   %d anting-anting" % [
@@ -452,6 +455,31 @@ func show_banner(text: String, hide_after := 0.0) -> void:
 			_banner_label.hide()
 
 
+## Short tips during the first run, each shown once.
+func _update_hints() -> void:
+	if SaveData.runs > 0 or not RunState.is_active():
+		return
+	var touch := _touch.visible
+	if RunState.room_number == 1 and _time_in_room > 0.5:
+		_hint("move", "Move with %s. You attack on your own!" % ("the left side of the screen" if touch else "WASD or the arrow keys"))
+	if RunState.room_number == 1 and _time_in_room > 7.0:
+		_hint("dash", "Press %s to dash through danger - you can't be hurt while dashing." % ("DASH" if touch else "Space"))
+	if _player.attack.special_meter >= 1.0:
+		_hint("special", "Your special is ready! Press %s." % ("SPECIAL" if touch else "Q"))
+	if state == State.CLEARED and not doors.is_empty():
+		_hint("doors", "Walk into a door. Its sign shows the reward waiting in the next room.")
+
+
+func _hint(key: String, text: String) -> void:
+	if _hints_shown.has(key) or SaveData.hints_seen.has(key):
+		return
+	_hints_shown[key] = true
+	SaveData.hints_seen.append(key)
+	_prompt.text = text
+	_prompt.show()
+	_hint_left = 4.5
+
+
 func _update_hud() -> void:
 	var meter := _player.attack.special_meter
 	_special_bar.value = meter
@@ -474,14 +502,18 @@ func _update_hud() -> void:
 	_relic_label.text = "\n".join(RunState.relics.map(func(relic: RelicData) -> String: return relic.display_name)) if RunState.is_active() else ""
 	var near_feature := feature != null and _player.global_position.distance_to(feature.global_position) <= FEATURE_REACH \
 			and not choice_menu.visible and state != State.OVER
-	_prompt.visible = near_feature
+	_update_hints()
+	_hint_left = maxf(_hint_left - get_process_delta_time(), 0.0)
+	if _hint_left <= 0.0:
+		_prompt.visible = near_feature
+		_prompt.text = "Press %s to look" % ("E" if not _touch.visible else "the E button")
 	_touch.show_interact = near_feature
 	_update_boss_bar()
 	_objective_label.text = _objective_text()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interact") and _prompt.visible:
+	if event.is_action_pressed("interact") and _prompt.visible and _hint_left <= 0.0:
 		get_viewport().set_input_as_handled()
 		use_feature()
 

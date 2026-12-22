@@ -52,6 +52,7 @@ func _ready() -> void:
 	_shrine_menu.visibility_changed.connect(func() -> void: _prompt.visible = false)
 	_hero_menu.visibility_changed.connect(func() -> void: _prompt.visible = false)
 	_hero_menu.hero_chosen.connect(_on_hero_chosen)
+	_bathala.greeting = _bathala_greeting()
 	var tint := CanvasModulate.new()
 	tint.color = Color(0.8, 0.78, 0.95)
 	add_child(tint)
@@ -70,6 +71,15 @@ func _process(_delta: float) -> void:
 	_touch.show_interact = _prompt.visible
 	_diwa_label.text = "Diwa %d" % SaveData.diwa
 	_record_label.text = "Runs %d    Wins %d" % [SaveData.runs, SaveData.wins]
+
+
+## Bathala's first words depend on how your last run went.
+func _bathala_greeting() -> String:
+	if SaveData.runs == 0:
+		return "Welcome to Kaluwalhatian, child of the old stories. The last moon needs you."
+	if SaveData.last_run_won:
+		return "The moon shines because of you. But the Bakunawa stirs again... will you face a deeper Lagim?"
+	return "You fell, but the night is long. Rise, child. Try again."
 
 
 ## "shrine", "altar" or "" depending on what the player is standing next to.
