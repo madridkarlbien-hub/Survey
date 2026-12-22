@@ -35,6 +35,11 @@ func _ready() -> void:
 	Fx.music("hub")
 	add_child(_touch)
 	add_child(_choice)
+	var pause := PauseMenu.new()
+	pause.blocking_menus = [_choice, _shrine_menu, _hero_menu]
+	pause.leave_text = "Back to the title screen"
+	pause.on_leave = func() -> void: get_tree().change_scene_to_file(PauseMenu.TITLE_SCENE)
+	add_child(pause)
 	_choice.closed.connect(func() -> void: _gate.reset())
 	_wall_rects = RoomWalls.build(self, ROOM_SIZE, WALL_THICKNESS)
 	RoomWalls.limit_camera(_player.get_node("Camera2D"), ROOM_SIZE, WALL_THICKNESS)

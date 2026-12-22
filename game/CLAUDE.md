@@ -17,8 +17,8 @@
 ## Project
 | Item | Detail |
 |---|---|
-| Name | ROUGELIKE GAME |
-| Status | Brainstorming / pre-production |
+| Name | ALAMAT: Gabi ng Bakunawa (working title chosen by Claude) |
+| Status | Playable: full 15-room runs, 8 heroes, web build |
 | Team | Solo developer |
 | Goal | Eventual commercial release |
 | Genre | Action roguelite + survivor-like (bullet heaven) hybrid |
@@ -51,67 +51,59 @@
 
 ## Rules for Claude (token-efficient workflow)
 - Write Godot 4 / GDScript 2.0 code only (`@export`, `@onready`, `super()`, typed variables, `CharacterBody2D` + `velocity`)
-- Content is data-driven: characters, boons, enemies and waves live in small `Resource` (`.tres`) files, so new content needs no new code
-- One small, focused task per request; edit only the files the task needs
-- Keep scripts short and single-purpose; prefer text-editable scenes (`.tscn`) over editor-only steps
-- When a step must happen in the Godot editor, give Karl short numbered click-by-click instructions
-- Karl is NOT play-testing for now (company laptop). Claude verifies every change itself:
-  1. `bash tools/run_tests.sh` - all tests must pass (also runs on GitHub on every push)
-  2. `bash tools/take_screenshots.sh` - a bot plays a full run (unbeatable player), prints each room's time, and saves `screenshots/*.png`; look at them and report what they show
-- Gotcha: scripts run with `-s` can't compile anything that names autoloads (`RunState`, `SaveData`), and almost all game scripts do. So `-s` entry points stay tiny and load the real code one frame later: the test runner keeps tests untyped, and `tools/screenshots.gd` loads `tools/screenshot_bot.gd` deferred
-- Gotcha: don't `preload()` scenes whose scripts refer to Player/Enemy from Player/Enemy scripts (preload loop -> empty PackedScene at runtime). Use `load(path)` when needed instead
-- Add or update tests in `tests/` with every new feature
+- Content is data-driven: heroes, enemies, rooms, acts, boons, relics, omens and rewards live in small `Resource` (`.tres`) files, so new content needs no new code
+- Keep scripts single-purpose; prefer text-editable scenes (`.tscn`) or UI built in code over editor-only steps
+- Verify every change yourself (Karl tests the real game through the web build, not the code):
+  1. `bash tools/run_tests.sh` - all tests must pass, no errors or leaks (also runs on GitHub on every push)
+  2. `bash tools/playtest.sh hero=all runs=1 seed=N mortal` - a bot plays whole runs headless; must report 0 problems. Use it for balance (win rates) and to catch stuck rooms
+  3. `bash tools/take_screenshots.sh` - the same bot with a screen; look at `screenshots/*.png`
+  4. `python3 -I tools/build_web.py` - web build in `build/web_dist/`; republish the "Alamat game" artifact from it
+- Gotchas:
+  - `-s` scripts can't compile code that names autoloads (`RunState`, `SaveData`, `Fx`): entry points (`tests/run_tests.gd`, `tools/playtest.gd`) stay tiny and load the real code a frame later
+  - Don't `preload()` scenes whose scripts refer to Player/Enemy from Player/Enemy scripts (preload loop -> empty PackedScene). Use `load(path)` when needed
+  - A Resource can't have a typed array of its own class (`RelicData.recipe` is `Array[Resource]`) or its script leaks
+  - Create helper nodes (menus, touch controls) in `_ready`/`@onready`, not at member init, or they leak when a scene is replaced before it's ready
+  - `.tres` colors must be numeric `Color(r, g, b, a)`, not hex strings
+  - Audio is muted automatically when headless (no audio device), so sounds can't leak in tests
+- Add or update tests in `tests/` with every new feature (tests use `tests/fixtures/test_hero.tres` via `SaveData.hero_override`)
 - Claude can check logic and bugs; only Karl can judge fun, feel, and difficulty - flag those as open questions
+
+## How a run works
+Title screen -> hub (Kaluwalhatian) -> gate (pick Lagim level once one is unlocked) -> 3 acts x (4 rooms + boss) = 15 rooms -> summary -> hub.
+Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon), Elite (golden champions, relic pick), Sari-sari Store (spend ginto), Bukal (spring), Hiwaga (mystery event). The room before each boss door always offers the store.
 
 ## Project Layout
 | Path | What it holds |
 |---|---|
-| `project.godot` | Engine settings, autoloads, input map (`move_*`: WASD, arrows, gamepad left stick; `interact`: E, gamepad A) |
-| `data/characters/` | `CharacterData` script + one `.tres` per playable creature |
-| `data/enemies/` | `EnemyData` script + one `.tres` per enemy type |
-| `data/upgrades/` | `UpgradeData` (adds `amount` to a stat by name) + `basic_upgrades.tres` pool |
-| `data/waves/` | `WaveData` / `WaveSet` scripts (rooms embed their own wave lists) |
-| `data/rooms/` | `RoomData` (size, waves, clear mode DEFEAT_ALL or SURVIVE, min/max depth) + 7 rooms and `boss_lair.tres` |
-| `data/rewards/` | `RewardData` (UPGRADE, HEAL, BONUS_XP, BOON + deity) shown on doors, granted when the next room is cleared |
-| `data/deities/` | `DeityData` + `BoonData`; one `.tres` per deity (Apolaki, Mayari, Amanikable, Anitun Tabu), 3 boons each. Boon `effect` names map to code in `Shockwave`/`Enemy`/`Player`; all owned boons stack |
-| `data/runs/` | `RunData`: room pool, 6 rooms before boss, reward pool, +20% enemies per room, 2-3 doors |
-| `autoload/run_state.gd` | `RunState` autoload: current room number, pending reward, player stats carried between rooms, Diwa this run, Second Life used |
-| `autoload/save_data.gd` | `SaveData` autoload: Diwa, shrine upgrade levels, runs/wins; JSON at `user://save.json` (tests use `user://test_save.json`, the bot `user://bot_save.json`) |
-| `data/meta/` | `MetaUpgradeData` (effect, amount per level, cost per level) + `shrine_upgrades.tres` (Tibay, Lakas, Bilis, Biyaya, Kapalaran, Pangalawang Buhay) |
-| `scenes/hub/` | `hub` (main scene, Kaluwalhatian): deity statues, Bathala's shrine (`ShrineMenu`, press E / gamepad A nearby), `RunGate` to start a run |
-| `scenes/enemies/` | `Enemy` (behaviors from `EnemyData.behavior`: chase, leap, charge, ranged, spread, homing, teleport, vortex; plus split_into; every move has a wind-up telegraph), `EnemyProjectile`, `BakunawaBoss` (bite / moonfire rings / summon Tyanak, enraged below 50%), `WaveSpawner` (spawns just off-screen, capped at 300) |
-| `scenes/attacks/` | `Shockwave` (Tikbalang's stomp; `make_hit` adds boon effects, echo, undertow, lightning), `Hit` (damage + push + burn/slow/wall damage), `FirePatch` (Blazing Trail) |
-| `scenes/pickups/` | `XpOrb` (dropped by enemies, flies to the player within `pickup_radius`) and `DiwaGem` (extends XpOrb; adds to SaveData) |
-| `scenes/ui/` | HUD (XP bar top, level + room top-left, HP bar bottom-left, owned boons bottom-right, objective, banner) and `LevelUpMenu` (pauses; queues level-ups, Upgrade rewards and deity boon picks; never re-offers owned boons) |
-| `tests/` | Automated tests: `test_*.gd` files, base class in `tests/framework/test_case.gd`, test-only data in `tests/fixtures/` |
-| `tools/` | `run_tests.sh`, `take_screenshots.sh`, `get_godot.sh` (Linux/cloud only) |
-| `screenshots/` | Latest screenshots of key moments (has `.gdignore`, so Godot skips it) |
-| `scenes/player/` | Player scene and movement script |
-| `scenes/rooms/` | `arena_room`: builds walls (`RoomWalls`) from RoomData, checks clear rule, grants reward (+ Biyaya heal), opens `Door`s, wins on boss clear, Second Life on first death, returns to the hub when the run ends |
+| `project.godot` | Autoloads (RunState, SaveData, Fx), input map (move, dash, special, interact, pause), main scene = title screen |
+| `autoload/run_state.gd` | The current run: act/room, pending reward, ginto, relics (+ auto legendary combines), omen, Lagim, curse, carried player stats, door generation, enemy scaling |
+| `autoload/save_data.gd` | Saved progress (JSON): Diwa, shrine levels, heroes unlocked/selected, Lagim unlocked, settings, story seen |
+| `autoload/fx.gd` | Sounds, music, screen shake, hit-stop, damage numbers, particle bursts, light texture |
+| `data/characters/` | 8 heroes (`CharacterData`: stats, attack kind, special kind, unlock cost) |
+| `data/enemies/` | 8 Evil creatures + torso, bosses Haring Tikbalang / Reyna ng Gabi (`ChampionBoss` patterns) and Bakunawa |
+| `data/rooms/`, `data/acts/`, `data/runs/first_run.tres` | Rooms (waves, clear mode), 3 acts (room pool, boss, biome, enemy scaling), the run (acts, door odds, relic and omen pools) |
+| `data/biomes/` | Gubat, Latian, Bundok ng Buwan looks |
+| `data/relics/`, `data/omens/`, `data/rewards/`, `data/deities/`, `data/upgrades/`, `data/meta/` | Anting-anting (22, 4 legendary), omens (6), door rewards, deities + boons, level-up upgrades (percentages, per-hero filter), shrine upgrades |
+| `scenes/player/` | Player: movement, dash (i-frames), contact knockback, relic and boon effects |
+| `scenes/attacks/` | `HeroAttack` (all 8 attack kinds + specials, boon effects via `strike()`), `HeroProjectile`, `HeroTurret`, `FirePatch`, `Hit` |
+| `scenes/enemies/` | `Enemy` (behaviors, telegraphs, stun/fear, obstacle steering, champions), `ChampionBoss`, `BakunawaBoss`, `EnemyProjectile`, `WaveSpawner` |
+| `scenes/rooms/` | `arena_room` (every room type, rewards, doors, store, spring, events, endings), `RoomDecor` (biome painting + obstacles), `RoomFeature`, `RunEvents`, `Door`, `RoomWalls` |
+| `scenes/hub/` | Hub, Altar of Heroes (`HeroMenu`), Bathala's shrine (`ShrineMenu`), gate |
+| `scenes/ui/` | HUD, `LevelUpMenu`, `ChoiceMenu` (generic), `TouchControls`, `PauseMenu`, `SettingsMenu`, title screen |
+| `tools/` | Test runner, playtest bot, screenshot run, web build, art import, audio synth (`make_audio.py`), hero preview |
+| `art/heroes`, `art/enemies` | Sprites shrunk from Karl's uploads (`tools/import_art.py`) |
+| `audio/` | Synthesized SFX and kulintang-style music (`tools/make_audio.py`) |
 
-**Collision layers:** 1 = world/walls, 2 = player, 3 = enemies (bit value 4). The player's `Hurtbox` Area2D detects enemies for contact damage.
+**Collision layers:** 1 = world/walls/obstacles, 2 = player, 3 = enemies (bit value 4).
 
 ## Milestones
-1. [x] One playable creature (Tikbalang, placeholder circle) walks around a walled test room
-2. [x] Enemies spawn in waves and chase the player (placeholder "Corrupted Spirit"), with contact damage, HUD, and restart on death
-3. [x] Auto-attack (Tikbalang shockwave), XP orbs, and level-ups (pick 1 of 3 upgrades)
-4. [x] Rooms: 6 rooms + boss per run, DEFEAT_ALL or SURVIVE clear rules, 2-3 reward doors, stats carry over, victory on boss clear
-5. [x] Boons: 4 Filipino deities x 3 boons, offered by boon doors; elements stack
-6. [x] Hub: Kaluwalhatian (realm of the gods), Bathala's shrine with 6 permanent upgrades, Diwa currency, saved progress
-7. [x] Real enemies: Karl's 8 Evil creatures with distinct behaviors and sprites; Bakunawa boss
-8. [ ] Balance pass (run is easy and short)
-9. [ ] Start the 2D art pass (Hades-style sprites, lighting, particles)
-10. [ ] More playable characters (from Karl's finished designs)
-11. [ ] Deity dialogue in the hub
-(Order set by Karl on 2026-10-21.)
+1-7. [x] Movement, waves, attacks, rooms, boons, hub, real enemies
+8. [x] Game feel (dash, juice, audio, lighting, biomes), 8 heroes, run variety (acts, bosses, store, relics, omens, Lagim), menus, web build, playtest bot balance pass
+9. [ ] Next ideas: deity dialogue in the hub, more events/relics, achievements, more art polish
 
-## Balance Notes (untested by a human)
-- XP to next level: 5, 8, 11, 14... (`Player.xp_to_next_level`)
-- Shockwave: 10 damage, 110 radius, every 1.5 s (floor 0.3 s); placeholder enemy has 10 HP, so it dies in one hit
-- Boss: 300 HP, 15 contact damage, 85% knockback resistance; boss room doesn't scale with depth
-- Rewards: Heal 30 HP, Bonus XP 12, Upgrade = 1 free pick
-- Diwa: placeholder enemy 8% chance for 1 (+10% per Kapalaran level), boss always 25
-- Bot full run (unbeatable player standing still, always first upgrade/door): rooms ~42-45 s each, whole run ~5:15, reached Lv 18. Leveling looks fast and room times look flat across depth; needs a human to judge
+## Balance Notes (from bot runs, not a human)
+- Bot win rate at Lagim 0 is about 70% (melee heroes lower). Reyna ng Gabi (room 10) is the mid-run wall. Humans will differ
+- XP to next level: 7, 12, 17, 22...; act enemy health x1.0 / x1.7 / x2.6, damage x1.0 / x1.35 / x1.7; Lagim adds +20% health, +10% damage, +5% speed per level
 
 ## Cultural Accuracy (before release)
 - Deities are mostly from Tagalog tradition; names, domains and stories vary by source and region. Verify against good sources (or a folklore expert) and depict them respectfully. Bathala (rare boon / hub) and Tala (5th deity) are saved for later.

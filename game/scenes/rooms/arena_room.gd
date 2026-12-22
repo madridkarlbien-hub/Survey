@@ -96,6 +96,13 @@ func _ready() -> void:
 	decor.build(self)
 	add_child(_touch)
 	add_child(choice_menu)
+	var pause := PauseMenu.new()
+	pause.blocking_menus = [choice_menu, _level_up_menu]
+	pause.on_leave = func() -> void:
+		if state != State.OVER:
+			_player.health = 0
+			_on_player_died()
+	add_child(pause)
 
 	RunState.restore_player(_player)
 	_player.begin_room()
@@ -450,7 +457,7 @@ func _update_hud() -> void:
 	_special_bar.value = meter
 	_special_label.text = "%s  READY! (Q)" % _player.character.special_name if meter >= 1.0 else _player.character.special_name
 	_special_bar.modulate = Color(1.3, 1.2, 0.8) if meter >= 1.0 else Color.WHITE
-	_dash_label.text = "Dash " + "●".repeat(_player.dash_charges_left) + "○".repeat(maxi(0, _player.character.dash_charges - _player.dash_charges_left))
+	_dash_label.text = "Dash %d/%d" % [_player.dash_charges_left, _player.character.dash_charges]
 	_hurt_glow = move_toward(_hurt_glow, 0.0, get_process_delta_time() * 3.0)
 	var material := _vignette.material as ShaderMaterial
 	material.set_shader_parameter("hurt", _hurt_glow)

@@ -7,7 +7,7 @@ config_version=5
 
 config/name="ROUGELIKE GAME"
 config/description="Filipino-folklore action roguelite / survivor-like hybrid by Karl Bien Madrid"
-run/main_scene="res://scenes/hub/hub.tscn"
+run/main_scene="res://scenes/ui/title_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

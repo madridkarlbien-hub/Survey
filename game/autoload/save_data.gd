@@ -18,6 +18,7 @@ var levels := {}
 ## The hero picked at the hub, and the heroes unlocked with Diwa.
 var selected_hero := DEFAULT_HERO
 var unlocked_heroes: Array = []
+var seen_story := false
 ## Tests use a fixed hero, whatever is saved (null in the game).
 var hero_override: CharacterData
 ## Difficulty: the highest Lagim level unlocked (win at a level to unlock the next).
@@ -42,6 +43,7 @@ func reset() -> void:
 	unlocked_heroes = []
 	lagim_unlocked = 0
 	best_lagim_won = -1
+	seen_story = false
 
 
 func load_game() -> void:
@@ -59,6 +61,7 @@ func load_game() -> void:
 	unlocked_heroes = Array(parsed.get("unlocked_heroes", []))
 	lagim_unlocked = int(parsed.get("lagim_unlocked", 0))
 	best_lagim_won = int(parsed.get("best_lagim_won", -1))
+	seen_story = bool(parsed.get("seen_story", false))
 	var settings: Dictionary = parsed.get("settings", {})
 	sfx_volume = float(settings.get("sfx_volume", sfx_volume))
 	music_volume = float(settings.get("music_volume", music_volume))
@@ -76,7 +79,7 @@ func save_game() -> void:
 	file.store_string(JSON.stringify({
 		"diwa": diwa, "runs": runs, "wins": wins, "levels": levels,
 		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
-		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won,
+		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story,
 		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake},
 	}, "\t"))
 

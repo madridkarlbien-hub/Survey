@@ -42,15 +42,16 @@ def main() -> int:
         if name == "index.html" or name.endswith(".png"):
             continue
         size = os.path.getsize(path)
-        if size <= PART_SIZE:
+        # The game data (.pck) is always renamed into ".wasm" parts: some hosts
+        # only share standard web file types with other people.
+        if size <= PART_SIZE and not name.endswith(".pck"):
             shutil.copy(path, dist_dir)
             continue
-        base, ext = os.path.splitext(name)
         parts = []
         with open(path, "rb") as source:
             index = 0
             while chunk := source.read(PART_SIZE):
-                part_name = f"{base}.part{index}{ext}"
+                part_name = f"{name}.part{index}.wasm"
                 with open(os.path.join(dist_dir, part_name), "wb") as out:
                     out.write(chunk)
                 parts.append(part_name)
