@@ -93,13 +93,24 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 | `tools/` | Test runner, playtest bot, screenshot run, web build, art import, audio synth (`make_audio.py`), hero preview |
 | `art/heroes`, `art/enemies` | Sprites shrunk from Karl's uploads (`tools/import_art.py`) |
 | `audio/` | Synthesized SFX and kulintang-style music (`tools/make_audio.py`) |
+| `fonts/`, `ui/theme.tres` | Alegreya SC / Alegreya Sans / Noto Sans Tagalog (SIL OFL) and the lacquer-and-gold theme (`tools/make_theme.gd`) |
+| `scenes/ui/icons.gd` | 42 hand-drawn vector icons (one style); data files name their `icon` |
+| `scenes/ui/choice_card.gd`, `icon_row.gd`, `hud_art.gd` | Illustrated cards (boons, upgrades, heroes), icon rows, the drawn in-run HUD |
+| `shaders/` | `ground` (painted noise floor), `sprite_fx` (outline, rim, flash, dissolve), `vignette` |
 
 **Collision layers:** 1 = world/walls/obstacles, 2 = player, 3 = enemies (bit value 4).
+
+## Visual Style Rules (Karl: "ayaw ko maging AI slop")
+- No AI-generated images besides Karl's own character art. Everything else (icons, props, rooms, UI) is drawn in code in one consistent style
+- Motifs: okir curls, Baybayin script, lacquer black + gold, night palette; corrupted things glow crimson
+- Check visuals with `tools/ui_preview.gd`, `tools/combat_preview.gd`, `tools/scene_shot.gd` (xvfb + screenshots), and look at them before shipping
 
 ## Milestones
 1-7. [x] Movement, waves, attacks, rooms, boons, hub, real enemies
 8. [x] Game feel (dash, juice, audio, lighting, biomes), 8 heroes, run variety (acts, bosses, store, relics, omens, Lagim), menus, web build, playtest bot balance pass
-9. [ ] Next ideas: deity dialogue in the hub, more events/relics, achievements, more art polish
+9. [x] Boon rarities + duo boons, deity dialogue, first-run tips, low-effects setting, Bakunawa boss art
+10. [x] Visual overhaul: fonts/theme, icons, cards, drawn HUD, painted rooms, props, hub, title, sprite shaders, attack VFX, scene fades
+11. [ ] Next ideas: achievements/codex, more events/relics, real sound pass, Steam build
 
 ## Balance Notes (from bot runs, not a human)
 - Bot win rate at Lagim 0 is about 70% (melee heroes lower). Reyna ng Gabi (room 10) is the mid-run wall. Humans will differ
