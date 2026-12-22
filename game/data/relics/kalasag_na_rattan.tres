@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "shield"
 display_name = "Kalasag na Rattan"
 description = "Rattan shield: +15 max HP and take 6% less damage."
 rarity = 0

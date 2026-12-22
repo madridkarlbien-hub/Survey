@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "horn"
 display_name = "Sungay ng Kalabaw"
 description = "Carabao horn: enemies that touch you take 15 damage."
 rarity = 0

@@ -51,6 +51,11 @@ var _afterimage_left := 0.0
 var _forced_velocity := Vector2.ZERO
 var _hurt_flash := 0.0
 var _walk_time := 0.0
+var _idle_time := 0.0
+## Attack "punch": a quick scale pop when the hero attacks.
+var _punch := 0.0
+var _lean := 0.0
+const SPRITE_FX := preload("res://shaders/sprite_fx.gdshader")
 var _sprite: Sprite2D
 var _shield_ready := false
 var _xp_fraction := 0.0
@@ -180,11 +185,16 @@ func add_xp(amount: int) -> void:
 
 
 ## XP needed to go from the current level to the next: 7, 12, 17, 22...
+## How many times each upgrade was taken this run (shown on the cards).
+var upgrade_counts := {}
+
+
 func xp_to_next_level() -> int:
 	return 7 + (level - 1) * 5
 
 
 func apply_upgrade(upgrade: UpgradeData) -> void:
+	upgrade_counts[upgrade.display_name] = upgrade_counts.get(upgrade.display_name, 0) + 1
 	var current: Variant = character.get(upgrade.stat)
 	var changed: float = float(current) * (1.0 + upgrade.amount) if upgrade.multiply else float(current) + upgrade.amount
 	character.set(upgrade.stat, type_convert(changed, typeof(current)))
@@ -366,6 +376,11 @@ func _build_look() -> void:
 		_sprite.texture = character.sprite
 		_sprite.scale = Vector2.ONE * (character.sprite_height / character.sprite.get_height())
 		_sprite.position.y = -character.sprite_height * 0.3
+		var look := ShaderMaterial.new()
+		look.shader = SPRITE_FX
+		look.set_shader_parameter("outline_width", 2.0 / _sprite.scale.x * 0.5)
+		look.set_shader_parameter("rim_color", Color(1.0, 0.92, 0.75))
+		_sprite.material = look
 		add_child(_sprite)
 	if SaveData.low_effects:
 		return
@@ -377,20 +392,34 @@ func _build_look() -> void:
 	add_child(light)
 
 
+## Called by the attack each time it strikes.
+func on_attack() -> void:
+	_punch = 1.0
+
+
 func _update_look(delta: float, input: Vector2) -> void:
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
 	if _sprite:
 		if absf(facing.x) > 0.1:
 			_sprite.flip_h = (facing.x < 0.0) == character.sprite_faces_right
-		# A little hop while walking.
+		# Hop while walking, breathe while idle, lean into the run, pop on attacks.
 		var moving := input != Vector2.ZERO or _dash_left > 0.0
 		_walk_time = _walk_time + delta * 12.0 if moving else 0.0
-		var bounce := absf(sin(_walk_time)) * 0.06 if moving else 0.0
+		_idle_time += delta
+		var bounce := absf(sin(_walk_time)) * 0.07 if moving else sin(_idle_time * 2.4) * 0.015
+		_punch = move_toward(_punch, 0.0, delta * 5.0)
+		var pop := sin(_punch * PI) * 0.14
 		var base := character.sprite_height / character.sprite.get_height()
-		_sprite.scale = Vector2(base * (1.0 - bounce * 0.5), base * (1.0 + bounce))
+		var stretch := 0.12 if _dash_left > 0.0 else 0.0
+		_sprite.scale = Vector2(base * (1.0 - bounce * 0.5 + pop + stretch), base * (1.0 + bounce + pop * 0.5 - stretch * 0.6))
+		_lean = lerpf(_lean, clampf(velocity.x / 900.0, -0.14, 0.14), minf(delta * 10.0, 1.0))
+		_sprite.rotation = _lean
+		_sprite.position.y = -character.sprite_height * 0.3 - absf(sin(_walk_time)) * 6.0
 		var tint := Color.WHITE
+		(_sprite.material as ShaderMaterial).set_shader_parameter("flash", 0.4 if _hurt_flash > 0.0 else 0.0)
+		(_sprite.material as ShaderMaterial).set_shader_parameter("flash_color", Color(1.0, 0.3, 0.3))
 		if _hurt_flash > 0.0:
-			tint = Color(1.0, 0.35, 0.35)
+			tint = Color(1.0, 0.6, 0.6)
 		elif _invulnerable_left > 0.0 and fmod(_invulnerable_left, 0.12) < 0.06:
 			tint = Color(1, 1, 1, 0.4)
 		_sprite.modulate = tint

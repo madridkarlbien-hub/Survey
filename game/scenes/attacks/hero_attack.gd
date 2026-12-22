@@ -73,6 +73,7 @@ func _physics_process(delta: float) -> void:
 		_cooldown_left -= delta * speed_multiplier()
 		if _cooldown_left <= 0.0:
 			if perform(1.0):
+				_player.on_attack()
 				_cooldown_left = stats.attack_cooldown
 				if _player.get_boon("crescent_echo"):
 					_echo_left = ECHO_DELAY

@@ -48,14 +48,11 @@ func set_options(new_options: Array[Dictionary]) -> void:
 		old.queue_free()
 	for i in options.size():
 		var option := options[i]
-		var button := Button.new()
-		button.text = "%d.  %s" % [i + 1, option.get("text", "")]
+		var accent: Color = option.get("color", Color(1, 0.85, 0.45))
+		var button := IconRow.new().setup("%d.  %s" % [i + 1, option.get("text", "")], option.get("icon", ""), accent)
 		button.disabled = not option.get("enabled", true)
-		button.custom_minimum_size = Vector2(680, 58)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 19)
-		if option.has("color"):
-			button.add_theme_color_override("font_color", option.color)
+		if option.has("color") and accent != Color.WHITE:
+			button.add_theme_color_override("font_color", accent.lerp(Color.WHITE, 0.35))
 		button.pressed.connect(pick.bind(i))
 		button.focus_entered.connect(_show_detail.bind(i))
 		button.mouse_entered.connect(_show_detail.bind(i))
@@ -101,7 +98,7 @@ func _show_detail(index: int) -> void:
 
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
+	dim.color = Color(0.03, 0.02, 0.05, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()
@@ -118,13 +115,12 @@ func _build() -> void:
 	margin.add_child(layout)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 30)
-	_title.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
+	_title.theme_type_variation = &"TitleLabel"
 	layout.add_child(_title)
 	_subtitle = Label.new()
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle.custom_minimum_size = Vector2(680, 0)
+	_subtitle.custom_minimum_size = Vector2(700, 0)
 	_subtitle.add_theme_font_size_override("font_size", 18)
 	_subtitle.modulate = Color(1, 1, 1, 0.85)
 	layout.add_child(_subtitle)
@@ -133,7 +129,7 @@ func _build() -> void:
 	layout.add_child(_list)
 	_detail = Label.new()
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.custom_minimum_size = Vector2(680, 48)
+	_detail.custom_minimum_size = Vector2(700, 48)
 	_detail.add_theme_font_size_override("font_size", 16)
 	_detail.modulate = Color(0.9, 0.9, 1.0)
 	layout.add_child(_detail)

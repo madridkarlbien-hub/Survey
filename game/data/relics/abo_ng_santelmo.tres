@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "flame"
 display_name = "Abo ng Santelmo"
 description = "Santelmo's ash: every hit burns for 3 damage per second."
 rarity = 1

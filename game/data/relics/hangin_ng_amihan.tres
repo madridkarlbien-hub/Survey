@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "wind"
 display_name = "Hangin ng Amihan"
 description = "Northeast Wind (Agimat + Mutya): +50 speed, +2 dashes, and dashes strike for 25."
 rarity = 2

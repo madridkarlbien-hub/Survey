@@ -5,6 +5,7 @@
 
 [sub_resource type="Resource" id="Tapang"]
 script = ExtResource("2_upgrade")
+icon = "sword"
 display_name = "Tapang (Courage)"
 description = "+25% attack damage"
 stat = "attack_damage"
@@ -13,6 +14,7 @@ multiply = true
 
 [sub_resource type="Resource" id="Lawak"]
 script = ExtResource("2_upgrade")
+icon = "expand"
 display_name = "Lawak (Reach)"
 description = "+15% attack size and range"
 stat = "attack_radius"
@@ -21,6 +23,7 @@ multiply = true
 
 [sub_resource type="Resource" id="Bilis"]
 script = ExtResource("2_upgrade")
+icon = "hourglass"
 display_name = "Bilis ng Kamay (Quick Hands)"
 description = "Attack 12% faster"
 stat = "attack_cooldown"
@@ -29,6 +32,7 @@ multiply = true
 
 [sub_resource type="Resource" id="Bigat"]
 script = ExtResource("2_upgrade")
+icon = "hammer"
 display_name = "Bigat (Weight)"
 description = "+40% knockback"
 stat = "attack_knockback"
@@ -37,6 +41,7 @@ multiply = true
 
 [sub_resource type="Resource" id="Gaan"]
 script = ExtResource("2_upgrade")
+icon = "footprint"
 display_name = "Gaan ng Paa (Light Feet)"
 description = "+25 move speed"
 stat = "move_speed"
@@ -45,6 +50,7 @@ multiply = false
 
 [sub_resource type="Resource" id="Tibay"]
 script = ExtResource("2_upgrade")
+icon = "heart"
 display_name = "Tibay ng Katawan (Toughness)"
 description = "+20 max HP and heal 20"
 stat = "max_health"
@@ -53,6 +59,7 @@ multiply = false
 
 [sub_resource type="Resource" id="Hatak"]
 script = ExtResource("2_upgrade")
+icon = "magnet"
 display_name = "Hatak (Pull)"
 description = "Collect XP from 40 farther away"
 stat = "pickup_radius"
@@ -62,6 +69,7 @@ stat_limit = 300.0
 
 [sub_resource type="Resource" id="Dagdag"]
 script = ExtResource("2_upgrade")
+icon = "plus"
 display_name = "Dagdag (One More)"
 description = "+1 bomb, petal, blade or mound"
 stat = "attack_count"
@@ -72,6 +80,7 @@ stat_limit = 8.0
 
 [sub_resource type="Resource" id="Talas"]
 script = ExtResource("2_upgrade")
+icon = "fang"
 display_name = "Talas (Sharpness)"
 description = "+8% chance for double-damage hits"
 stat = "crit_chance"
@@ -81,6 +90,7 @@ stat_limit = 0.6
 
 [sub_resource type="Resource" id="Kalasag"]
 script = ExtResource("2_upgrade")
+icon = "shield"
 display_name = "Kalasag (Shield)"
 description = "Take 6% less damage"
 stat = "armor"
@@ -90,6 +100,7 @@ stat_limit = 0.5
 
 [sub_resource type="Resource" id="Liksi"]
 script = ExtResource("2_upgrade")
+icon = "wing"
 display_name = "Liksi (Agility)"
 description = "+1 dash charge"
 stat = "dash_charges"
@@ -99,6 +110,7 @@ stat_limit = 3.0
 
 [sub_resource type="Resource" id="Galit"]
 script = ExtResource("2_upgrade")
+icon = "star"
 display_name = "Diwa ng Galit (Fury)"
 description = "Your special fills 15% faster"
 stat = "special_charge"

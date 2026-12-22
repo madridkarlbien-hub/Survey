@@ -16,6 +16,8 @@ extends Resource
 @export var count: int = 0
 ## The deity who gives this boon (for duo boons: both, e.g. "Apolaki+Mayari").
 @export var deity_name: String = ""
+## Icon name (see scenes/ui/icons.gd).
+@export var icon: String = "star"
 ## Duo boons only: you need a boon from each of these deities first.
 @export var requires_deities: PackedStringArray = []
 ## 0 Common, 1 Rare, 2 Epic. Set on the copy that's offered, not in the file.

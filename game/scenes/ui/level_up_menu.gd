@@ -24,11 +24,16 @@ var _player: Player
 var _queue: Array[Dictionary] = []
 
 @onready var _title: Label = %Title
-@onready var _choice_list: VBoxContainer = %Choices
+@onready var _choice_list: HBoxContainer = %Choices
+@onready var _emblem: Control = %Emblem
+var _emblem_icon := "star"
+var _emblem_color := UPGRADE_TITLE_COLOR
 
 
 func _ready() -> void:
 	hide()
+	_emblem.draw.connect(func() -> void:
+		Icons.medallion(_emblem, _emblem_icon, _emblem.size / 2.0, 34.0, _emblem_color, 1.0))
 
 
 func connect_player(player: Player) -> void:
@@ -82,7 +87,10 @@ func _open() -> void:
 	_title.text = pick.title
 	if _queue.size() > 1:
 		_title.text += " (%d more after this)" % (_queue.size() - 1)
-	_title.add_theme_color_override("font_color", deity.color if deity else UPGRADE_TITLE_COLOR)
+	_title.add_theme_color_override("font_color", deity.color.lightened(0.2) if deity else UPGRADE_TITLE_COLOR)
+	_emblem_icon = deity.icon if deity else "star"
+	_emblem_color = deity.color if deity else UPGRADE_TITLE_COLOR
+	_emblem.queue_redraw()
 
 	choices.clear()
 	if deity:
@@ -98,17 +106,28 @@ func _open() -> void:
 		_choice_list.remove_child(old_button)
 		old_button.queue_free()
 	for i in choices.size():
-		var button := Button.new()
-		button.text = "%d.  %s  -  %s" % [i + 1, choices[i].display_name, choices[i].description]
-		button.custom_minimum_size = Vector2(640, 64)
-		button.add_theme_font_size_override("font_size", 22)
-		button.pressed.connect(choose.bind(i))
-		var boon := choices[i] as BoonData
-		if boon:
-			button.add_theme_color_override("font_color", DUO_COLOR if boon.is_duo() else BoonData.RARITY_COLORS[boon.rarity])
-		_choice_list.add_child(button)
+		var card := _card_for(choices[i], deity)
+		card.pressed.connect(choose.bind(i))
+		_choice_list.add_child(card)
+		card.deal(0.08 * i)
 	show()
 	_choice_list.get_child(0).grab_focus()
+
+
+func _card_for(choice: Resource, deity: DeityData) -> ChoiceCard:
+	var card := ChoiceCard.new()
+	var boon := choice as BoonData
+	if boon:
+		var base_name := boon.display_name.split(" (")[0]
+		if boon.is_duo():
+			return card.setup(base_name, "Duo - " + " + ".join(boon.requires_deities), boon.description, boon.icon, DUO_COLOR, 3)
+		var color := deity.color if deity else Color.WHITE
+		if boon.rarity > 0:
+			color = color.lerp(BoonData.RARITY_COLORS[boon.rarity], 0.5)
+		return card.setup(base_name, "%s - %s" % [boon.deity_name, BoonData.RARITY_NAMES[boon.rarity]], boon.description, boon.icon, color, boon.rarity)
+	var upgrade := choice as UpgradeData
+	var owned: int = _player.upgrade_counts.get(upgrade.display_name, 0)
+	return card.setup(upgrade.display_name, "Upgrade" + (" - owned x%d" % owned if owned > 0 else ""), upgrade.description, upgrade.icon, UPGRADE_TITLE_COLOR)
 
 
 func _unowned_boons(deity: DeityData) -> Array[BoonData]:

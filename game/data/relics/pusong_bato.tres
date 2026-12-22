@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "heart"
 display_name = "Pusong Bato"
 description = "Heart of stone: +30 max HP."
 rarity = 0

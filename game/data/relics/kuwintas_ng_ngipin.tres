@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "fang"
 display_name = "Kuwintas ng Ngipin"
 description = "Necklace of fangs: +12% critical chance."
 rarity = 0

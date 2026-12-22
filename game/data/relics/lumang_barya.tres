@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "coin"
 display_name = "Lumang Barya"
 description = "Old coin: +60% ginto."
 rarity = 0

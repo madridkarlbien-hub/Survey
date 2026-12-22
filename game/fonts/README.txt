@@ -1,0 +1,1 @@
+Fonts: Alegreya SC, Alegreya Sans (Juan Pablo del Peral, Huerta Tipografica) and Noto Sans Tagalog (Google), all under the SIL Open Font License 1.1 (LICENSE-OFL.txt). Free to use, including in commercial games.

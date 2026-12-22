@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "bell"
 display_name = "Kampanilya"
 description = "Little bell: +30% XP."
 rarity = 0

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "spiral"
 display_name = "Tali ng Sigbin"
 description = "Sigbin's cord: defeated enemies burst for 10 damage."
 rarity = 1

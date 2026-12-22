@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "question"
 display_name = "Hiwaga"
 description = "A mystery. Who knows what waits"
 kind = 8

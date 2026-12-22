@@ -23,6 +23,8 @@ enum Kind {
 @export var deity: DeityData
 ## Door color until real door art exists.
 @export var color: Color = Color.WHITE
+## Icon shown on the door (see scenes/ui/icons.gd).
+@export var icon: String = "star"
 
 
 ## True for rooms with no fight (shop, spring, event).

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "shell"
 display_name = "Bao ng Pagong"
 description = "Turtle shell: take 12% less damage."
 rarity = 0

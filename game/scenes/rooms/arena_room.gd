@@ -77,6 +77,7 @@ var _hint_left := 0.0
 @onready var _ginto_label: Label = $HUD/Ginto
 @onready var _relic_label: Label = $HUD/Relics
 @onready var _prompt: Label = $HUD/Prompt
+@onready var _hud_art := HudArt.new()
 
 
 func _ready() -> void:
@@ -87,6 +88,7 @@ func _ready() -> void:
 	_is_boss_room = RunState.is_boss_room()
 	_is_final_boss = RunState.is_final_boss()
 	_room_label = "BOSS" if _is_boss_room else "%d/%d" % [RunState.room_number, RunState.total_rooms()]
+	_install_hud_art()
 	_build_walls()
 	var decor := RoomDecor.new()
 	decor.biome = RunState.current_biome()
@@ -209,7 +211,7 @@ func offer_relic_choice(subtitle: String, rare_only := false) -> void:
 	var options: Array[Dictionary] = []
 	for relic in offers:
 		options.append({"text": "%s  (%s)" % [relic.display_name, relic.rarity_name()], "detail": relic.description,
-				"color": relic.color, "pick": take_relic.bind(relic)})
+				"color": relic.color, "icon": relic.icon, "pick": take_relic.bind(relic)})
 	_open_menu("Anting-anting", subtitle, options, "")
 
 
@@ -287,11 +289,11 @@ func use_feature() -> void:
 				show_banner("The spring is still.", 1.2)
 				return
 			_open_menu("Bukal", "Clear water bubbles up from the stones. Choose one blessing.", [
-				{"text": "Drink  (heal 40%)", "detail": "Restore 40% of your health.", "pick": func() -> void:
+				{"text": "Drink  (heal 40%)", "detail": "Restore 40% of your health.", "icon": "drop", "color": Color(0.5, 0.8, 1.0), "pick": func() -> void:
 					_spring_used = true
 					_player.heal(int(_player.character.max_health * SPRING_HEAL))
 					Fx.play("heal")},
-				{"text": "Bathe  (+%d max HP)" % SPRING_MAX_HEALTH, "detail": "Grow sturdier for the rest of the run.", "pick": func() -> void:
+				{"text": "Bathe  (+%d max HP)" % SPRING_MAX_HEALTH, "detail": "Grow sturdier for the rest of the run.", "icon": "heart", "color": Color(1, 0.5, 0.55), "pick": func() -> void:
 					_spring_used = true
 					_player.character.max_health += SPRING_MAX_HEALTH
 					_player.heal(SPRING_MAX_HEALTH)
@@ -328,20 +330,26 @@ func _shop_options() -> Array[Dictionary]:
 		var text := ""
 		var detail := ""
 		var color := Color.WHITE
+		var icon := "bag"
 		match item.kind:
 			"relic":
 				text = item.relic.display_name
 				detail = item.relic.description
 				color = item.relic.color
+				icon = item.relic.icon
 			"heal":
+				icon = "heart"
+				color = Color(1, 0.5, 0.5)
 				text = "Karinderya meal  (heal 40%)"
 				detail = "A hot bowl of arroz caldo. Restore 40% of your health."
 			"boon":
+				icon = "star"
+				color = Color(1, 0.85, 0.45)
 				text = "Bundle of offerings  (a deity's blessing)"
 				detail = "Offerings that call a random deity to bless you."
 		var sold: bool = item.sold
 		options.append({"text": "%s   -   %s" % [text, "SOLD" if sold else "%d ginto" % item.cost], "detail": detail,
-				"color": color, "enabled": not sold and RunState.ginto >= item.cost, "keep_open": true,
+				"color": color, "icon": icon, "enabled": not sold and RunState.ginto >= item.cost, "keep_open": true,
 				"pick": buy.bind(i)})
 	return options
 
@@ -480,6 +488,14 @@ func _hint(key: String, text: String) -> void:
 	_hint_left = 4.5
 
 
+## Swap the plain bars for the drawn HUD (the old nodes stay, hidden, for tests).
+func _install_hud_art() -> void:
+	$HUD.add_child(_hud_art)
+	$HUD.move_child(_hud_art, 1)
+	for node in [_xp_bar, _stats_label, _hp_bar, _special_bar, _dash_label, _portrait, _diwa_label, _ginto_label, _boon_label, _relic_label]:
+		node.visible = false
+
+
 func _update_hud() -> void:
 	var meter := _player.attack.special_meter
 	_special_bar.value = meter
@@ -496,6 +512,8 @@ func _update_hud() -> void:
 	_xp_bar.max_value = _player.xp_to_next_level()
 	_xp_bar.value = _player.xp
 	_stats_label.text = "Lv %d    Room %s" % [_player.level, _room_label]
+	_hud_art.player = _player
+	_hud_art.room_label = _room_label
 	_diwa_label.text = "Diwa %d" % SaveData.diwa
 	_ginto_label.text = "Ginto %d" % RunState.ginto if RunState.is_active() else ""
 	_boon_label.text = "\n".join(_player.boons.map(func(boon: BoonData) -> String: return boon.display_name))

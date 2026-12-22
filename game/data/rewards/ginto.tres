@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "coin"
 display_name = "Ginto"
 description = "Gain 50 ginto"
 kind = 4

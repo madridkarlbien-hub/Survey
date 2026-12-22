@@ -11,6 +11,8 @@ enum Rarity { COMMON, RARE, LEGENDARY }
 @export_multiline var description: String = ""
 @export var rarity: Rarity = Rarity.COMMON
 @export var color: Color = Color(1, 0.85, 0.45)
+## Icon name (see scenes/ui/icons.gd).
+@export var icon: String = "gem"
 ## Legendary only: these relics (RelicData) combine into this one. Plain
 ## Resource because a list of its own type would keep the script alive forever.
 @export var recipe: Array[Resource] = []

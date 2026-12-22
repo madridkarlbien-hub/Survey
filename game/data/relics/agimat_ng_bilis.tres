@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "wind"
 display_name = "Agimat ng Bilis"
 description = "Charm of speed: +30 move speed."
 rarity = 0

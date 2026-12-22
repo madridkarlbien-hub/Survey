@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "egg"
 display_name = "Itlog ng Sarimanok"
 description = "Sarimanok's egg: once, come back with half health when defeated."
 rarity = 1

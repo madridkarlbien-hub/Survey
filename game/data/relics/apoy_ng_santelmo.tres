@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "flame"
 display_name = "Apoy ng Santelmo"
 description = "St. Elmo's Fire (Abo + Tali): defeated enemies burst for 30 damage."
 rarity = 2

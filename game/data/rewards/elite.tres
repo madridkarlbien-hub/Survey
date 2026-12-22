@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "crown"
 display_name = "Elite"
 description = "A champion fight. Win an anting-anting"
 kind = 5

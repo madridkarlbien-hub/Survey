@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_deity")
+icon = "star"
 display_name = "Bathala"
 domain = "Supreme god and creator"
 color = Color(1, 0.95, 0.75, 1)

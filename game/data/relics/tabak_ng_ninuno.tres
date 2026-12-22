@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "sword"
 display_name = "Tabak ng Ninuno"
 description = "Ancestor's blade: +20% attack damage."
 rarity = 0

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "tree"
 display_name = "Bunga ng Balete"
 description = "Balete fruit: heal 1 HP for every 4 enemies defeated."
 rarity = 0

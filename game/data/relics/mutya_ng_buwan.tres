@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "pearl"
 display_name = "Mutya ng Buwan"
 description = "Pearl of the moon: +1 dash charge."
 rarity = 0

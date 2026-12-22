@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "bag"
 display_name = "Sari-sari Store"
 description = "Spend ginto on anting-anting, healing and blessings"
 kind = 6

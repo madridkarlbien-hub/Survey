@@ -10,6 +10,8 @@ extends Resource
 @export_enum("max_health", "move_speed", "pickup_radius", "attack_damage", "attack_radius", "attack_cooldown", "attack_knockback", "attack_count", "crit_chance", "armor", "dash_charges", "special_charge") var stat: String = "attack_damage"
 @export var amount: float = 0.0
 @export var multiply: bool = false
+## Icon name (see scenes/ui/icons.gd).
+@export var icon: String = "plus"
 ## Only offered to heroes with one of these attack kinds (empty = everyone).
 @export var for_attack_kinds: PackedStringArray = []
 ## Never offered once the stat reaches this (0 = no limit).

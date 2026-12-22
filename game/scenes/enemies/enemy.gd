@@ -64,6 +64,10 @@ var _act_left := 0.0
 var _cooldown_left := 0.0
 var _action_dir := Vector2.RIGHT
 var _sprite: Sprite2D
+## Squash when hit, and a waddle while walking.
+var _squash := 0.0
+var _waddle_seed := randf() * TAU
+const SPRITE_FX := preload("res://shaders/sprite_fx.gdshader")
 var _stun_left := 0.0
 var _fear_left := 0.0
 var _spawn_left := 0.0
@@ -93,6 +97,13 @@ func setup(enemy_data: EnemyData, chase_target: Node2D) -> void:
 		_sprite.texture = data.sprite
 		_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height())
 		_sprite.position.y = -data.sprite_height * 0.25
+		var look := ShaderMaterial.new()
+		look.shader = SPRITE_FX
+		look.set_shader_parameter("outline_width", 1.0 / _sprite.scale.x * 0.6)
+		look.set_shader_parameter("outline_color", Color(0.9, 0.12, 0.22, 0.85))
+		look.set_shader_parameter("rim_color", Color(1.0, 0.35, 0.4))
+		look.set_shader_parameter("rim_strength", 0.45)
+		_sprite.material = look
 		add_child(_sprite)
 
 
@@ -170,6 +181,7 @@ func hurt(damage: float, flash := true) -> void:
 	health -= damage
 	if flash:
 		_flash_left = HIT_FLASH_TIME
+		_squash = 1.0
 	queue_redraw()
 	if health <= 0.0:
 		_die()
@@ -369,14 +381,19 @@ func _update_status(delta: float) -> void:
 func _update_look() -> void:
 	if _sprite == null or not is_instance_valid(target):
 		return
-	_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height()) * _size_scale
+	_squash = move_toward(_squash, 0.0, get_process_delta_time() * 6.0)
+	var squish := Vector2(1.0 + _squash * 0.25, 1.0 - _squash * 0.2)
+	_sprite.scale = Vector2.ONE * (data.sprite_height / data.sprite.get_height()) * _size_scale * squish
 	var moving_left := target.global_position.x < global_position.x
 	_sprite.flip_h = moving_left == data.sprite_faces_right
+	var time := Time.get_ticks_msec() / 1000.0
+	if not data.show_health_bar:
+		_sprite.rotation = sin(time * 9.0 + _waddle_seed) * 0.09 if velocity.length() > 20.0 else 0.0
 	var tint := Color(1.35, 1.2, 0.7) if is_champion else Color.WHITE
 	if _slow_left > 0.0:
 		tint = SLOW_TINT
-	if _flash_left > 0.0:
-		tint = FLASH_TINT
+	var look := _sprite.material as ShaderMaterial
+	look.set_shader_parameter("flash", 0.85 if _flash_left > 0.0 else 0.0)
 	tint.a = 0.25 if not is_targetable() else 1.0
 	_sprite.modulate = tint
 	if _spawn_left > 0.0:
@@ -422,7 +439,31 @@ func _die() -> void:
 			_explode_on_death.call_deferred(global_position, burst)
 	if data.split_into:
 		_spawn_child(data.split_into, Vector2.ZERO)
+	_leave_corpse()
 	queue_free()
+
+
+## A copy of the sprite that pops, spins and burns away where the enemy fell.
+func _leave_corpse() -> void:
+	if _sprite == null or SaveData.low_effects or get_parent() == null:
+		return
+	var corpse := Sprite2D.new()
+	corpse.texture = _sprite.texture
+	corpse.flip_h = _sprite.flip_h
+	corpse.scale = _sprite.scale
+	corpse.global_position = _sprite.global_position
+	corpse.z_index = z_index
+	var look := (_sprite.material as ShaderMaterial).duplicate() as ShaderMaterial
+	look.set_shader_parameter("flash", 0.6)
+	corpse.material = look
+	get_parent().add_child(corpse)
+	var spin := randf_range(-0.6, 0.6)
+	var tween := corpse.create_tween().set_parallel(true)
+	tween.tween_property(corpse, "scale", corpse.scale * Vector2(1.25, 0.75), 0.08)
+	tween.tween_property(corpse, "rotation", spin, 0.4)
+	tween.tween_method(func(v: float) -> void: look.set_shader_parameter("dissolve", v), 0.0, 1.05, 0.45).set_delay(0.05)
+	tween.tween_method(func(v: float) -> void: look.set_shader_parameter("flash", v), 0.6, 0.0, 0.2)
+	tween.chain().tween_callback(corpse.queue_free)
 
 
 func _explode_on_death(at: Vector2, damage: float) -> void:

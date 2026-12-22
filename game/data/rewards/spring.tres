@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "drop"
 display_name = "Bukal"
 description = "A spring: rest and recover"
 kind = 7

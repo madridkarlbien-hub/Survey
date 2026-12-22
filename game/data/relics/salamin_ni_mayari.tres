@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "moon"
 display_name = "Salamin ni Mayari"
 description = "Mayari's mirror: block the first hit in every room."
 rarity = 1

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "crystal"
 display_name = "Asin ng Dagat"
 description = "Sea salt: +35% damage to elites and bosses."
 rarity = 0

@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "sword"
 display_name = "Talim ni Bathala"
 description = "Blade of Bathala (Tabak + Kuwintas): +40% damage and +25% critical chance."
 rarity = 2

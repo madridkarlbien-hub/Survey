@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "boat"
 display_name = "Bangkang Papel"
 description = "Paper boat: +1 bomb, petal, blade or mound (or +15% damage)."
 rarity = 1

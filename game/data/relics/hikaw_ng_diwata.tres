@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "star"
 display_name = "Hikaw ng Diwata"
 description = "Diwata's earring: your special fills 30% faster."
 rarity = 0

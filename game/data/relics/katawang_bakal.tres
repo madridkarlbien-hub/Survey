@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_s")
+icon = "shell"
 display_name = "Katawang Bakal"
 description = "Iron Body (Pusong Bato + Bao ng Pagong): +60 max HP and take 30% less damage."
 rarity = 2
