@@ -1,186 +1,83 @@
-// Aswang sa Baryo: case generator and solver. No page code here, so it can be tested alone.
 // Author: Karl Bien Madrid
+// The Monster Next Door: rules only, no page code, so it can be tested in node.
 (function (root) {
-'use strict';
+  const SIGNS = [
+    { id: 'lip', name: 'No groove', text: 'People have a groove between nose and lip. Monsters forget it.', miss: 'had no groove under the nose' },
+    { id: 'shadow', name: 'Wrong shadow', text: 'Look at the wall behind them. A shadow cannot hide its horns.', miss: 'had horns in the shadow' },
+    { id: 'seam', name: 'Red thread', text: 'Light the neck. Some of them come apart, and are sewn back on.', miss: 'had red thread around the neck' },
+    { id: 'breath', name: 'No breath', text: 'It is freezing out. The living breathe fog.', miss: 'was not breathing' },
+    { id: 'eyes', name: 'Backward eyes', text: 'Move your lamp. The glint in their eyes should follow it, not run away.', miss: 'had eyes that ran from the light' },
+    { id: 'teeth', name: 'Needle teeth', text: 'Watch the mouth when they talk.', miss: 'had needle teeth' },
+    { id: 'scar', name: 'Wrong scar', text: 'Your list says which cheek is scarred. Copies get it backward.', miss: 'had the scar on the wrong cheek' },
+  ];
+  const GIFTS = [
+    { id: 'oil', name: 'Lamp oil', text: 'Your lamp lasts 12 seconds longer every night.' },
+    { id: 'glass', name: 'Polished glass', text: 'Your light spreads wider.' },
+    { id: 'dog', name: 'Old dog', text: 'Growls at half of all monsters. Never at people. A second dog hears more.' },
+    { id: 'bell', name: 'Church bell', text: 'Ring it once a night. If the visitor is a monster, its eyes flash red.' },
+    { id: 'salt', name: 'Line of salt', text: 'Stops the next monster you let in. Used up when it works.' },
+    { id: 'candle', name: 'Fresh candle', text: 'Get one candle back.' },
+    { id: 'digger', name: 'Gravedigger', text: 'Tells you how many monsters are coming tonight.' },
+    { id: 'gambler', name: 'Gambler', text: 'Right calls score double while the lamp is more than half full.' },
+  ];
+  const NAMES = 'Agnes,Bram,Cora,Dov,Edith,Fenn,Greta,Hale,Ines,Jory,Katya,Lorne,Maud,Nils,Odette,Piers,Quill,Rhea,Silas,Tove,Ulric,Vera,Wendel,Ysolde,Anselm,Bettina,Corvin,Dagny,Emil,Freya,Gideon,Hester,Ivo,Judith,Klaus,Lottie,Magnus,Nora,Otto,Petra'.split(',');
+  const JOBS = 'the baker,the cooper,the midwife,the tailor,the ferryman,the miller,the schoolteacher,the butcher,the beekeeper,the clockmaker,the shepherd,the chandler,the widow,the fiddler,the tanner,the locksmith'.split(',');
+  const LINES = ['Please. I heard something in the field.', 'You know me. I sold you those boots.', 'My door is open and I did not open it.', 'Is it warm in there? It looks warm.', 'I left my brother out there. Do not ask.', 'Something called my name from the well.', 'I will sleep on the floor. I do not take up much room.', 'Why are you holding the lamp like that?', 'I ran the whole way. Can you not tell?', 'How many of you are in there?', 'Do not make me stand here. It is behind the fence.', 'I brought bread. See? Bread.', 'My dog will not come near me tonight.', 'You let the others in. I watched you.', 'It wore my mother\'s coat.', 'Say something. You are frightening me.', 'I am so cold I cannot feel my face.', 'I am who I say I am.', 'Hurry. The lamp is going down.', 'I knocked at three houses. Nobody lives there now.', 'Do I look strange to you?', 'I only need to be asked in.', 'There were four of us at supper.', 'Can I come in? It is a simple question.'];
+  const COUNT = [3, 4, 5, 5, 6, 6, 7], LAST = 7, OIL = 60;
 
-const SLOTS = ['8 PM', '10 PM', 'Midnight'];
-const PLACES = {
-  kapilya: { name: 'Chapel', at: 'at the chapel' },
-  tindahan: { name: 'Store', at: 'at the sari-sari store' },
-  balon: { name: 'Well', at: 'by the old well' },
-  palayan: { name: 'Rice field', at: 'out in the rice field' },
-  ilog: { name: 'River', at: 'down by the river' },
-};
-const HOME = 'bahay';
-
-// Traits anyone can see: hair, footwear, and what they carry.
-const TRAITS = {
-  hair: { long: 'long hair', short: 'short hair' },
-  feet: { bakya: 'wears bakya', tsinelas: 'wears tsinelas', yapak: 'goes barefoot' },
-  scent: { tabako: 'smokes tabako', sampagita: 'wears sampagita', luya: 'carries luya' },
-};
-
-const PEOPLE = [
-  { id: 'ising', name: 'Aling Ising', job: 'store owner', hair: 'long', feet: 'tsinelas', scent: 'luya', sex: 'f', skin: '#b9794f', cloth: '#b8485e', low: '#5d2f49', old: 0,
-    hi: 'If you are not buying, talk fast.', chat: ['Everyone in this barrio owes me money. A monster would at least pay in blood.', 'I counted the eggs twice tonight. Two are missing.'] },
-  { id: 'berto', name: 'Mang Berto', job: 'rice farmer', hair: 'short', feet: 'yapak', scent: 'tabako', sex: 'm', skin: '#8f5a38', cloth: '#d8c79a', low: '#54606b', old: 0, hat: 1,
-    hi: 'My carabao will not stop shaking. She knows something.', chat: ['Forty years I have walked that field at night. Tonight I ran.', 'Do not whistle after dark. I told them. Nobody listens.'] },
-  { id: 'sabel', name: 'Lola Sabel', job: 'hilot', hair: 'long', feet: 'bakya', scent: 'tabako', sex: 'f', skin: '#a56c48', cloth: '#e6e0cf', low: '#3f5f66', old: 1,
-    hi: 'Sit, child. You are cold. They always feel cold when one is near.', chat: ['My mother chased one off with a broom. A broom! People were braver.', 'Young ones laugh at my oil. They are not laughing tonight.'] },
-  { id: 'doro', name: 'Ka Doro', job: 'fisherman', hair: 'short', feet: 'yapak', scent: 'luya', sex: 'm', skin: '#7f4e30', cloth: '#4d86a0', low: '#2f3f55', old: 0,
-    hi: 'The fish are all gone from the shallows. Every one.', chat: ['The river went quiet. Rivers do not go quiet.', 'I would rather face a typhoon than this.'] },
-  { id: 'nena', name: 'Nena', job: 'seamstress', hair: 'long', feet: 'tsinelas', scent: 'sampagita', sex: 'f', skin: '#c48a60', cloth: '#e3a24b', low: '#8b3a3f', old: 0,
-    hi: 'Please walk me home after this.', chat: ['Someone ordered a very wide blouse. Wide at the back. I thought nothing of it.', 'I pricked my finger and three people turned to look.'] },
-  { id: 'tomas', name: 'Kapitan Tomas', job: 'barrio captain', hair: 'short', feet: 'bakya', scent: 'tabako', sex: 'm', skin: '#a8704a', cloth: '#f0ead8', low: '#2c3a3a', old: 1,
-    hi: 'Find it quietly. I have an election in May.', chat: ['Officially, there is no aswang. Unofficially, bolt your door.', 'I signed the curfew myself. Then nobody followed it.'] },
-  { id: 'pilar', name: 'Maestra Pilar', job: 'teacher', hair: 'short', feet: 'bakya', scent: 'sampagita', sex: 'f', skin: '#b67c55', cloth: '#7fa88c', low: '#34506a', old: 0,
-    hi: 'I do not believe in aswang. I also did not sleep.', chat: ['The children drew the same creature. All of them. Different classrooms.', 'There is a rational explanation. I am waiting for you to find it.'] },
-  { id: 'isko', name: 'Isko', job: 'tuba gatherer', hair: 'long', feet: 'yapak', scent: 'luya', sex: 'm', skin: '#8a5534', cloth: '#a33f35', low: '#c0a878', old: 0,
-    hi: 'I see everything from up a coconut tree. Almost everything.', chat: ['Only one cup of tuba. Fine, four. But I know what I heard.', 'Something was sitting on top of my tree. My tree!'] },
-  { id: 'luz', name: 'Tiya Luz', job: 'cook', hair: 'short', feet: 'tsinelas', scent: 'luya', sex: 'f', skin: '#ad7350', cloth: '#d97b5a', low: '#5b6b45', old: 1,
-    hi: 'Eat first. Nobody catches a monster on an empty stomach.', chat: ['Someone sent back my dinuguan and asked for it less cooked.', 'I hung extra bawang. For flavor, I told my husband.'] },
-  { id: 'badong', name: 'Badong', job: 'cockfighter', hair: 'long', feet: 'bakya', scent: 'tabako', sex: 'm', skin: '#965f3d', cloth: '#6b4f8a', low: '#3a2f3f', old: 0,
-    hi: 'My best rooster crowed at nine in the evening. Bad luck, boss.', chat: ['I bet fifty pesos it is somebody we all like.', 'My rooster has beaten nine birds. Tonight he hid under the bed.'] },
-  { id: 'rosa', name: 'Rosa', job: 'flower seller', hair: 'long', feet: 'yapak', scent: 'sampagita', sex: 'f', skin: '#bd835a', cloth: '#d9d3ea', low: '#a8566f', old: 0,
-    hi: 'The sampagita closed early tonight. All of it, at once.', chat: ['I sold one garland tonight. The buyer would not touch it.', 'Flowers know before dogs do.'] },
-  { id: 'andoy', name: 'Andoy', job: 'carpenter', hair: 'short', feet: 'tsinelas', scent: 'tabako', sex: 'm', skin: '#9c6541', cloth: '#6f8f4e', low: '#4a3a2c', old: 0,
-    hi: 'I fixed four roofs this month. Same kind of hole every time.', chat: ['Who asks a carpenter to nail windows shut from the outside?', 'Give me something with bolts. I can fix bolts.'] },
-];
-
-// Each sign fits two creatures. Two signs together name exactly one.
-const KINDS = {
-  manananggal: { name: 'Manananggal', signs: ['roof', 'wings'], counter: 'asin', what: 'splits at the waist and flies' },
-  balbal: { name: 'Balbal', signs: ['roof', 'stench'], counter: 'kampana', what: 'steals the dead' },
-  sigbin: { name: 'Sigbin', signs: ['stench', 'drained'], counter: 'tapayan', what: 'walks backward and drinks from shadows' },
-  wakwak: { name: 'Wakwak', signs: ['drained', 'wings'], counter: 'buntot', what: 'hunts from the night sky' },
-};
-const SIGNS = {
-  roof: { name: 'Clawed roof', find: 'A nipa shed stands here. Its roof is clawed open from above.' },
-  wings: { name: 'Wingbeats', find: 'You hear slow, heavy wingbeats. They get softer as they come closer.' },
-  stench: { name: 'Grave smell', find: 'A smell of open graves hangs here and will not leave.' },
-  drained: { name: 'Drained goat', find: 'A goat lies here without a drop of blood in it, and almost no wound.' },
-};
-const COUNTERS = {
-  asin: { name: 'Asin', what: 'Salt the lower half so it cannot rejoin.' },
-  kampana: { name: 'Kampana', what: 'Ring the bell. It cannot bear the noise.' },
-  tapayan: { name: 'Break the tapayan', what: 'Smash the clay jar it is kept in.' },
-  buntot: { name: 'Buntot pagi', what: 'A stingray-tail whip. It fears the sting.' },
-};
-const TRACE = {
-  hair: { long: 'A long strand of hair is caught on a splinter.', short: 'Short, coarse hairs are caught on a splinter.' },
-  feet: { bakya: 'Deep square prints in the mud: wooden bakya.', tsinelas: 'Flat, smooth prints in the mud: tsinelas.', yapak: 'Bare footprints in the mud, toes dug in.' },
-  scent: { tabako: 'Fresh tabako ash, still warm.', sampagita: 'Crushed sampagita petals, still sweet.', luya: 'A bitten piece of luya, still wet.' },
-};
-const EMPTY = [
-  'Only a sleeping dog. It opens one eye and closes it.',
-  'Candle stubs and spilled wax. Nothing that helps.',
-  'A lost slipper, years old. Moss has claimed it.',
-  'Just crickets. For once, that is a comfort.',
-];
-
-const LEVELS = {
-  madali: { name: 'Madali', n: 6, budget: 13, liar: false, min: 1, max: 2, note: '6 neighbors. Contradictions are marked for you.' },
-  karaniwan: { name: 'Karaniwan', n: 7, budget: 12, liar: false, min: 2, max: 4, note: '7 neighbors. You find the contradictions.' },
-  mahirap: { name: 'Mahirap', n: 8, budget: 13, liar: true, min: 3, max: 6, note: '8 neighbors. One innocent also lies to hide a secret.' },
-};
-
-function rng(text) {
-  let h = 1779033703 ^ text.length;
-  for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
-  let a = h >>> 0;
-  const next = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  for (let i = 0; i < 8; i++) next();
-  next.int = n => Math.floor(next() * n);
-  next.pick = a => a[next.int(a.length)];
-  next.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = next.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  return next;
-}
-
-// Could suspect a be the aswang, given everyone's words (and optionally one secret-keeper l lying about slot tl)?
-function holds(c, a, l, tl) {
-  const ids = c.cast, { claim, seen, slot, scene } = c;
-  for (let t = 0; t < 3; t++) {
-    const honest = ids.filter(v => !(v === a && t === slot) && !(v === l && t === tl));
-    for (const v of honest) {
-      if (t === slot && claim[v][t] === scene) return false;
-      for (const u of ids) {
-        if (u === v) continue;
-        const saw = seen[v][t].includes(u);
-        if (honest.includes(u)) {
-          const same = claim[v][t] !== HOME && claim[v][t] === claim[u][t];
-          if (saw !== same) return false;
-        } else if (u === a && saw) return false;
-      }
-    }
-    if (l && t === tl) {
-      const by = honest.filter(v => seen[v][t].includes(l));
-      if (by.length) {
-        const p = claim[by[0]][t];
-        if (by.some(v => claim[v][t] !== p)) return false;
-        if (honest.some(v => claim[v][t] === p && !by.includes(v))) return false;
-      }
-    }
+  function rng(seed) {
+    let a = seed >>> 0;
+    const f = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    f.int = n => Math.floor(f() * n); f.pick = a => a[f.int(a.length)]; f.range = (a, b) => a + f() * (b - a);
+    f.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = f.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    return f;
   }
-  return true;
-}
-function possible(c, a) {
-  if (holds(c, a)) return true;
-  if (c.liarRule) for (const l of c.cast) if (l !== a) for (let t = 0; t < 3; t++) if (holds(c, a, l, t)) return true;
-  return false;
-}
-const byWords = c => c.cast.filter(a => possible(c, a));
-const person = id => PEOPLE.find(p => p.id === id);
-const byTraces = c => c.cast.filter(id => c.traces.every(k => person(id)[k] === person(c.aswang)[k]));
+  const newRun = seed => ({ seed, night: 1, candles: 3, score: 0, streak: 0, best: 0, gifts: {}, right: 0, caught: 0 });
+  const has = (run, id) => run.gifts[id] || 0;
+  const known = n => SIGNS.slice(0, Math.min(SIGNS.length, n + 1));
+  const oil = run => OIL + 12 * has(run, 'oil');
 
-function generate(seed, level) {
-  const L = LEVELS[level], r = rng(seed + '|' + level), P = Object.keys(PLACES);
-  for (let go = 0; go < 20000; go++) {
-    const cast = r.shuffle(PEOPLE).slice(0, L.n).map(p => p.id);
-    const aswang = r.pick(cast), scene = r.pick(P), slot = r.int(3);
-    const loc = {}, claim = {}, seen = {};
-    for (const v of cast) loc[v] = [0, 1, 2].map(t => {
-      if (t === slot && v === aswang) return scene;
-      if (r() < .24) return HOME;
-      return r.pick(t === slot ? P.filter(p => p !== scene) : P);
-    });
-    for (const v of cast) {
-      claim[v] = loc[v].slice();
-      seen[v] = [0, 1, 2].map(t => loc[v][t] === HOME ? [] : cast.filter(u => u !== v && loc[u][t] === loc[v][t]));
-    }
-    claim[aswang][slot] = r() < .3 ? HOME : r.pick(P.filter(p => p !== scene));
-    seen[aswang][slot] = [];
-    let liar = null;
-    if (L.liar) {
-      const able = cast.filter(v => v !== aswang && seen[v][slot].length);
-      if (!able.length) continue;
-      liar = r.pick(able);
-      claim[liar][slot] = r() < .5 ? HOME : r.pick(P.filter(p => p !== scene && p !== loc[liar][slot]));
-      seen[liar][slot] = [];
-    }
-    const traces = r.shuffle(Object.keys(TRAITS)).slice(0, 2);
-    const c = { seed, level, cast, aswang, scene, slot, loc, claim, seen, liar, liarRule: L.liar, traces };
-    const words = byWords(c), tr = byTraces(c);
-    if (words.length < L.min || words.length > L.max) continue;
-    if (level !== 'madali' && tr.length < 2) continue;
-    if (words.filter(v => tr.includes(v)).length !== 1) continue;
-
-    c.kind = r.pick(Object.keys(KINDS));
-    const signs = r.shuffle(KINDS[c.kind].signs), rest = r.shuffle(P.filter(p => p !== scene)), dull = r.shuffle(EMPTY);
-    const trace = k => ({ type: 'trace', key: k, value: person(aswang)[k], text: TRACE[k][person(aswang)[k]] });
-    const sign = s => ({ type: 'sign', key: s, text: SIGNS[s].find });
-    c.finds = { [scene]: [sign(signs[0]), trace(traces[0])], [rest[0]]: [trace(traces[1])], [rest[1]]: [sign(signs[1])] };
-    rest.slice(2).forEach((p, i) => { c.finds[p] = [{ type: 'none', text: dull[i] }]; });
-    // Two honest neighbors point to the places worth searching.
-    c.hint = {};
-    r.shuffle(cast.filter(v => v !== aswang && v !== liar)).slice(0, 2).forEach((v, i) => {
-      c.hint[v] = { place: rest[i], text: i ? `Before the scream, something moved ${PLACES[rest[i]].at}. I did not go near.` : `I saw someone hurrying ${PLACES[rest[i]].at}. They dropped something.` };
-    });
-    c.chat = {}; cast.forEach(v => { c.chat[v] = r.pick(person(v).chat); });
-    return c;
+  function face(r) {
+    const old = r() < .35, hat = r.pick([0, 0, 0, 1, 2]), hair = r.pick(hat ? [0, 1, 2] : [0, 1, 1, 2, 2, 3, 4]);
+    return { w: r.range(.35, .45), jaw: r.range(.78, 1.15), nose: r.range(.045, .085), len: r.range(.0, .1), brow: r.range(.035, .085), eye: r.range(.1, .125), hair, hat, beard: r() < .3 && hair !== 3 ? 1 : 0, tone: old ? .95 : r.pick([.06, .06, .3]), skin: r.range(.6, .9), cloth: r.int(3), tall: r.range(-.08, .08) };
   }
-  throw new Error('No case found for ' + seed);
-}
-
-const api = { SLOTS, PLACES, HOME, TRAITS, PEOPLE, KINDS, SIGNS, COUNTERS, LEVELS, generate, byWords, byTraces, holds, person };
-if (typeof module !== 'undefined') module.exports = api; else root.Baryo = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  function night(run) {
+    const n = run.night, r = rng(run.seed * 31 + n * 7919), size = COUNT[Math.min(n, LAST) - 1], pool = known(n);
+    let m = Math.floor(size / 2) + (size % 2 ? r.int(2) : r.int(3) - 1); m = Math.max(1, Math.min(size - 1, m));
+    const roles = r.shuffle(Array.from({ length: size }, (_, i) => i < m));
+    const names = r.shuffle(NAMES), jobs = r.shuffle(JOBS), lines = r.shuffle(LINES);
+    let first = true;
+    return roles.map((monster, i) => {
+      const f = face(r), scarred = pool.some(s => s.id === 'scar') && r() < .6;
+      let signs = [];
+      if (monster) {
+        const newest = pool[pool.length - 1].id;
+        signs = r.shuffle(pool.map(s => s.id)).slice(0, n < 3 ? 2 : r() < .45 ? 2 : 1);
+        if (first && !signs.includes(newest)) signs[0] = newest;
+        first = false;
+      }
+      const side = signs.includes('scar') || scarred ? r.pick([-1, 1]) : 0;
+      return { name: names[i], job: jobs[i], line: lines[i], monster, signs, face: f, list: side, scar: signs.includes('scar') ? -side : side, growl: monster && r() < 1 - Math.pow(.5, has(run, 'dog')) };
+    });
+  }
+  // One decision. `left` is the share of lamp oil remaining, 0 to 1.
+  function judge(run, v, letIn, left) {
+    const ok = letIn !== v.monster, out = { ok, letIn, points: 0, lost: null, salt: false };
+    if (ok) {
+      run.streak++; run.right++; run.best = Math.max(run.best, run.streak); if (v.monster) run.caught++;
+      out.points = 10 * Math.min(5, 1 + Math.floor(run.streak / 3)) * (left > .5 ? Math.pow(2, has(run, 'gambler')) : 1);
+      run.score += out.points; return out;
+    }
+    run.streak = 0;
+    if (v.monster && has(run, 'salt')) { run.gifts.salt--; out.salt = true; return out; }
+    run.candles--;
+    if (v.monster) { const own = Object.keys(run.gifts).filter(k => run.gifts[k] > 0); if (own.length) { out.lost = own[(run.seed + run.right) % own.length]; run.gifts[out.lost]--; } }
+    return out;
+  }
+  function offers(run) {
+    const r = rng(run.seed * 17 + run.night * 104729);
+    return r.shuffle(GIFTS.filter(g => (g.id !== 'candle' || run.candles < 3) && !(['bell', 'digger'].includes(g.id) && has(run, g.id)) && has(run, g.id) < 3)).slice(0, 3);
+  }
+  function take(run, id) { if (id === 'candle') run.candles++; else run.gifts[id] = has(run, id) + 1; }
+  root.Door = { SIGNS, GIFTS, LAST, rng, newRun, night, judge, offers, take, known, has, oil, face };
+})(typeof window === 'undefined' ? globalThis : window);

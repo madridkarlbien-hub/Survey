@@ -3,25 +3,25 @@
 (function (root) {
 'use strict';
 const ELEMENTS = {
-  apoy: { name: 'Apoy', color: '#e8321f', at: [2, 4], text: ['Fire fighters burn what they hit for 6% of its health over 3 seconds', 'The whole team burns for 12%'] },
-  kidlat: { name: 'Kidlat', color: '#f0b400', at: [2, 4], text: ['Lightning fighters attack 30% faster', 'The whole team attacks 45% faster'] },
-  tubig: { name: 'Tubig', color: '#1478d4', at: [2, 4], text: ['The team heals 2% every second', 'The team heals 4% every second'] },
-  hangin: { name: 'Hangin', color: '#0f9a68', at: [2, 4], text: ['Wind fighters dodge the first 2 hits', 'The whole team dodges the first 3 hits'] },
-  anino: { name: 'Anino', color: '#6b3cc4', at: [2, 4], text: ['Shadow fighters heal for 25% of the damage they deal', 'The whole team heals for 35%'] },
+  apoy: { name: 'Fire', color: '#e8321f', at: [2, 4], text: ['Fire fighters burn what they hit for 6% of its health over 3 seconds', 'The whole team burns for 12%'] },
+  kidlat: { name: 'Lightning', color: '#f0b400', at: [2, 4], text: ['Lightning fighters attack 30% faster', 'The whole team attacks 45% faster'] },
+  tubig: { name: 'Water', color: '#1478d4', at: [2, 4], text: ['The team heals 2% every second', 'The team heals 4% every second'] },
+  hangin: { name: 'Wind', color: '#0f9a68', at: [2, 4], text: ['Wind fighters dodge the first 2 hits', 'The whole team dodges the first 3 hits'] },
+  anino: { name: 'Shadow', color: '#6b3cc4', at: [2, 4], text: ['Shadow fighters heal for 25% of the damage they deal', 'The whole team heals for 35%'] },
 };
 const TROPES = {
-  bida: { name: 'Bida', at: [2, 3], text: ['When a teammate falls, heroes heal 20% and gain 35% attack', 'They heal 35% and gain 60% attack'] },
-  karibal: { name: 'Karibal', at: [2, 3], text: ['Rivals deal 30% more damage to anyone stronger than them', 'Rivals deal 50% more damage to everyone'] },
-  sensei: { name: 'Sensei', at: [2, 3], text: ['The team starts with 30 energy', 'The team starts with 60 energy'] },
-  kalasag: { name: 'Kalasag', at: [2, 3], text: ['The first two in line get a 25% health shield', 'The whole team gets a 30% shield'] },
-  pilyo: { name: 'Pilyo', at: [2, 3], text: ['Enemies gain energy 20% slower', 'Enemies gain energy 40% slower'] },
+  bida: { name: 'Hero', at: [2, 3], text: ['When a teammate falls, heroes heal 20% and gain 35% attack', 'They heal 35% and gain 60% attack'] },
+  karibal: { name: 'Rival', at: [2, 3], text: ['Rivals deal 30% more damage to anyone stronger than them', 'Rivals deal 50% more damage to everyone'] },
+  sensei: { name: 'Mentor', at: [2, 3], text: ['The team starts with 30 energy', 'The team starts with 60 energy'] },
+  kalasag: { name: 'Guardian', at: [2, 3], text: ['The first two in line get a 25% health shield', 'The whole team gets a 30% shield'] },
+  pilyo: { name: 'Trickster', at: [2, 3], text: ['Enemies gain energy 20% slower', 'Enemies gain energy 40% slower'] },
 };
 // hp, atk, spd (attacks a second). aim: front or back. move: what the special does.
 const F = (id, name, el, tr, cost, hp, atk, spd, aim, move, say, look) => ({ id, name, el, tr, cost, hp, atk, spd, aim, move, say, look });
 const FIGHTERS = [
-  F('alab', 'Alab', 'apoy', 'bida', 2, 580, 48, .8, 'front', { name: 'Kamao ng Araw', kind: 'hit', x: 4.2, text: 'One huge punch to the front enemy' }, 'I promised I would win!', { hair: 'spike', eye: 'big', top: 'gi', extra: 'band' }),
+  F('alab', 'Alab', 'apoy', 'bida', 2, 580, 48, .8, 'front', { name: 'Fist of the Sun', kind: 'hit', x: 4.2, text: 'One huge punch to the front enemy' }, 'I promised I would win!', { hair: 'spike', eye: 'big', top: 'gi', extra: 'band' }),
   F('kaien', 'Kaien', 'apoy', 'karibal', 3, 590, 63, .9, 'front', { name: 'Twin Ember Slash', kind: 'multi', n: 2, x: 2.7, text: 'Cuts the first two enemies' }, 'Do not fall before I defeat you.', { hair: 'sweep', eye: 'sharp', top: 'coat', extra: 'scar' }),
-  F('baga', 'Lola Baga', 'apoy', 'sensei', 4, 640, 62, .7, 'back', { name: 'Ring of Embers', kind: 'all', x: 1.75, text: 'Burns every enemy' }, 'In my day, we trained inside the volcano.', { hair: 'bun', eye: 'calm', top: 'robe', extra: 'pipe' }),
+  F('baga', 'Granny Ember', 'apoy', 'sensei', 4, 640, 62, .7, 'back', { name: 'Ring of Embers', kind: 'all', x: 1.75, text: 'Burns every enemy' }, 'In my day, we trained inside the volcano.', { hair: 'bun', eye: 'calm', top: 'robe', extra: 'pipe' }),
   F('bulkan', 'Bulkan', 'apoy', 'kalasag', 3, 1040, 45, .6, 'front', { name: 'Magma Wall', kind: 'shield', who: 'self', x: .34, text: 'Gives himself a large shield' }, 'Hit me again. I was not ready.', { hair: 'mane', eye: 'small', top: 'armor', extra: 'horns' }),
   F('kislap', 'Kislap', 'kidlat', 'bida', 3, 520, 49, 1.1, 'back', { name: 'Thousand-Step Dash', kind: 'hit', aim: 'back', x: 4.1, text: 'Strikes the enemy at the back' }, 'Too slow! Try again!', { hair: 'tails', eye: 'big', top: 'sport', extra: 'goggles' }),
   F('raiga', 'Raiga', 'kidlat', 'karibal', 4, 600, 76, .85, 'front', { name: 'Zero-Second Draw', kind: 'hit', aim: 'weak', x: 4.6, text: 'Cuts down the enemy with the least health' }, 'It is already over.', { hair: 'pony', eye: 'sharp', top: 'coat', extra: 'patch' }),
@@ -55,9 +55,9 @@ function bonuses(team) {
 }
 
 const SCHOOLS = [ // who waits at each stage. Two choices each, so runs differ.
-  [['Barangay Boxing Club', ['dagat', 'alab', 'chispa']], ['Pilyo Street Crew', ['dagat', 'pipit', 'multo']]],
+  [['Corner Boxing Club', ['dagat', 'alab', 'chispa']], ['Backstreet Tricksters', ['dagat', 'pipit', 'multo']]],
   [['Riverside Dojo', ['dagat', 'alab', 'ulan']], ['Hidden Wind Clan', ['bundok', 'hayate', 'pipit']]],
-  [['Baga Fire Academy', ['bulkan', 'alab', 'kaien', 'chispa']], ['Night Class 3-D', ['dagat', 'dilim', 'lamat', 'multo']]],
+  [['Ember Academy', ['bulkan', 'alab', 'kaien', 'chispa']], ['Night Class 3-D', ['dagat', 'dilim', 'lamat', 'multo']]],
   [['Thunder Institute', ['dagat', 'kislap', 'chispa', 'dagit']], ['The Rivals League', ['bulkan', 'kaien', 'dilim', 'hayate']]],
   [['Order of the Shield', ['bulkan', 'bundok', 'dagat', 'agos', 'mutya']], ['Storm Sky Temple', ['bundok', 'habagat', 'hayate', 'pipit', 'dagit']]],
   [['Moon Pool Shrine', ['dagat', 'agos', 'ulan', 'mutya', 'dagit']], ['Volcano Heart', ['bulkan', 'alab', 'kaien', 'baga', 'lamat']]],

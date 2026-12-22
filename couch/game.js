@@ -1,9 +1,9 @@
-// Bayanihan o Kanya-kanya: match flow, input and sound. Author: Karl Bien Madrid
+// Share or Steal: match flow, input and sound. Author: Karl Bien Madrid
 {
 const $ = i => document.getElementById(i), { ROUNDS, split, other } = window.Kanya, KEYS = ['KeyA', 'KeyL'], CAP = ['A', 'L'];
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const BOT = 'Tito Boy', touch = matchMedia('(pointer:coarse)').matches;
+const BOT = 'Uncle Ray', touch = matchMedia('(pointer:coarse)').matches;
 let set = load('kanya:set', { names: ['Player 1', 'Player 2'], mute: false }), M = null, mode = 'home', cur = null, id = null, t = 0, ready = [false, false], down = [false, false], bot = null, last = 0, cd = 0;
 const nm = p => M.names[p], fill = ([s, p]) => esc(s.replace(/\{x\}/g, p === undefined ? '' : nm(p)).replace(/\{y\}/g, p === undefined ? '' : nm(other(p))));
 
@@ -23,7 +23,7 @@ function pads(note) {
 }
 function home() {
   mode = 'home'; M = null; cur = null; $('app').classList.add('behind'); const r = load('kanya:book', { n: 0, w: [0, 0], both: 0, betray: 0 });
-  sheet(`<h1>Bayanihan o <span>Kanya-kanya</span></h1><p>Two people, one button each. Fill the pot together, or take what you can. At the end, both of you decide in secret what happens to the pot.</p>
+  sheet(`<h1>Share or Steal</h1><p>Two people, one button each. Fill the pot together, or take what you can. At the end, both of you decide in secret what happens to the pot.</p>
   <div class="names"><label for="n0">Left (${touch ? 'blue' : 'key A'})<input id="n0" maxlength="14" value="${esc(set.names[0])}"></label><label for="n1">Right (${touch ? 'red' : 'key L'})<input id="n1" maxlength="14" value="${esc(set.names[1])}"></label></div>${r.n ? `<p>${r.n} ${r.n > 1 ? 'matches' : 'match'} played on this device. The pot was shared ${r.both} ${r.both === 1 ? 'time' : 'times'}. Betrayals so far: ${r.betray}.</p>` : ''}`,
     [['Two players', () => begin(false, 5), 'go'], ['Short match', () => begin(false, 3)], ['Play with the computer', () => begin(true, 5)]], 'home');
 }
@@ -34,7 +34,7 @@ function begin(b, n) {
 }
 function intro() {
   id = M.order[M.i]; const R = ROUNDS[id]; mode = 'intro'; ready = [false, M.bot]; cur = R.make(Math.random); $('what').textContent = `Round ${M.i + 1} of ${M.order.length}`; $('time').style.width = 0;
-  sheet(`<h2>${R.name}</h2><p>${R.how}</p><div class="ways"><div><b>Bayanihan</b>${R.kind}</div><div><b>Kanya-kanya</b>${R.mean}</div></div><p><b>${touch ? (M.bot ? 'Tap your color to start.' : 'Both tap your colors to start.') : M.bot ? 'Press A to start.' : 'Both press your keys to start: A and L.'}</b></p>`, [], 'low'); lift(); pads('Tap here');
+  sheet(`<h2>${R.name}</h2><p>${R.how}</p><div class="ways"><div><b>Share</b>${R.kind}</div><div><b>Steal</b>${R.mean}</div></div><p><b>${touch ? (M.bot ? 'Tap your color to start.' : 'Both tap your colors to start.') : M.bot ? 'Press A to start.' : 'Both press your keys to start: A and L.'}</b></p>`, [], 'low'); lift(); pads('Tap here');
 }
 // Sheets between rounds leave the two big buttons free.
 function lift() { const a = $('pa').getBoundingClientRect(), b = $('pb').getBoundingClientRect(), s = $('sheet').style, side = b.left - a.right > 40; $('app').classList.add('ask'); s.bottom = side ? '0' : innerHeight - Math.max(a.top, innerHeight - 130) + 'px'; s.left = side ? a.right + 'px' : ''; s.right = side ? innerWidth - b.left + 'px' : ''; }
@@ -52,7 +52,7 @@ function result() {
 function finale() {
   id = 'split'; mode = 'split'; cur = { t: 0, pot: M.pot, done: false, got: [0, 0] }; $('what').textContent = 'The pot'; $('time').style.width = 0; flat(); ready = [false, false]; pads();
   if (!M.pot) { cur.done = true; return sheet('<h2>The pot is empty</h2><p>There is nothing to share. You did that.</p>', [['See the result', () => ending(null), 'go']], 'home'); }
-  sheet(`<h2>${M.pot} points in the pot</h2><p>Each of you chooses in secret.</p><ul><li>Both share: you split it evenly.</li><li>One steals: the thief gets all of it.</li><li>Both steal: Lola takes it. Nobody gets anything.</li></ul><p>Score so far: ${esc(nm(0))} ${M.pts[0]}, ${esc(nm(1))} ${M.pts[1]}. Talk it over first. Promises are allowed. So are lies.</p>`, [[M.bot ? 'I am ready to choose' : `${esc(nm(0))} chooses first`, () => M.bot ? choose(0, []) : pass(0, []), 'go']], 'home');
+  sheet(`<h2>${M.pot} points in the pot</h2><p>Each of you chooses in secret.</p><ul><li>Both share: you split it evenly.</li><li>One steals: the thief gets all of it.</li><li>Both steal: Grandma takes it. Nobody gets anything.</li></ul><p>Score so far: ${esc(nm(0))} ${M.pts[0]}, ${esc(nm(1))} ${M.pts[1]}. Talk it over first. Promises are allowed. So are lies.</p>`, [[M.bot ? 'I am ready to choose' : `${esc(nm(0))} chooses first`, () => M.bot ? choose(0, []) : pass(0, []), 'go']], 'home');
 }
 const pass = (p, got) => sheet(`<h2>${esc(nm(other(p)))}, look away</h2><p>${esc(nm(p))} takes the ${touch ? 'phone' : 'keyboard'} now. No peeking.</p>`, [[`I am ${esc(nm(p))}`, () => choose(p, got), 'go']], 'home');
 function choose(p, got) {
@@ -67,8 +67,8 @@ function reveal(g) {
 }
 function ending(g) {
   mode = 'end'; const [a, b] = M.pts, w = a === b ? null : a > b ? 0 : 1, bad = M.bad[0] + M.bad[1]; const book = load('kanya:book', { n: 0, w: [0, 0], both: 0, betray: 0 }); book.n++; if (w !== null) book.w[w]++; if (g && !g[0] && !g[1]) book.both++; book.betray += bad; store('kanya:book', book);
-  const how = !g ? '' : g[0] && g[1] ? 'You both stole. Lola has the pot now, and she is not sharing.' : g[0] || g[1] ? `${esc(nm(g[0] ? 0 : 1))} stole the whole pot.` : 'You both shared the pot.';
-  const tag = !bad ? 'Not one betrayal. Pure bayanihan.' : bad === 1 ? 'One betrayal. It will be brought up at every family gathering.' : bad < 4 ? `${bad} betrayals between you. Normal, for family.` : `${bad} betrayals. Please sit at different tables.`;
+  const how = !g ? '' : g[0] && g[1] ? 'You both stole. Grandma has the pot now, and she is not sharing.' : g[0] || g[1] ? `${esc(nm(g[0] ? 0 : 1))} stole the whole pot.` : 'You both shared the pot.';
+  const tag = !bad ? 'Not one betrayal. Suspiciously wholesome.' : bad === 1 ? 'One betrayal. It will be brought up at every family gathering.' : bad < 4 ? `${bad} betrayals between you. Normal, for family.` : `${bad} betrayals. Please sit at different tables.`;
   (g && !g[0] && !g[1]) ? nice() : nasty();
   sheet(`<h2>${w === null ? 'A tie' : esc(nm(w)) + (M.bot && w ? ' wins. Of course.' : ' wins')}</h2><p>${how}</p><div class="score"><div>${esc(nm(0))}<span class="big">${a}</span>Betrayals: ${M.bad[0]}</div><div>${esc(nm(1))}<span class="big">${b}</span>Betrayals: ${M.bad[1]}</div></div><p>${tag}</p>`, [['Rematch', () => { const n = M.order.length, bt = M.bot, names = M.names; home(); $('n0').value = names[0]; if (!bt) $('n1').value = names[1]; begin(bt, n); }, 'go'], ['Main menu', home]], 'home');
 }

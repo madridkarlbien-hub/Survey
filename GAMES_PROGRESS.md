@@ -23,3 +23,9 @@ manga page, one colour per element, cut-in panels for special moves.
 - [x] Art and page
 - [x] Browser test
 - [x] Private artifact created https://claude.ai/artifact/1GMzCqECWSQNrVCBA9icUs
+
+## Redesign after feedback (English only, less generic look, stronger gameplay)
+- [x] All three games in English. Renamed: The Monster Next Door (aswang/), Share or Steal (couch/)
+- [x] The Monster Next Door rebuilt: hand-held lamp, live-lit 3D faces, seven nights, gifts
+- [ ] Share or Steal: new look and deeper play (waiting for feedback on the first rebuild)
+- [ ] Tournament Arc: new look and deeper play (waiting for feedback on the first rebuild)

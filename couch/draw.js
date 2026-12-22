@@ -1,4 +1,4 @@
-// Bayanihan o Kanya-kanya: drawing. Everything is laid out on a 900 x 520 stage. Author: Karl Bien Madrid
+// Share or Steal: drawing. Everything is laid out on a 900 x 520 stage. Author: Karl Bien Madrid
 (function () {
 'use strict';
 const TAU = Math.PI * 2, C = { a: '#1749c9', b: '#e0214a', a2: '#0e2f8a', b2: '#961031', sun: '#ffc61a', ink: '#1b1430', cream: '#fff4d2', skin: '#a9693f', skin2: '#84502e' };

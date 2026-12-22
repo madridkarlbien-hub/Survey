@@ -1,4 +1,4 @@
-// Bayanihan o Kanya-kanya: the rules of every round. No drawing here, so bots can test the balance.
+// Share or Steal: the rules of every round. No drawing here, so bots can test the balance.
 // Each round: make(r) -> state; press/release(s, p); tick(s, dt); it is over when s.over is set to
 // { pot, pts:[a,b], say, traitor }. Points in the pot are shared at the end. Author: Karl Bien Madrid
 (function (root) {
@@ -9,27 +9,27 @@ const give = (p, n, m = 0) => p ? [m, n] : [n, m];
 
 const ROUNDS = {
   lumpia: {
-    name: 'Huling Lumpia', len: 20,
-    how: 'Tap to grab the plate. The longer you wait, the fuller it gets. If Lola is looking, you are caught.',
+    name: 'Last Spring Roll', len: 20,
+    how: 'Tap to grab the plate. The longer you wait, the fuller it gets. If Grandma is looking, you are caught.',
     kind: 'Nobody grabs: 8 to the pot', mean: 'Grab first: up to 6 for you',
     make: r => ({ r, t: 0, n: 1, lola: 'asleep', next: 2 + r() * 2.5, grab: null }),
     press(s, p) {
       if (s.over || s.t < .6) return;
       s.grab = p;
-      if (s.lola === 'awake') { const [a, b] = give(other(p), Math.ceil(s.n / 2)); return end(s, 0, a, b, ['{x} got caught. Lola gives the plate to {y}.', p], p); }
+      if (s.lola === 'awake') { const [a, b] = give(other(p), Math.ceil(s.n / 2)); return end(s, 0, a, b, ['{x} got caught. Grandma gives the plate to {y}.', p], p); }
       const [a, b] = give(p, Math.ceil(s.n * .6)); end(s, 0, a, b, ['{x} took the whole plate.', p], p);
     },
     release() {},
     tick(s, dt) {
       s.t += dt; s.n = Math.min(10, 1 + Math.floor(s.t / 1.8)); s.next -= dt;
       if (s.next <= 0) { if (s.lola === 'asleep') { s.lola = 'stirring'; s.next = .55; } else if (s.lola === 'stirring') { s.lola = 'awake'; s.next = 1.1 + s.r() * 1.1; } else { s.lola = 'asleep'; s.next = 1.6 + s.r() * 2.6; } }
-      if (s.t >= 20) end(s, 8, 0, 0, ['You both waited. Lola fries a second plate.']);
+      if (s.t >= 20) end(s, 8, 0, 0, ['You both waited. Grandma fries a second plate.']);
     },
     bot: (s, p, b) => { if (b.at === undefined) b.at = s.r() < b.greed ? 7 + s.r() * 11 : 99; return s.t > b.at && s.lola === 'asleep' && s.next > .3; },
   },
 
   bahay: {
-    name: 'Buhat Bahay', len: 20,
+    name: 'Move the House', len: 20,
     how: 'Tap to step. Keep both ends of the house level or it falls. Hold your button to let go.',
     kind: 'Cross together: 8 to the pot', mean: 'Let go after halfway: 5 for you',
     make: r => ({ r, t: 0, x: [0, 0], held: [0, 0], down: [false, false], step: [0, 0], gust: 3 + r() * 2, blown: 0, who: 0 }),
@@ -41,7 +41,7 @@ const ROUNDS = {
       const mid = (s.x[0] + s.x[1]) / 2;
       for (const p of [0, 1]) if (s.down[p]) { s.held[p] += dt; if (s.held[p] > .6 && mid > 50 && !s.over) { const [a, b] = give(p, 5); s.drop = p; end(s, 0, a, b, ['{x} let go. {y} went into the river with the house.', p], p); } }
       if (Math.abs(s.x[0] - s.x[1]) > 16) { s.drop = s.x[0] < s.x[1] ? 0 : 1; end(s, 0, 0, 0, ['The house tipped over. Nobody has a house now.']); }
-      if (s.x[0] >= 100 && s.x[1] >= 100) end(s, 8, 0, 0, ['The house made it across. That is bayanihan.']);
+      if (s.x[0] >= 100 && s.x[1] >= 100) end(s, 8, 0, 0, ['The house made it across. That is teamwork.']);
       if (s.t >= 20) end(s, 0, 0, 0, ['Too slow. The river rose.']);
     },
     bot: (s, p, b) => {
@@ -53,7 +53,7 @@ const ROUNDS = {
   },
 
   pabitin: {
-    name: 'Pabitin', len: 22,
+    name: 'Prize Rack', len: 22,
     how: 'Tap to jump when the frame swings low. Jump alone to take one prize. Jump together to shake down three.',
     kind: 'Jump together: 2 to the pot each time', mean: 'Jump alone: 1 for you, and the star is worth 4',
     make: r => ({ r, t: 0, left: 9, y: 0, ph: r() * 6, jump: [null, null], rest: [0, 0], pot: 0, pts: [0, 0], pend: null, fx: [] }),
@@ -90,7 +90,7 @@ const ROUNDS = {
   },
 
   videoke: {
-    name: 'Videoke', len: 24,
+    name: 'Karaoke', len: 24,
     how: 'Hold your button while your color passes the line. Gold notes are duets. You can also sing over the other person\'s part.',
     kind: 'Sing your own parts and the duets: up to 8 to the pot', mean: 'Start before they do and sing longer: steal it for 2',
     make(r) {
@@ -120,7 +120,7 @@ const ROUNDS = {
   },
 
   paputok: {
-    name: 'Paputok', len: 18,
+    name: 'Hot Fuse', len: 18,
     how: 'Whoever holds the firecracker earns points. Tap to throw it over. Both hold your buttons to drown it in the bucket.',
     kind: 'Put it out together: 6 to the pot', mean: 'Keep it: 1 a second for you. If it blows, you lose 5',
     make: r => ({ r, t: 0, who: r() < .5 ? 0 : 1, fly: 0, fuse: 7 + r() * 8, earn: [0, 0], down: [false, false], held: [0, 0], both: 0 }),

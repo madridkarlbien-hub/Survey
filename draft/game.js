@@ -58,7 +58,7 @@ $('game').onclick = e => {
 };
 
 /* ---- battle playback ---- */
-const SPOT = [[42, 70], [36, 99], [27, 66], [20, 97], [10, 80]], SFX = ['BLAG!', 'TUGSH!', 'WASAK!', 'KRAK!', 'BOOM!'];
+const SPOT = [[42, 70], [36, 99], [27, 66], [20, 97], [10, 80]], SFX = ['WHAM!', 'THUD!', 'CRUNCH!', 'KRAK!', 'BOOM!'];
 function fight() {
   view = 'fight'; const o = A.opponent(R.seed, R.round), b = A.battle(R.team, o.team, o.power), dmg = b.units.map(() => 0); b.log.forEach(l => { if (l[1] === 'hit' && l[2] >= 0) dmg[l[2]] += l[4]; });
   // The result is saved first, so closing the page in the middle of a fight cannot undo a loss.
@@ -73,10 +73,10 @@ function fight() {
     if (k === 'hit') { const [v, d, kind] = a, w = b.units[v].side ? 1 : -1; go(el[v].querySelector('.f'), [{ transform: 'none' }, { transform: `translateX(${w * 12}%) rotate(${w * 8}deg)`, filter: 'invert(1)' }, { transform: 'none' }], kind === 'big' ? 380 : 180); pop(v, d, kind === 'big' ? 'big' : '');
       if (kind === 'big' && performance.now() - big[0] > 260) { big[0] = performance.now(); const s = document.createElement('div'); s.className = 'sfx'; s.textContent = SFX[big[1]++ % 5]; const [x, y] = pos(v); s.style.left = Math.max(22, Math.min(78, x)) + '%'; s.style.top = y - 14 + '%'; ring.append(s); s.animate([{ scale: .4, opacity: 0 }, { scale: 1.15, opacity: 1, offset: .2 }, { scale: 1, opacity: 1, offset: .75 }, { scale: 1, opacity: 0 }], { duration: 620 / speed }).onfinish = () => s.remove(); go(ring, [{ transform: 'none' }, { transform: 'translate(7px,-5px)' }, { transform: 'translate(-6px,4px)' }, { transform: 'none' }], 240); } }
     if (k === 'stat') { const [h, s, en] = a, m = b.units[n].max; e.querySelector('.hp i').style.width = h / m * 100 + '%'; e.querySelector('.hp s').style.width = Math.min(100, s / m * 100) + '%'; e.querySelector('.en i').style.width = en + '%'; }
-    if (k === 'dodge') { pop(n, 'Iwas!'); go(e.querySelector('.f'), [{ transform: 'none' }, { transform: `translateX(${-dir * 40}%)`, opacity: .4 }, { transform: 'none' }], 300); }
+    if (k === 'dodge') { pop(n, 'Dodge!'); go(e.querySelector('.f'), [{ transform: 'none' }, { transform: `translateX(${-dir * 40}%)`, opacity: .4 }, { transform: 'none' }], 300); }
     if (k === 'heal') pop(n, 'Heal'); if (k === 'weak') pop(n, 'Weaker');
     if (k === 'stun') { pop(n, 'Stunned'); e.classList.add('stun'); e.dataset.until = t + a[0]; }
-    if (k === 'bond') n.forEach(x => pop(x, 'Para sa kanya!', 'big'));
+    if (k === 'bond') n.forEach(x => pop(x, 'For them!', 'big'));
     if (k === 'fall') { e.style.opacity = .22; e.querySelector('.f').style.transform = `rotate(${-dir * 84}deg)`; e.querySelector('.hp').style.visibility = e.querySelector('.en').style.visibility = 'hidden'; }
     if (k === 'move') { const f = F(b.units[n].id), c = $('cut'); hold = .85; c.innerHTML = `<div class="band s${side}" style="--c:${A.ELEMENTS[f.el].color}">${Ink.lines('#fff', 30)}${Ink.fighter(f.id, { bust: 1, cls: 'who' })}<b><small>${f.name}</small>${a[0]}</b></div>`; const q = c.firstChild; if (calm) setTimeout(() => q.remove(), 700); else q.animate([{ transform: `translateX(${-dir * 100}%)` }, { transform: 'none', offset: .22 }, { transform: `translateX(${dir * 3}%)`, offset: .82 }, { transform: `translateX(${dir * 105}%)` }], { duration: 850 / speed, easing: 'ease-in-out' }).onfinish = () => q.remove(); }
   }

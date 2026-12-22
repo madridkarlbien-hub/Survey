@@ -1,28 +1,9 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aswang sa Baryo</title>
-<meta name="claude:search" content="A one-player detective game set in a Filipino barrio at night. One neighbor is an aswang: question people, compare alibis, search for traces, match folklore signs, then accuse before sunrise. New solvable cases every time, a daily case and three difficulty levels. Moonlit illustrated village in deep green. A folklore whodunit, deduction and logic puzzle.">
-<meta name="author" content="Karl Bien Madrid">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,500;0,700;1,500&family=Rakkas&display=swap">
-<link rel="stylesheet" href="style.css"></head><body>
-<section id="title"><div id="poster"></div><div class="in">
-  <h1>Aswang sa Baryo</h1>
-  <p>One of your neighbors is not human. Find out who, and what, before sunrise.</p>
-  <div class="modes" id="modes"></div>
-  <p id="stats"></p>
-</div></section>
-<main id="play" hidden>
-  <header><h2>Aswang sa Baryo</h2><span id="clock" role="status"></span><button class="quiet" id="snd">Sound on</button><button class="quiet" id="help">How to play</button><button class="quiet" id="quit">Leave case</button></header>
-  <div class="cols"><div>
-    <div id="map"></div><p id="brief"></p><div id="line"></div>
-  </div><div class="side">
-    <div class="tools" id="tools"></div>
-    <h3>What they told you</h3><table id="grid"></table>
-    <h3>What you found</h3><ul id="ev"></ul>
-    <h3>What could it be?</h3><p>Two signs name one creature.</p><div class="lore" id="lore"></div>
-  </div></div>
-</main>
-<dialog id="dlg" aria-live="polite"></dialog>
-<script src="logic.js"></script><script src="art.js"></script><script src="game.js"></script>
-</body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Monster Next Door</title><meta name="author" content="Karl Bien Madrid">
+<meta name="claude:search" content="Horror game. Neighbors knock at night. Move your lamp to spot the monsters, then let them in or turn them away. Survive seven nights.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jersey+15&display=swap"><link rel="stylesheet" href="style.css"></head>
+<body><header id="top"><div id="lives" role="img"></div><div id="oil" role="img" aria-label="Lamp oil"><i></i></div><div id="pts"></div><button id="snd">Sound off</button></header>
+<main id="stage"><canvas id="c" aria-label="A visitor at your door, lit by your lamp"></canvas><div id="say" aria-live="polite"></div><div id="note" aria-live="polite"></div><aside id="book"></aside><section id="card"></section></main>
+<footer id="act"><button id="in"><b>Let in</b><kbd>A</kbd></button><button id="bell" hidden>Ring bell</button><button id="signs">Signs</button><button id="out"><b>Turn away</b><kbd>D</kbd></button></footer>
+<script src="logic.js"></script><script src="scene.js"></script><script src="game.js"></script></body></html>
