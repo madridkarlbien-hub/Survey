@@ -16,6 +16,7 @@ func _run() -> void:
 	var save_data := root.get_node("SaveData")
 	save_data.save_path = "user://test_save.json"
 	save_data.reset()
+	save_data.hero_override = load("res://tests/fixtures/test_hero.tres")
 	root.get_node("Fx").hitstop_enabled = false
 	var passed := 0
 	var failed: Array[String] = []

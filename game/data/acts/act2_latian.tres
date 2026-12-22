@@ -18,4 +18,4 @@ room_pool = Array[ExtResource("2_room")]([ExtResource("10_r"), ExtResource("11_r
 rooms_before_boss = 4
 boss_room = ExtResource("4_boss")
 enemy_health_scale = 1.7
-enemy_damage_scale = 1.25
+enemy_damage_scale = 1.35

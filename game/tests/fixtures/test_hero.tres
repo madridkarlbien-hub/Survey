@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://data/characters/character_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://art/heroes/tikbalang.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Test Hero"
+title = "Steady stats for automated tests"
+sprite = ExtResource("2_sprite")
+sprite_height = 78.0
+max_health = 100
+move_speed = 260.0
+attack_kind = "pulse"
+attack_damage = 12.0
+attack_radius = 115.0
+attack_cooldown = 1.4
+attack_knockback = 260.0
+special_kind = "stampede"
+special_name = "Stampede"
+special_charge = 300.0

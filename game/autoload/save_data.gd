@@ -18,6 +18,8 @@ var levels := {}
 ## The hero picked at the hub, and the heroes unlocked with Diwa.
 var selected_hero := DEFAULT_HERO
 var unlocked_heroes: Array = []
+## Tests use a fixed hero, whatever is saved (null in the game).
+var hero_override: CharacterData
 ## Difficulty: the highest Lagim level unlocked (win at a level to unlock the next).
 var lagim_unlocked := 0
 var best_lagim_won := -1
@@ -112,6 +114,8 @@ func buy(upgrade: MetaUpgradeData) -> bool:
 
 ## The picked hero's data (a fresh load; the player works on a copy).
 func selected_character() -> CharacterData:
+	if hero_override:
+		return hero_override
 	var path := HERO_DIR + selected_hero + ".tres"
 	return load(path) if ResourceLoader.exists(path) else null
 

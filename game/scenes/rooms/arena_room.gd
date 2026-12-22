@@ -39,7 +39,7 @@ var state := State.FIGHTING
 var doors: Array[Door] = []
 ## The shop/spring/shrine in a peaceful room (null in fights).
 var feature: RoomFeature
-var choice_menu := ChoiceMenu.new()
+@onready var choice_menu := ChoiceMenu.new()
 
 var _room_size: Vector2
 var _hurt_glow := 0.0
@@ -52,7 +52,7 @@ var _time_in_room := 0.0
 var _shop_stock: Array[Dictionary] = []
 var _spring_used := false
 var _event_used := false
-var _touch := TouchControls.new()
+@onready var _touch := TouchControls.new()
 
 @onready var _player: Player = $Player
 @onready var _spawner: WaveSpawner = $WaveSpawner

@@ -36,6 +36,12 @@ func _ready() -> void:
 	Fx.shake(14.0)
 
 
+## The body only really hurts while rushing; otherwise it's the attacks you dodge.
+func contact_damage() -> int:
+	var share := 1.5 if _move == Move.CHARGE else 0.5
+	return roundi(data.contact_damage * damage_scale * share)
+
+
 func is_enraged() -> bool:
 	return health < max_health() / 2.0
 

@@ -16,8 +16,8 @@ const WALL_COLOR := Color("4a3d6b")
 
 var _wall_rects: Array[Rect2] = []
 var _stars: Array[Vector2] = []
-var _touch := TouchControls.new()
-var _choice := ChoiceMenu.new()
+@onready var _touch := TouchControls.new()
+@onready var _choice := ChoiceMenu.new()
 
 @onready var _player: Player = $Player
 @onready var _bathala: DeityStatue = $Bathala

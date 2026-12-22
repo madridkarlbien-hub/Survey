@@ -44,7 +44,9 @@ func _physics_process(delta: float) -> void:
 	pebble.attack = attack
 	pebble.mode = HeroProjectile.Mode.STRAIGHT
 	pebble.damage = damage
-	pebble.velocity = global_position.direction_to(target.global_position) * SHOT_SPEED
+	var flight := global_position.distance_to(target.global_position) / SHOT_SPEED
+	var aim := target.global_position + target.get_real_velocity() * flight
+	pebble.velocity = global_position.direction_to(aim) * SHOT_SPEED
 	pebble.color = Color(0.85, 0.75, 0.5)
 	pebble.position = position + Vector2(0, -12)
 	get_parent().add_child(pebble)

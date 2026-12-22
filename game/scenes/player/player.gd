@@ -11,7 +11,10 @@ signal hurt(amount: int)
 
 const BODY_RADIUS := 16.0
 ## Seconds of safety after being hit, so a crowd can't drain health instantly.
-const INVULNERABLE_TIME := 0.5
+const INVULNERABLE_TIME := 0.6
+## Bumping into an enemy knocks you back this hard, so crowds can't pin you.
+const CONTACT_KNOCKBACK := 520.0
+const KNOCKBACK_DECAY := 2600.0
 ## Upgrades can never make the attack faster than this.
 const MIN_ATTACK_COOLDOWN := 0.25
 ## Seconds of safety after Second Life brings you back.
@@ -39,6 +42,8 @@ var _invulnerable_left := 0.0
 var _fire_patch_left := 0.0
 ## Outside forces this frame (e.g. a Berberoka's whirlpool).
 var _pull := Vector2.ZERO
+## Being knocked back after a bump (fades quickly).
+var _knockback := Vector2.ZERO
 var _dash_left := 0.0
 var _dash_dir := Vector2.RIGHT
 var _dash_recharge := 0.0
@@ -78,8 +83,9 @@ func _physics_process(delta: float) -> void:
 	elif _dash_left > 0.0:
 		velocity = _dash_dir * character.move_speed * DASH_SPEED_MULTIPLIER
 	else:
-		velocity = input * character.move_speed + _pull
+		velocity = input * character.move_speed + _pull + _knockback
 	_pull = Vector2.ZERO
+	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 	move_and_slide()
 	if input != Vector2.ZERO:
 		_drop_fire(delta)
@@ -173,9 +179,9 @@ func add_xp(amount: int) -> void:
 		leveled_up.emit(level)
 
 
-## XP needed to go from the current level to the next: 6, 10, 14, 18...
+## XP needed to go from the current level to the next: 7, 12, 17, 22...
 func xp_to_next_level() -> int:
-	return 6 + (level - 1) * 4
+	return 7 + (level - 1) * 5
 
 
 func apply_upgrade(upgrade: UpgradeData) -> void:
@@ -411,6 +417,10 @@ func _check_contact_damage() -> void:
 			touching.append(body)
 	if damage > 0:
 		take_damage(damage)
+		var away := Vector2.ZERO
+		for enemy in touching:
+			away += enemy.global_position.direction_to(global_position)
+		_knockback = away.normalized() * CONTACT_KNOCKBACK
 		# Sungay ng Kalabaw: whatever touches you gets hurt back.
 		var thorns := RunState.relic_power("thorns") if RunState.is_active() else 0.0
 		if thorns > 0.0:

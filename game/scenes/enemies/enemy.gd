@@ -19,6 +19,9 @@ const GINTO_CHANCE := 0.22
 const DEATH_BURST_RADIUS := 80.0
 ## Diwa lands a little to the side, so it doesn't hide under the XP orb.
 const DIWA_DROP_OFFSET := Vector2(10, -8)
+## How long an enemy walks sideways after bumping into a tree or boulder.
+const DETOUR_TIME := 0.7
+const DETOUR_TURN := 1.3
 ## How fast knockback wears off (pixels per second, per second).
 const KNOCKBACK_DECAY := 1200.0
 ## Knockback slower than this no longer counts as "thrown" (for Riptide).
@@ -65,6 +68,9 @@ var _stun_left := 0.0
 var _fear_left := 0.0
 var _spawn_left := 0.0
 var _max_health_seen := 0.0
+## Walking around an obstacle: seconds left, and which way to turn (+1 / -1).
+var _detour_left := 0.0
+var _detour_side := 1.0
 
 
 ## Call before adding the enemy to the scene.
@@ -119,6 +125,7 @@ func _physics_process(delta: float) -> void:
 	velocity = move + _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 	move_and_slide()
+	_steer_around_obstacles(move, delta)
 	_after_move()
 	_check_wall_slam()
 	_update_look()
@@ -221,6 +228,8 @@ func _think(delta: float) -> Vector2:
 
 func _move_velocity(dir: Vector2, distance: float) -> Vector2:
 	var speed := data.move_speed * speed_factor()
+	if _detour_left > 0.0:
+		dir = dir.rotated(_detour_side * DETOUR_TURN)
 	if data.keep_distance > 0.0 and distance < data.keep_distance:
 		# Shooters back away when you get too close, and hold still otherwise.
 		return -dir * speed * 0.6 if distance < data.keep_distance * 0.7 else Vector2.ZERO
@@ -313,6 +322,23 @@ func _inside_play_area(point: Vector2) -> Vector2:
 func _after_move() -> void:
 	if _act == Act.ACTION and data.behavior == "charge" and _hit_wall():
 		_finish_action()
+
+
+## Enemies chase in a straight line, so a tree between them and the player
+## would trap them. When blocked, walk sideways for a moment to get around.
+func _steer_around_obstacles(wanted: Vector2, delta: float) -> void:
+	_detour_left = maxf(_detour_left - delta, 0.0)
+	if _detour_left > 0.0 or wanted.length() < 1.0:
+		return
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_collider() is StaticBody2D and get_real_velocity().length() < wanted.length() * 0.6:
+			_detour_left = DETOUR_TIME
+			# Turn toward the side the obstacle's surface already slopes to.
+			_detour_side = signf(wanted.cross(hit.get_normal()))
+			if _detour_side == 0.0:
+				_detour_side = 1.0 if randf() < 0.5 else -1.0
+			return
 
 
 func _hit_wall() -> bool:

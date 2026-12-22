@@ -20,8 +20,11 @@ const LIGHTNING_TIME := 0.15
 const LIGHTNING_COLOR := Color(0.95, 0.95, 0.45)
 ## Auto-aim looks this far for targets (lobs and petals).
 const TARGET_RANGE := 560.0
-const ORBIT_SPEED := 3.4
-const BLADE_REACH := 18.0
+const ORBIT_SPEED := 5.2
+## Blades sweep between this share of their reach and the full reach.
+const ORBIT_INNER := 0.35
+const ORBIT_SWEEP_SPEED := 2.6
+const BLADE_REACH := 26.0
 const STAMPEDE_DASHES := 4
 const STAMPEDE_DASH_TIME := 0.18
 const STAMPEDE_SPEED := 900.0
@@ -105,7 +108,9 @@ func perform(scale := 1.0) -> bool:
 			var targets := nearest_enemies(stats.attack_count, TARGET_RANGE)
 			done = not targets.is_empty()
 			for target in targets:
-				_lob(target.global_position + Vector2(randf_range(-20, 20), randf_range(-20, 20)), damage)
+				# Aim where the enemy will be when the bomb lands.
+				var lead := target.get_real_velocity() * HeroProjectile.LOB_TIME
+				_lob(target.global_position + lead + Vector2(randf_range(-15, 15), randf_range(-15, 15)), damage)
 		"bite":
 			var target := nearest_enemy(stats.attack_radius * 1.2)
 			done = target != null
@@ -247,7 +252,7 @@ func _plant_turret(damage: float, lifetime: float) -> void:
 func _update_orbit(delta: float) -> void:
 	var stats := _player.character
 	var count := stats.attack_count * (2 if is_special_active("blood_moon") else 1)
-	var radius := stats.attack_radius * (1.6 if is_special_active("blood_moon") else 1.0)
+	var radius := orbit_radius()
 	_orbit_angle = fmod(_orbit_angle + ORBIT_SPEED * delta * speed_multiplier(), TAU)
 	for id in _orbit_hits.keys():
 		_orbit_hits[id] -= delta
@@ -267,6 +272,13 @@ func _update_orbit(delta: float) -> void:
 		Fx.play("hit", 0.15, -8.0)
 		_chain_lightning()
 	queue_redraw()
+
+
+## The blades sweep in and out, so enemies hugging the hero get cut too.
+func orbit_radius() -> float:
+	var reach := _player.character.attack_radius * (1.6 if is_special_active("blood_moon") else 1.0)
+	var sweep := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * ORBIT_SWEEP_SPEED)
+	return reach * (ORBIT_INNER + (1.0 - ORBIT_INNER) * sweep)
 
 
 func _undertow(size: float) -> void:
@@ -434,7 +446,7 @@ func _draw() -> void:
 	var stats := _player.character if _player else null
 	if stats and stats.attack_kind == "orbit" and _player.health > 0:
 		var count := stats.attack_count * (2 if is_special_active("blood_moon") else 1)
-		var radius := stats.attack_radius * (1.6 if is_special_active("blood_moon") else 1.0)
+		var radius := orbit_radius()
 		for i in count:
 			var angle := _orbit_angle + TAU * i / count
 			var at := Vector2.RIGHT.rotated(angle) * radius
