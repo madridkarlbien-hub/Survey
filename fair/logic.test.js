@@ -2,8 +2,8 @@
 const F = require('./logic.js'), secs = +process.argv[2] || 40, diff = +process.argv[3] || 0, s0 = +process.argv[4] || 1;
 function tour(seed, diff, up = {}, ids) {
   const r = F.rng(seed * 9 + 1), run = F.newRun(seed, ids || r.shuffle(Object.keys(F.HEROES)).slice(0, 4), 1, diff, up); run.team.forEach((t, i) => { F.give(t, F.firstPick(run, i)[0]); if (up.practice) F.give(t, F.firstPick(run, i)[1]); }); const log = [];
-  for (;;) { const s = run.route[run.stop], g = new F.Room(run, { bots: true }); let n = 0; while (!g.over && n++ < 60 * 240) { g.tick(1 / 60); g.ev.length = 0; for (const h of g.heroes) if (!isFinite(h.x + h.y + h.hp)) throw Error('broken numbers ' + s.obj + s.boss); }
-    log.push({ stop: run.stop, k: s.obj || s.boss, t: g.t, over: g.over || 'STUCK', stars: g.stars, fell: g.fell, why: g.why, hunter: !!g.hunter }); if (g.over !== 'won') return { run, log, won: false }; F.give(run.team[0], F.prizes(run, 0, run.seed, g.stars === 3)[0]); const end = F.leave(run, g); if (end) return { run, log, won: true };
+  for (;;) { F.enterDoor(run, r() < .5 ? 0 : 1); const s = run.route[run.stop], g = new F.Room(run, { bots: true }); let n = 0; while (!g.over && n++ < 60 * 240) { g.tick(1 / 60); g.ev.length = 0; for (const h of g.heroes) if (!isFinite(h.x + h.y + h.hp)) throw Error('broken numbers ' + s.obj + s.boss); }
+    log.push({ stop: run.stop, k: s.obj || s.boss, t: g.t, over: g.over || 'STUCK', stars: g.stars, fell: g.fell, why: g.why, hunter: !!g.hunter }); if (g.over !== 'won') return { run, log, won: false }; const end = F.leave(run, g); if (end) return { run, log, won: true }; const p = F.prizes(run, 0, run.seed, g.stars === 3)[0]; if (p) F.give(run.team[0], p);
     run.market.forEach((p, k) => F.buy(run, k, 0)); run.team.forEach((t, i) => { if (t.lives < 2) F.buyLife(run, i); }); if (run.stop % 5 === 0) run.team.forEach((t, i) => F.accept(run, i, F.deal(run, i))); }
 }
 module.exports = { tour, F };
