@@ -39,3 +39,9 @@ You are the sea serpent Bakunawa. Circle spirits with your own body to swallow t
 - [x] Played at laptop and phone size, artifact created
 Private artifact: https://claude.ai/artifact/6RdLJN3mwUauKaQpERxxQ9
 Ideas for later runs (not promised): harder tides after a win, a daily sea, a few more spirits. Bots with random bands win about 17%.
+### Seven Moons, second pass (Dec 23)
+- [x] Moonstones: a rule-changing reward after each moon
+- [x] Four serpents to start with, six harder tides after a win, a daily sea
+- [x] Two more creatures: Sirena (her song turns you) and the Sarimanok (a rare bird worth chasing)
+- [x] Bots, browser test at both sizes, artifact updated
+Bot results: Bakunawa wins about 30% at tide 0 and 4% at tide 6. The Storm Serpent is the strongest start (50%).
