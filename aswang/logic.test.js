@@ -1,11 +1,12 @@
 // Author: Karl Bien Madrid.  Run: node aswang/logic.test.js
 require('./logic.js'); const D = globalThis.Door;
 let bad = 0, n = 0;
-for (let s = 1; s <= 3000; s++) for (let k = 1; k <= 7; k++) {
-  const run = D.newRun(s); run.night = k; const v = D.night(run), pool = D.known(k).map(x => x.id); n += v.length;
+for (let s = 1; s <= 3000; s++) for (let k = 1; k <= 9; k++) {
+  const run = D.newRun(s); run.night = k; run.gifts = s % 3 ? {} : { lantern: 1, chalk: 1, dog: 2 }; const v = D.night(run), pool = D.known(run).map(x => x.id); n += v.length;
   const m = v.filter(x => x.monster);
   if (!m.length || m.length === v.length || !m.some(x => x.signs.includes(pool[pool.length - 1]))) bad++;
   for (const x of v) if (x.monster ? !x.signs.length || new Set(x.signs).size !== x.signs.length || x.signs.some(i => !pool.includes(i)) : x.signs.length || x.growl || x.scar !== x.list) bad++;
+  for (const x of v) if (x.chalk && x.chalk.some(c => x.signs.includes(c))) bad++; for (let i = 0; i < v.length; i++) if (v[i].second && (v[i].monster === v[i - 1].monster || v[i].name !== v[i - 1].name)) bad++;
 }
 console.log('visitors', n, 'unfair', bad);
 for (const eye of [.5, .75, .88, .95, 1]) {

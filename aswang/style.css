@@ -24,3 +24,6 @@ h1{font:clamp(58px,11vw,136px)/.8 "Jacquard 24",serif;text-shadow:3px 3px var(--
 .gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:860px!important}.gifts button{text-align:left;padding:14px;display:block}.gifts b{display:block;font:32px/1 "Jacquard 24",serif;margin-bottom:6px}
 ul{list-style:none;padding:0}li{padding:3px 0;opacity:0;animation:r .01s forwards;animation-delay:calc(var(--i)*.32s)}@keyframes r{to{opacity:1}}
 @media(max-width:900px){#book{display:none;left:12px;right:12px;width:auto;z-index:3}#book.open{display:block}#signs{display:block}#act{flex-wrap:wrap}#act #in,#act #out{order:1;flex:1 1 40%}#act #signs,#act #bell{flex:1 1 40%;order:0}#act{row-gap:8px}#act::before{content:"";order:0;flex-basis:100%;height:0;margin-top:-8px}#act::after{content:"";order:0;flex-basis:100%;height:0;margin-top:-8px}kbd{display:none}.gifts{grid-template-columns:1fr}.gifts button{padding:9px 12px}#top{gap:10px}#pts{min-width:52px}}
+
+.omen{border-left:6px solid #d92b1a;padding-left:12px}#book .cut b,#book .cut{text-decoration:line-through;opacity:.55}
+#say span{background:#0c0a12;padding:1px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
