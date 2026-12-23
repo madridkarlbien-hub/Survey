@@ -48,20 +48,66 @@ const WEAPONS := {
 		"blurb": "A ward that blocks one hit, then recharges.", "per_level": "Recharges faster; bursts when broken"},
 	"sipa": {"name": "Sipa", "icon": "whirl", "color": Color(0.95, 0.8, 0.45),
 		"blurb": "A rattan ball bounces between foes.", "per_level": "+2 bounces, more damage"},
+	"sumpit": {"name": "Sumpit", "icon": "drop", "color": Color(0.55, 1.0, 0.45),
+		"blurb": "A blowgun spits poison darts. Poison hurts over time.", "per_level": "+1 dart, stronger poison"},
+	"bolo": {"name": "Bolong Lipad", "icon": "sword", "color": Color(0.95, 0.85, 0.7),
+		"blurb": "A thrown bolo flies out and comes back, cutting twice.", "per_level": "Faster, more damage"},
+	"kulintang": {"name": "Kulintang", "icon": "bell", "color": Color(1.0, 0.75, 0.35),
+		"blurb": "Gong pulses push foes away and hurt them.", "per_level": "Wider, stronger pulses"},
+	"anito": {"name": "Anito", "icon": "crystal", "color": Color(0.55, 0.95, 1.0),
+		"blurb": "An ancestor spirit circles you and shoots foes.", "per_level": "Shoots faster and harder"},
 }
 
-## Passive blessings: also from level-up cards, stack to 5.
-const PASSIVES := {
-	"lakas": {"name": "Lakas", "icon": "hammer", "color": Color(1.0, 0.45, 0.35), "blurb": "+15% damage"},
-	"bilis": {"name": "Bilis ng Kamay", "icon": "hourglass", "color": Color(1.0, 0.85, 0.4), "blurb": "Attacks and weapons 10% faster"},
-	"lawak": {"name": "Lawak", "icon": "expand", "color": Color(0.6, 0.85, 1.0), "blurb": "+15% area"},
-	"tibay": {"name": "Tibay", "icon": "heart", "color": Color(1.0, 0.4, 0.45), "blurb": "+25 max HP and heal 25"},
-	"liksi": {"name": "Liksi", "icon": "wing", "color": Color(0.8, 1.0, 0.8), "blurb": "+8% move speed"},
-	"hatak": {"name": "Hatak", "icon": "magnet", "color": Color(0.55, 0.9, 1.0), "blurb": "+50% pickup range"},
-	"talino": {"name": "Talino", "icon": "eye", "color": Color(0.6, 0.95, 1.0), "blurb": "+15% experience"},
-	"suwerte": {"name": "Suwerte", "icon": "coin", "color": Color(1.0, 0.85, 0.3), "blurb": "+8% critical chance (x2 damage)"},
-	"sigla": {"name": "Sigla", "icon": "drop", "color": Color(0.5, 1.0, 0.6), "blurb": "Regenerate 0.5 HP per second"},
+## Weapon evolutions: a Lv 5 weapon plus its paired blessing unlocks a special
+## card that turns it into a much stronger form with a new look.
+const EVOLUTIONS := {
+	"balisong": {"with": "liksi", "name": "Bagyong Balisong", "icon": "cyclone", "color": Color(1.0, 0.8, 0.4),
+		"blurb": "8 golden knives spiral out and back."},
+	"kidlat": {"with": "bilis", "name": "Kulog ni Anitun", "icon": "storm", "color": Color(1.0, 1.0, 0.6),
+		"blurb": "Rapid strikes that chain to nearby foes."},
+	"sibat": {"with": "lakas", "name": "Sibat ng Bagani", "icon": "fang", "color": Color(1.0, 0.75, 0.35),
+		"blurb": "Spears burst in every direction and pierce all."},
+	"apoy": {"with": "tibay", "name": "Araw ni Apolaki", "icon": "sun", "color": Color(1.0, 0.55, 0.15),
+		"blurb": "A huge sun ring that bursts in fiery waves."},
+	"tala": {"with": "talino", "name": "Ulan ng Bulalakaw", "icon": "star", "color": Color(0.85, 0.7, 1.0),
+		"blurb": "A meteor shower of big, fast stars."},
+	"agimat": {"with": "sigla", "name": "Anting ng Diwata", "icon": "shield", "color": Color(0.5, 1.0, 0.75),
+		"blurb": "Recharges in 3 s. Breaking it blasts and heals."},
+	"sipa": {"with": "hatak", "name": "Sipa ng Bagyo", "icon": "whirl", "color": Color(1.0, 0.85, 0.4),
+		"blurb": "Three storm balls that bounce 14 times."},
+	"sumpit": {"with": "bagsik", "name": "Sumpit ng Mangkukulam", "icon": "drop", "color": Color(0.7, 1.0, 0.3),
+		"blurb": "Dart fans that pierce. Poison spreads on death."},
+	"bolo": {"with": "lawak", "name": "Bolong Ipu-ipo", "icon": "cyclone", "color": Color(1.0, 0.9, 0.6),
+		"blurb": "Four giant bolos whirl out and return."},
+	"kulintang": {"with": "kalasag", "name": "Agung ng Bundok", "icon": "bell", "color": Color(1.0, 0.65, 0.25),
+		"blurb": "Double pulses, twice as often, that stun."},
+	"anito": {"with": "dami", "name": "Hukbo ng Anito", "icon": "crystal", "color": Color(1.0, 0.9, 0.5),
+		"blurb": "Three spirits with piercing shots."},
 }
+
+## Passive blessings: also from level-up cards, stack to 5 (or "max").
+## The card text is "fmt" filled with "step" (bigger on Rare / Epic cards).
+const PASSIVES := {
+	"lakas": {"name": "Lakas", "icon": "hammer", "color": Color(1.0, 0.45, 0.35), "step": 15.0, "fmt": "+%s%% damage"},
+	"bilis": {"name": "Bilis ng Kamay", "icon": "hourglass", "color": Color(1.0, 0.85, 0.4), "step": 10.0, "fmt": "Attacks and weapons %s%% faster"},
+	"lawak": {"name": "Lawak", "icon": "expand", "color": Color(0.6, 0.85, 1.0), "step": 15.0, "fmt": "+%s%% area"},
+	"tibay": {"name": "Tibay", "icon": "heart", "color": Color(1.0, 0.4, 0.45), "step": 25.0, "fmt": "+%s max HP (and heal it)"},
+	"liksi": {"name": "Liksi", "icon": "wing", "color": Color(0.8, 1.0, 0.8), "step": 8.0, "fmt": "+%s%% move speed"},
+	"hatak": {"name": "Hatak", "icon": "magnet", "color": Color(0.55, 0.9, 1.0), "step": 50.0, "fmt": "+%s%% pickup range"},
+	"talino": {"name": "Talino", "icon": "eye", "color": Color(0.6, 0.95, 1.0), "step": 15.0, "fmt": "+%s%% experience"},
+	"suwerte": {"name": "Suwerte", "icon": "coin", "color": Color(1.0, 0.85, 0.3), "step": 8.0, "fmt": "+%s%% crit chance; rarer cards"},
+	"sigla": {"name": "Sigla", "icon": "drop", "color": Color(0.5, 1.0, 0.6), "step": 0.5, "fmt": "Regenerate %s HP per second"},
+	"dami": {"name": "Dami", "icon": "plus", "color": Color(0.95, 0.75, 1.0), "step": 1.0, "fmt": "+%s projectile for weapons", "max": 2},
+	"kalasag": {"name": "Kalasag", "icon": "shield", "color": Color(0.7, 0.8, 0.95), "step": 6.0, "fmt": "Take %s%% less damage"},
+	"bagsik": {"name": "Bagsik", "icon": "fang", "color": Color(1.0, 0.55, 0.5), "step": 20.0, "fmt": "+%s%% auto-weapon damage"},
+}
+
+## Level-up card rarity: Common, Rare, Epic. Rare and Epic cards give more.
+const RARITIES := [
+	{"name": "Common", "frame": Color(0.75, 0.72, 0.66), "weapon": 0.0, "passive": 0.0},
+	{"name": "Rare", "frame": Color(0.4, 0.75, 1.0), "weapon": 0.15, "passive": 0.5},
+	{"name": "Epic", "frame": Color(0.85, 0.45, 1.0), "weapon": 0.3, "passive": 1.0},
+]
 
 ## Deities offer boons behind boon doors. Every element stacks.
 const DEITIES := {
@@ -107,6 +153,14 @@ const RELICS := {
 	"kabibe": {"name": "Kabibe ng Dagat", "icon": "shell", "blurb": "+3 rerolls, and +1 reroll each new act."},
 	"tambuli": {"name": "Tambuli", "icon": "horn", "blurb": "Your special charges 50% faster."},
 	"anino": {"name": "Anino", "icon": "skull", "blurb": "Each act's first room: foes start at half HP."},
+	"bakas": {"name": "Bakas ng Apoy", "icon": "footprint", "blurb": "Dashing leaves a trail of fire."},
+	"tari": {"name": "Tari ng Sabong", "icon": "fang", "blurb": "Every 8th hit is a sure critical hit."},
+	"kampilan": {"name": "Kampilan ng Bagani", "icon": "sword", "blurb": "Carry 5 auto weapons instead of 4."},
+	"bote": {"name": "Kidlat sa Bote", "icon": "bolt", "blurb": "Critical hits call down lightning."},
+	"kayamanan": {"name": "Kayamanan ni Lakan", "icon": "coin", "blurb": "+1% damage per 5 ginto held (up to +40%)."},
+	"pusa": {"name": "Matang Pusa", "icon": "eye", "blurb": "+40% damage to burning or slowed foes."},
+	"diwata": {"name": "Laso ng Diwata", "icon": "star", "blurb": "Every level-up has a Rare or better card."},
+	"balete": {"name": "Ugat ng Balete", "icon": "tree", "blurb": "Kills sprout roots that hold nearby foes."},
 }
 
 ## Omens: pick one before a run. Each bends the rules of the whole run.
@@ -125,6 +179,10 @@ const OMENS := {
 		"blurb": "You are giant: +50% HP, +30% area.\n-15% move speed."},
 	"sugarol": {"name": "Sugarol", "icon": "coin", "color": Color(1.0, 0.8, 0.3),
 		"blurb": "Start with a random relic and 6 rerolls.\n-30% max HP."},
+	"adarna": {"name": "Awit ng Adarna", "icon": "wing", "color": Color(0.6, 1.0, 0.85),
+		"blurb": "Start with a random weapon.\nCards are often Rare or Epic.\n-20% max HP."},
+	"tadhana": {"name": "Tadhana", "icon": "eye", "color": Color(0.85, 0.75, 1.0),
+		"blurb": "Level-ups show 4 cards.\nNo rerolls to start."},
 }
 
 ## Room twists (shown on the door). Every run mixes them differently.

@@ -680,7 +680,7 @@ func _show_level_menu() -> void:
 	if _pending_levels <= 0:
 		return
 	hero.play_action(&"Cheer", 1.6)
-	var ids := Run3D.level_choices(4 if Run3D.has("balintataw") else 3)
+	var ids := Run3D.level_choices(Builds3D.choice_count())
 	menu.open("Level up!", "Pick one. Weapons fire on their own; blessings make you stronger.", _level_cards(ids), _on_level_pick)
 	if Run3D.rerolls > 0:
 		menu.add_button("Reroll (%d left)" % Run3D.rerolls, func() -> void:
@@ -690,19 +690,7 @@ func _show_level_menu() -> void:
 
 
 func _level_cards(ids: Array) -> Array:
-	var cards: Array = []
-	for id in ids:
-		var l := Run3D.lvl(id)
-		if id in Data3D.WEAPONS:
-			var w: Dictionary = Data3D.WEAPONS[id]
-			cards.append({"id": id, "title": w["name"], "tag": "New weapon" if l == 0 else "Weapon  Lv %d > %d" % [l, l + 1],
-				"body": w["blurb"] if l == 0 else w["per_level"], "icon": w["icon"], "color": w["color"], "tier": 1 if l == 0 else 0})
-		elif id in Data3D.PASSIVES:
-			var p: Dictionary = Data3D.PASSIVES[id]
-			cards.append({"id": id, "title": p["name"], "tag": "Blessing  Lv %d > %d" % [l, l + 1], "body": p["blurb"], "icon": p["icon"], "color": p["color"]})
-		else:
-			cards.append({"id": id, "title": "Tinola", "tag": "Everything is maxed", "body": "Heal 30% of your HP.", "icon": "heart", "color": Color(1.0, 0.4, 0.45)})
-	return cards
+	return Builds3D.level_cards(ids)
 
 
 func _on_level_pick(id: String) -> void:
@@ -710,7 +698,12 @@ func _on_level_pick(id: String) -> void:
 	if id == "heal_card":
 		hero.heal(hero.max_health * 0.3)
 	else:
-		Run3D.take_level_choice(id)
+		Builds3D.take(id)
+		if id.begins_with("evo:"):
+			banner("Evolution: %s!" % Data3D.EVOLUTIONS[id.substr(4)]["name"], 2.0)
+			hit_area(hero.global_position, 5.0, 0.0, Data3D.EVOLUTIONS[id.substr(4)]["color"], true, "enemy")
+			shake(0.4)
+			Fx.play("evolution")
 	hero.recalc()
 	if _pending_levels > 0:
 		_show_level_menu.call_deferred()
@@ -867,15 +860,26 @@ func enemies_near(at: Vector3, reach: float, limit: int) -> Array:
 
 
 ## The one place damage to foes happens: multipliers, crits and boon effects.
+var _hit_count := 0 # for Tari ng Sabong (every 8th hit crits)
+
+
 func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String, effects := true) -> void:
 	if foe == null or foe.dead or amount <= 0.0:
 		return
 	var crit := false
 	if source != "burn":
 		amount *= hero.damage_mult()
-		if randf() < hero.crit:
+		if Run3D.has("pusa") and (foe.is_burning() or foe._slow_left > 0.0):
+			amount *= 1.4
+		_hit_count += 1
+		if randf() < hero.crit or (Run3D.has("tari") and _hit_count % 8 == 0):
 			crit = true
 			amount *= 3.0 if Run3D.has("buwaya") else 2.0
+			if Run3D.has("bote") and source not in ["lightning", "chain"]:
+				var zap := amount * 0.35 / hero.damage_mult()
+				_later(0.08, func() -> void:
+					if is_instance_valid(foe):
+						lightning(foe, zap))
 	var b := Run3D.boons
 	if effects and source != "burn":
 		if b.has("sunfire"):
@@ -1167,6 +1171,10 @@ func on_enemy_died(enemy: Corrupted3D) -> void:
 		_drop(at, true)
 	if Run3D.has("aswang"):
 		hero.heal(1.0)
+	if Run3D.has("balete") and not enemy.boss:
+		_ring_flash(at, 2.4, Color(0.5, 0.9, 0.35))
+		for other in enemies_near(at, 2.4, 6):
+			other.stun(0.8)
 	if Run3D.has("lampara"):
 		_blast(at, 2.0, 8.0 + 4.0 * Run3D.act, Color(1.0, 0.45, 0.2))
 	if Run3D.boons.has("solar_flare") and enemy.is_burning():

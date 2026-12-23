@@ -15,6 +15,9 @@ static var reward_deity := ""
 static var twist := ""
 static var weapons := {} # id -> level
 static var passives := {} # id -> level
+static var evolved := {} # weapon id -> true once evolved
+static var weapon_bonus := {} # weapon id -> extra damage from Rare / Epic cards
+static var passive_bonus := {} # blessing id -> extra levels from Rare / Epic cards
 static var boons := {} # id -> true
 static var relics: Array = []
 static var health := -1.0
@@ -40,6 +43,9 @@ static func start(new_hero: String, new_omen: String) -> void:
 	room = 0
 	weapons = {}
 	passives = {}
+	evolved = {}
+	weapon_bonus = {}
+	passive_bonus = {}
 	boons = {}
 	relics = []
 	health = -1.0
@@ -64,6 +70,11 @@ static func start(new_hero: String, new_omen: String) -> void:
 		var r := relic_choices(1)
 		if not r.is_empty():
 			add_relic(r[0])
+	if omen == "adarna":
+		var keys := Data3D.WEAPONS.keys()
+		weapons[keys[rng.randi() % keys.size()]] = 1
+	if omen == "tadhana":
+		rerolls = 0
 	_plan_room("fight", "power", "")
 
 
@@ -90,24 +101,58 @@ static func lvl(id: String) -> int:
 	return int(weapons.get(id, passives.get(id, 0)))
 
 
+## A blessing's strength: its level plus any Rare / Epic bonus.
+static func plv(id: String) -> float:
+	return float(passives.get(id, 0)) + float(passive_bonus.get(id, 0.0))
+
+
+## Damage multiplier for one auto weapon: Rare / Epic bonuses and Bagsik.
+static func weapon_mult(id: String) -> float:
+	return (1.0 + float(weapon_bonus.get(id, 0.0))) * (1.0 + 0.2 * plv("bagsik"))
+
+
+static func passive_max(id: String) -> int:
+	return int(Data3D.PASSIVES[id].get("max", 5))
+
+
+static func weapon_slots() -> int:
+	return 5 if has("kampilan") else 4
+
+
+## True when this weapon can evolve right now (Lv 5 + its paired blessing).
+static func can_evolve(id: String) -> bool:
+	if evolved.has(id) or int(weapons.get(id, 0)) < 5 or not Data3D.EVOLUTIONS.has(id):
+		return false
+	return int(passives.get(Data3D.EVOLUTIONS[id]["with"], 0)) > 0
+
+
 static func random_deity() -> String:
 	var keys := Data3D.DEITIES.keys()
 	return keys[rng.randi() % keys.size()]
 
 
 ## Level-up cards: a mix of new weapons, weapon levels and blessings.
+## A ready evolution always takes the first card ("evo:<weapon>").
 static func level_choices(count: int) -> Array:
+	var out: Array = []
+	for id in weapons:
+		if can_evolve(id) and out.is_empty():
+			out.append("evo:" + id)
 	var pool: Array = []
 	for id in Data3D.WEAPONS:
 		var l := int(weapons.get(id, 0))
-		if l < 5 and (l > 0 or weapons.size() < 4):
+		if l < 5 and (l > 0 or weapons.size() < weapon_slots()):
 			pool.append(id)
 			if l > 0:
 				pool.append(id) # owned weapons show up more, to build them up
 	for id in Data3D.PASSIVES:
-		if int(passives.get(id, 0)) < 5:
+		var pl := int(passives.get(id, 0))
+		if pl < passive_max(id):
 			pool.append(id)
-	var out: Array = []
+			# Blessings that would evolve an owned weapon show up more.
+			for w in weapons:
+				if pl == 0 and Data3D.EVOLUTIONS.has(w) and Data3D.EVOLUTIONS[w]["with"] == id:
+					pool.append(id)
 	while out.size() < count and not pool.is_empty():
 		var pick: String = pool[rng.randi() % pool.size()]
 		out.append(pick)
@@ -118,11 +163,28 @@ static func level_choices(count: int) -> Array:
 	return out
 
 
-static func take_level_choice(id: String) -> void:
-	if id in Data3D.WEAPONS:
+## rarity: 0 Common, 1 Rare, 2 Epic (see Data3D.RARITIES).
+static func take_level_choice(id: String, rarity := 0) -> void:
+	var r: Dictionary = Data3D.RARITIES[clampi(rarity, 0, 2)]
+	if id.begins_with("evo:"):
+		evolved[id.substr(4)] = true
+	elif id in Data3D.WEAPONS:
 		weapons[id] = int(weapons.get(id, 0)) + 1
+		weapon_bonus[id] = float(weapon_bonus.get(id, 0.0)) + float(r["weapon"])
 	elif id in Data3D.PASSIVES:
 		passives[id] = int(passives.get(id, 0)) + 1
+		passive_bonus[id] = float(passive_bonus.get(id, 0.0)) + float(r["passive"])
+
+
+## Roll a card's rarity. Suwerte and the Adarna omen make rarer cards likelier.
+static func roll_rarity() -> int:
+	var luck := 0.03 * int(passives.get("suwerte", 0)) + (0.15 if omen == "adarna" else 0.0)
+	var roll := rng.randf()
+	if roll < 0.06 + luck * 0.5:
+		return 2
+	if roll < 0.28 + luck * 1.5:
+		return 1
+	return 0
 
 
 static func boon_choices(deity: String, count := 3) -> Array:

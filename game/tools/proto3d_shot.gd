@@ -22,10 +22,10 @@ func _ready() -> void:
 	room.menu._pick(room.menu._cards[0][1])
 	await _frames(30)
 	room = get_tree().current_scene
-	Run3D.weapons = {"balisong": 3, "apoy": 2, "kidlat": 2, "sibat": 1}
-	Run3D.passives = {"lawak": 2}
+	Run3D.weapons = {"balisong": 5, "anito": 3, "bolo": 2, "sumpit": 2}
+	Run3D.passives = {"lawak": 2, "liksi": 1}
 	Run3D.boons = {"sunfire": true, "stormcall": true}
-	Run3D.relics = ["lampara"]
+	Run3D.relics = ["lampara", "diwata"]
 	room.hero.recalc()
 	room.hero.max_health = 99999
 	room.hero.health = 99999
@@ -44,6 +44,12 @@ func _ready() -> void:
 			await _frames(6)
 			await _shot("p3d_03_levelup")
 			room.menu._pick(room.menu._cards[0][1])
+		if frame == 225:
+			while room.menu.is_open():
+				room.menu._pick(room.menu._cards[0][1])
+				await _frames(2)
+			await _frames(20)
+			await _shot("p3d_05_evolved")
 		if frame == 250:
 			room.to_spawn = 0
 			for e in room.enemies.duplicate():

@@ -92,6 +92,7 @@ func refresh_cards(cards: Array) -> void:
 		var card := ChoiceCard.new()
 		card.card_size = size
 		card.setup(info.get("title", ""), info.get("tag", ""), info.get("body", ""), info.get("icon", "star"), info.get("color", Color(1, 0.85, 0.45)), info.get("tier", 0))
+		card.frame = info.get("frame", Color(0, 0, 0, 0))
 		card.locked = info.get("locked", false)
 		card.disabled = info.get("locked", false)
 		var id: String = info["id"]

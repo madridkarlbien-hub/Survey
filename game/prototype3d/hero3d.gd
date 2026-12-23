@@ -73,10 +73,10 @@ func recalc(fresh := false) -> void:
 	var twist := Run3D.twist
 	body_scale = 0.78 if omen == "maliit" else 1.35 if omen == "higante" else 1.0
 	radius = 0.55 * body_scale
-	var hp: float = data["hp"] + int(p.get("tibay", 0)) * 25 + SaveData.bonus("max_health") + Run3D.bonus_hp
+	var hp: float = data["hp"] + Run3D.plv("tibay") * 25 + SaveData.bonus("max_health") + Run3D.bonus_hp
 	if Run3D.has("tabak"):
 		hp -= 20
-	hp *= 0.75 if omen == "maliit" else 1.5 if omen == "higante" else 0.7 if omen == "sugarol" else 1.0
+	hp *= 0.75 if omen == "maliit" else 1.5 if omen == "higante" else 0.7 if omen == "sugarol" else 0.8 if omen == "adarna" else 1.0
 	var old_max := max_health
 	max_health = maxf(20.0, round(hp))
 	if fresh:
@@ -84,23 +84,23 @@ func recalc(fresh := false) -> void:
 	elif max_health > old_max:
 		health = minf(max_health, health + (max_health - old_max))
 	health = minf(health, max_health)
-	speed = data["speed"] * (1.0 + 0.08 * int(p.get("liksi", 0))) + SaveData.bonus("move_speed") / 40.0
+	speed = data["speed"] * (1.0 + 0.08 * Run3D.plv("liksi")) + SaveData.bonus("move_speed") / 40.0
 	if Run3D.has("bagwis"):
 		speed *= 1.15
 	speed *= 1.2 if omen == "maliit" else 0.85 if omen == "higante" else 1.0
 	if twist == "haste":
 		speed *= 1.3
-	area = (1.0 + 0.15 * int(p.get("lawak", 0))) * (1.3 if omen == "higante" else 1.0)
-	crit = 0.08 * int(p.get("suwerte", 0)) + (0.05 if Run3D.has("buwaya") else 0.0)
-	pickup = 3.2 * (1.0 + 0.5 * int(p.get("hatak", 0))) * (1.25 if Run3D.has("bagwis") else 1.0)
-	regen = 0.5 * int(p.get("sigla", 0))
-	xp_mult = (1.0 + 0.15 * int(p.get("talino", 0))) * (1.5 if omen == "pula" else 1.0)
+	area = (1.0 + 0.15 * Run3D.plv("lawak")) * (1.3 if omen == "higante" else 1.0)
+	crit = 0.08 * Run3D.plv("suwerte") + (0.05 if Run3D.has("buwaya") else 0.0)
+	pickup = 3.2 * (1.0 + 0.5 * Run3D.plv("hatak")) * (1.25 if Run3D.has("bagwis") else 1.0)
+	regen = 0.5 * Run3D.plv("sigla")
+	xp_mult = (1.0 + 0.15 * Run3D.plv("talino")) * (1.5 if omen == "pula" else 1.0)
 	max_dash_charges = 2 + (1 if Run3D.boons.has("veil") else 0) + (1 if Run3D.has("habagat") else 0)
 	_dash_refill_time = 0.8 if Run3D.has("habagat") else 1.1
 	if fresh:
 		dash_charges = max_dash_charges
 	special_rate = 1.5 if Run3D.has("tambuli") else 1.0
-	damage_taken = 0.8 if Run3D.has("bato") else 1.0
+	damage_taken = (0.8 if Run3D.has("bato") else 1.0) * maxf(0.5, 1.0 - 0.06 * Run3D.plv("kalasag"))
 	match data["attack"]:
 		"slam":
 			attack_interval = 1.3
@@ -115,12 +115,12 @@ func recalc(fresh := false) -> void:
 			attack_interval = 0.95
 			attack_damage = 19.0
 	attack_damage += SaveData.bonus("attack_damage")
-	attack_interval *= pow(0.9, int(p.get("bilis", 0)))
+	attack_interval *= pow(0.9, Run3D.plv("bilis"))
 
 
 ## Global damage multiplier (blessings, relics, boons), used by every hit.
 func damage_mult() -> float:
-	var m := 1.0 + 0.15 * int(Run3D.passives.get("lakas", 0))
+	var m := 1.0 + 0.15 * Run3D.plv("lakas")
 	if Run3D.has("tabak"):
 		m *= 1.3
 	if Run3D.has("hiyas") and health >= max_health - 0.5:
@@ -129,6 +129,8 @@ func damage_mult() -> float:
 		m *= 1.0 + 0.5 * (1.0 - health / max_health)
 	if Run3D.boons.has("tidal"):
 		m *= 1.2
+	if Run3D.has("kayamanan"):
+		m *= 1.0 + minf(0.4, Run3D.ginto * 0.002)
 	return m
 
 

@@ -151,7 +151,8 @@ func _draw_badges(view: Vector2) -> void:
 func _draw_build(view: Vector2) -> void:
 	var items: Array = [] # [icon, color, level or 0]
 	for id in Run3D.weapons:
-		items.append([Data3D.WEAPONS[id]["icon"], Data3D.WEAPONS[id]["color"], Run3D.weapons[id]])
+		var w: Dictionary = Data3D.EVOLUTIONS[id] if Run3D.evolved.has(id) else Data3D.WEAPONS[id]
+		items.append([w["icon"], w["color"], Run3D.weapons[id]])
 	for id in Run3D.passives:
 		items.append([Data3D.PASSIVES[id]["icon"], Data3D.PASSIVES[id]["color"], Run3D.passives[id]])
 	for id in Run3D.boons:

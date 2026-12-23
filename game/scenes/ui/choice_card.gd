@@ -19,6 +19,8 @@ var tier := 0
 var portrait: Texture2D
 var card_size := SIZE
 var locked := false
+## Optional frame color (card rarity); transparent = use the accent color.
+var frame := Color(0, 0, 0, 0)
 
 var _hover := 0.0
 var _time := 0.0
@@ -64,10 +66,11 @@ func _draw() -> void:
 	var lift := -10.0 * _hover
 	var rect := Rect2(Vector2(0, lift), card_size)
 	var glow := 0.25 * tier + 0.6 * _hover
+	var edge := frame if frame.a > 0.0 else accent
 	if glow > 0.0:
 		for i in 4:
 			var grow := 4.0 + i * 5.0
-			_rounded(rect.grow(grow), Color(accent, glow * (0.16 - i * 0.035)))
+			_rounded(rect.grow(grow), Color(edge, glow * (0.16 - i * 0.035)))
 	# Body: a dark vertical gradient tinted by the accent color.
 	var top := accent.darkened(0.72).lerp(INK, 0.25)
 	var bottom := INK
@@ -82,7 +85,7 @@ func _draw() -> void:
 		var a := TAU * i / 16.0 + _time * (0.15 + 0.1 * tier)
 		draw_line(center, center + Vector2(cos(a), sin(a)) * 110.0, Color(accent, 0.05 + 0.03 * tier), 6.0)
 	# Frame: outer border, inner line, corner curls.
-	var border := accent.lerp(Color.WHITE, 0.25 * _hover)
+	var border := edge.lerp(Color.WHITE, 0.25 * _hover)
 	draw_polyline(_closed(shape), border, 2.5 + tier * 0.5, true)
 	draw_polyline(_closed(_rounded_points(rect.grow(-8.0), 9.0)), Color(border, 0.35), 1.2, true)
 	for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
