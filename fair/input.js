@@ -1,7 +1,7 @@
 // Closing Night: mouse, keyboard, touch and gamepad, turned into orders for the rules. Author: Karl Bien Madrid
 (function () {
 'use strict';
-const STEER = 50, BUFFER = 180, now = () => performance.now(), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const STEER = 50, BUFFER = 180, KEPT = 11 /* steps, 180 ms of game time */, now = () => performance.now(), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const Stage = () => window.Stage, FX = () => window.FX;
 /* ---- keys. Slots 0 to 2 are skills. Codes are physical keys, so every keyboard layout works the same ---- */
 const DEFAULTS = { 0: 'KeyQ', 1: 'KeyW', 2: 'KeyE', ult: 'KeyR', dash: 'Space', dash2: 'KeyF', amove: 'KeyA', stop: 'KeyS', hold: 'KeyH' };
@@ -19,12 +19,12 @@ const reachOf = s => s.reach || (s.kind === 'knives' ? 400 : s.r) || 300;
 
 /* ---- one seat for each person ---- */
 const SLOT = { 0: 0, 1: 1, 2: 2, ult: 3, dash: 4 };
-function seat() { return { I: { order: null, mx: 0, my: 0, ax: 600, ay: 400, pick: false, cast: [false, false, false], at: [null, null, null], ult: false, dash: false, dashAt: null, used: 0 }, at: [[0, 0], [0, 0], [0, 0]], dashAt: [0, 0], until: [0, 0, 0, 0, 0], tried: [0, 0, 0, 0, 0], cd: [0, 0, 0], dc: 0, dt: null, show: 0 }; }
+function seat() { return { I: { order: null, mx: 0, my: 0, ax: 600, ay: 400, pick: false, cast: [false, false, false], at: [null, null, null], ult: false, dash: false, dashAt: null, used: 0 }, at: [[0, 0], [0, 0], [0, 0]], dashAt: [0, 0], until: [0, 0, 0, 0, 0], cd: [0, 0, 0], dc: 0, dt: null, show: 0 }; }
 const seats = [seat(), seat()], out = [], me = seats[0].I;
 let canvas = null, playing = false, room = null, humans = 1, mode = 'mouse', cb = () => {};
 const opts = { quick: true, leftMove: false }, binds = { ...DEFAULTS }, down = new Set();
 const mouse = { x: 0, y: 0, seen: false, inside: false, left: false }, steer = { on: false, foe: false, last: 0, x: 0, y: 0, px: 0, py: 0 };
-let aim = null, amove = false, order = null, capture = null, lastTouch = -1e9, whack = -1, cursor = '', hover = null, hoverX = 0, hoverY = 0;
+let aim = null, amove = false, order = null, capture = null, lastTouch = -1e9, cursor = '', hover = null, hoverX = 0, hoverY = 0;
 const world = [600, 400];
 
 const setMode = m => { if (m === mode) return; mode = m; document.documentElement.dataset.input = m; if (m !== 'mouse') { hover = null; try { Stage()?.hover?.(null); } catch (e) {} } cb('mode', m); };
@@ -42,13 +42,13 @@ function press(n, slot, x, y) {
     if (h.dead || h.out || h.boxed) return deny(n, slot, 'down'); const wait = k < 3 ? h.cd[k] : 0;
     if (wait > BUFFER / 1000 + .02) return deny(n, slot, 'wait'); if (k === 3 && !(h.show >= 100)) return deny(n, slot, 'charge'); if (k === 4 && h.dc !== undefined && h.dc < 1 && (h.dcd || 0) > BUFFER / 1000 + .02) return deny(n, slot, 'wait');
   }
-  s.until[k] = now() + BUFFER; s.tried[k] = 0; if (x !== undefined) { const p = k === 4 ? s.dashAt : k < 3 ? s.at[k] : null; if (p) { p[0] = x; p[1] = y; } if (k < 3) s.I.at[k] = p; if (k === 4) s.I.dashAt = p; } else { if (k < 3) s.I.at[k] = null; if (k === 4) s.I.dashAt = null; } return true;
+  s.until[k] = KEPT; if (x !== undefined) { const p = k === 4 ? s.dashAt : k < 3 ? s.at[k] : null; if (p) { p[0] = x; p[1] = y; } if (k < 3) s.I.at[k] = p; if (k === 4) s.I.dashAt = p; } else { if (k < 3) s.I.at[k] = null; if (k === 4) s.I.dashAt = null; } return true;
 }
 function deny(n, slot, why) { cb('deny', { slot, why, i: n }); return false; }
 const gone = (s, k) => { s.until[k] = 0; if (k < 3) s.I.at[k] = null; if (k === 4) s.I.dashAt = null; };
-function settle(s, h, ran) { // drop presses that were used or are too old. A press always gets at least one try, even at a low frame rate
+function settle(s, h, ran) { // drop presses that were used or are too old. Counted in steps, so slow machines and slow motion lose no press
   if (h) { for (let i = 0; i < 3; i++) { if (s.until[i] && (s.I.used >> i & 1 || h.cd[i] > s.cd[i] + .05)) gone(s, i); s.cd[i] = h.cd ? h.cd[i] : 0; } if (s.until[3] && (s.I.used & 8 || h.show < s.show - 30)) gone(s, 3); if (s.until[4] && (s.I.used & 16 || h.dt !== s.dt && s.dt !== null || h.dc < s.dc)) gone(s, 4); s.show = h.show || 0; s.dc = h.dc || 0; s.dt = h.dt ?? null; }
-  s.I.used = 0; const t = now(); for (let k = 0; k < 5; k++) if (s.until[k]) { if (ran) s.tried[k]++; if (t > s.until[k] && s.tried[k]) gone(s, k); }
+  s.I.used = 0; if (ran) for (let k = 0; k < 5; k++) if (s.until[k] && --s.until[k] <= 0) gone(s, k);
   for (let i = 0; i < 3; i++) s.I.cast[i] = s.until[i] > 0; s.I.ult = s.until[3] > 0; s.I.dash = s.until[4] > 0;
 }
 
@@ -80,7 +80,7 @@ function leftClick(px, py) {
   if (aim) { aim.x = world[0]; aim.y = world[1]; return fire(); } const f = foeClicked(px, py); if (f) { amove = false; order = { k: 'attack', id: f.id }; marker(f.x, f.y, 'attack'); return; }
   if (amove) { amove = false; order = { k: 'amove', x: world[0], y: world[1] }; marker(world[0], world[1], 'attack'); return; } if (opts.leftMove) rightClick(px, py);
 }
-function holeAt() { let b = -1, m = 80; (room.holes || []).forEach((q, i) => { const d = hyp(q.x - world[0], q.y - world[1]); if (d < m) { m = d; b = i; } }); if (b < 0) { whack = -1; return false; } whack = b; const q = room.holes[b]; giveMove(q.x, q.y + 48, true); return true; }
+function holeAt() { let b = -1, m = 80; (room.holes || []).forEach((q, i) => { const d = hyp(q.x - world[0], q.y - world[1]); if (d < m) { m = d; b = i; } }); if (b < 0) return false; const q = room.holes[b]; giveMove(q.x, q.y, true); steer.on = false; return true; } // the rules walk over and hit it
 
 /* ---- mouse. Mouse events, because a second button held down sends no pointerdown ---- */
 const isMouse = e => now() - lastTouch > 700, onUi = e => { const t = e.target; return !!(t && t.closest && t.closest('button,a,input,select,label,[data-skill]')); };
@@ -194,7 +194,6 @@ function read(g) {
     if (steer.on && !steer.foe && playing && k !== 'derby' && k !== 'gallery' && t - steer.last >= STEER && hyp(world[0] - steer.x, world[1] - steer.y) > 5) giveMove(world[0], world[1], false);
     const f = playing && mouse.inside && k === 'fight' ? foeUnder(mouse.x, mouse.y) : null; hoverX = mouse.x; hoverY = mouse.y; if (f !== hover) { hover = f; try { Stage()?.hover?.(f); } catch (e) {} } setCursor(!playing ? 'menu' : aim ? 'aim' : amove ? 'charge' : f ? 'attack' : 'default');
   } else if (mode === 'touch' && h) { me.mx = stick.dx; me.my = stick.dy; if (k === 'derby' && !stick.dx && !stick.dy) me.mx = me.my = 0; if (aim && aim.from === 'touch') { aim.x = h.x + aim.rx; aim.y = h.y + aim.ry; me.ax = aim.x; me.ay = aim.y; } else { const p = smart(h, 0, stick.dx, stick.dy); me.ax = p[0]; me.ay = p[1]; } if (k === 'gallery') for (const q of thumbs.values()) if (q) press(0, 'dash'); }
-  if (whack >= 0 && k === 'whack' && h) { const q = g.holes[whack]; if (!q) whack = -1; else if (hyp(q.x - h.x, q.y - h.y) < 88) { if (q.up > 0) press(0, 'dash'); whack = -1; } }
   if (humans > 1 && !pads[1]) { const b = seats[1].I, q = hero(1); b.mx = (down.has(PAL.right) ? 1 : 0) - (down.has(PAL.left) ? 1 : 0); b.my = (down.has(PAL.down) ? 1 : 0) - (down.has(PAL.up) ? 1 : 0); if (q) { const p = smart(q, 0, b.mx, b.my); b.ax = p[0]; b.ay = p[1]; if (k !== 'fight' && (down.has(PAL.dash) || PAL.skill.some(c => down.has(c))) && k !== 'cannon') press(1, 'dash'); } }
   if (aim && !alive(h)) aim = null; me.pick = mode === 'mouse'; if (order) { me.order = order; order = null; } settle(seats[0], h, false); if (humans > 1) settle(seats[1], hero(1), false);
   const fx = FX(); if (fx && fx.preview) { try { if (aim && h && !aim.cancel && playing) { preview.h = h; preview.slot = aim.slot; preview.skill = h.sk[aim.slot]; preview.ax = aim.x; preview.ay = aim.y; fx.preview(preview); shown = true; } else if (shown) { shown = false; fx.preview(null); } } catch (e) {} }
@@ -205,7 +204,7 @@ function ticked(g) { me.order = null; seats[1].I.order = null; settle(seats[0], 
 // Menus: gamepads still need reading when no tent runs.
 function idle() { if (!anyPad) return; findPads(); readPad(0); if (humans > 1 && pads[1]) readPad(1); }
 function reset() {
-  aim = null; amove = false; order = null; whack = -1; steer.on = mouse.left = false; down.clear(); stick.id = null; stick.dx = stick.dy = 0; stickShow(); for (const t of thumbs.values()) t.b.classList.remove('held', 'cancel'); thumbs.clear(); held[0] = held[1] = null; for (const s of seats) { for (let k = 0; k < 5; k++) gone(s, k); const I = s.I; I.order = null; I.mx = I.my = 0; I.cast.fill(false); I.ult = I.dash = false; I.used = 0; s.dt = null; s.cd.fill(0); s.show = s.dc = 0; }
+  aim = null; amove = false; order = null; steer.on = mouse.left = false; down.clear(); stick.id = null; stick.dx = stick.dy = 0; stickShow(); for (const t of thumbs.values()) t.b.classList.remove('held', 'cancel'); thumbs.clear(); held[0] = held[1] = null; for (const s of seats) { for (let k = 0; k < 5; k++) gone(s, k); const I = s.I; I.order = null; I.mx = I.my = 0; I.cast.fill(false); I.ult = I.dash = false; I.used = 0; s.dt = null; s.cd.fill(0); s.show = s.dc = 0; }
   if (hover) { hover = null; try { Stage()?.hover?.(null); } catch (e) {} } if (shown) { shown = false; try { FX()?.preview?.(null); } catch (e) {} }
 }
 function play(on, n, g) { if (n) humans = n; if (g) room = g; if (playing === !!on) return; playing = !!on; reset(); if (canvas) canvas.style.touchAction = 'none'; if (!on) setCursor('menu'); else setCursor('default'); }

@@ -35,7 +35,7 @@ function readRun() {
 
 /* ---- the state of the night ---- */
 let mode = 'title', from = 'title', run = null, g = null, todo = [], who = 0, offers = null, ended = null, saved = readRun();
-let clock = 0, acc = 0, stop = 0, stopBank = .12, slow = 0, slowK = 1, slowRest = 0, last = 0, tune = '', shown = 0, speed = 1, bot = false, god = false, touring = false, tourT = 0, frames = 0, fps = 60;
+let lastBlow = null, clock = 0, acc = 0, stop = 0, stopBank = .12, slow = 0, slowK = 1, slowRest = 0, last = 0, tune = '', shown = 0, speed = 1, bot = false, god = false, touring = false, tourT = 0, frames = 0, fps = 60;
 const screen = (name, data) => call('UI', 'screen', name, data || {}), sound = kind => call('Sound', 'ui', kind);
 const keep = () => { if (run && !bot) save('run', { save: SAVE, run, todo }); };
 function go(m) { mode = m; clock = 0; shown = 0; In.play(m === 'play', run ? run.humans : humans, g); music(); }
@@ -44,7 +44,7 @@ function music() {
   const key = m + act; if (key !== tune) { tune = key; call('Sound', 'music', m, act); }
 }
 /* ---- menus ---- */
-function title() { if (mode !== 'title') saved = readRun(); g = null; run = null; ended = null; call('FX', 'clear'); go('title'); screen('title', { hasRun: !!saved, stop: saved ? saved.run.stop + 1 : 0, tokens: me.tokens, best: me.best, wins: me.wins }); }
+function title() { call('Sound', 'pause', false); if (mode !== 'title') saved = readRun(); g = null; run = null; ended = null; call('FX', 'clear'); go('title'); screen('title', { hasRun: !!saved, stop: saved ? saved.run.stop + 1 : 0, tokens: me.tokens, best: me.best, wins: me.wins }); }
 function parties() { g = null; if (lookAt && has(lookAt)) lookAt = null; party = readParty(party); diff = clamp(diff, 0, me.top); save('party', party); save('diff', diff); go('party'); screen('party', { ids: [...party], own: heroIds.filter(has), tokens: me.tokens, diff, top: me.top, humans }); }
 const settings = () => { go('settings'); screen('settings', { opts, binds: In.binds, label: In.label, names: In.NAMES }); }, workshop = () => { go('workshop'); screen('workshop', { me }); };
 const back = () => { if (from === 'pause' && g) return pause(true); title(); };
@@ -64,16 +64,19 @@ function step() {
   offers = null; keep(); go('poster'); screen('poster', { run });
 }
 function enter() {
-  g = new F.Room(run, { bots: bot }); acc = stop = slow = 0; slowK = 1; stopBank = .12; call('FX', 'clear'); call('Stage', 'enter', g); call('UI', 'hudBuild', g, run, opts, In.binds); screen('play', {}); mark(g, true);
+  g = new F.Room(run, { bots: bot }); lastBlow = null; acc = stop = slow = 0; slowK = 1; stopBank = .12; call('FX', 'clear'); call('Stage', 'enter', g); call('UI', 'hudBuild', g, run, opts, In.binds); screen('play', {}); mark(g, true);
   if (g.boss) { go('intro'); call('Stage', 'intro', true); call('UI', 'bossCard', g.boss.F.name, g.boss.F.line); } else play();
 }
 function play() { if (mode === 'intro') { call('Stage', 'intro', false); call('UI', 'bossCard', null); } last = performance.now(); acc = 0; go('play'); }
-function pause(quiet) { if (mode !== 'play' && mode !== 'intro' && !quiet) return; if (mode === 'intro') { call('Stage', 'intro', false); call('UI', 'bossCard', null); } from = 'pause'; go('pause'); screen('pause', { run, room: g }); }
-function resumeRoom() { if (!g) return title(); screen('play', {}); call('UI', 'hudBuild', g, run, opts, In.binds); play(); }
+function pause(quiet) { if (mode !== 'play' && mode !== 'intro' && !quiet) return; if (mode === 'intro') { call('Stage', 'intro', false); call('UI', 'bossCard', null); } from = 'pause'; go('pause'); call('Sound', 'pause', true); screen('pause', { run, room: g }); }
+function resumeRoom() { if (!g) return title(); call('Sound', 'pause', false); screen('play', {}); call('UI', 'hudBuild', g, run, opts, In.binds); play(); }
 function done() {
-  if (g.over === 'lost') return ending(false, g.why); const at = run.stop, room = g, last3 = g.stars === 3, end = F.leave(run, g); if (end) return ending(true); todo = [];
+  if (g.over === 'lost') return ending(false, reason()); const at = run.stop, room = g, last3 = g.stars === 3, end = F.leave(run, g); if (end) return ending(true); todo = [];
   for (let i = 0; i < run.humans; i++) todo.push(['prize', i, last3 ? 1 : 0]); if (DEALS_AFTER.includes(at)) for (let i = 0; i < run.humans; i++) { const d = F.deal(run, i); if (d in F.DEALS) todo.push(['deal', i, d]); } todo.push(['market', 0], ['doors', 0]); keep(); go('result'); screen('result', { room, run });
 }
+// The rules only say "Out of lives." Add who landed the last hit.
+const BY = { poison: 'the poison', wax: 'the hot wax', fire: 'the fire', bang: 'a balloon', 'a pin': 'a thrown pin', 'a bigball': 'a rolling ball', 'a spark': 'a shower of sparks', 'a note': 'a sour note', 'a shard': 'flying glass' };
+function reason() { const w = g.why || 'Out of lives.'; return w === 'Out of lives.' && lastBlow ? `Out of lives. The last hit came from ${BY[lastBlow] || (Object.values(F.FOES).some(f => f.name === lastBlow) ? (/^[AEIOU]/.test(lastBlow) ? 'an ' : 'a ') : '') + lastBlow}.` : w; }
 function ending(won, why) {
   if (!bot) save('run', null); saved = null; const first = won && run.diff >= me.top, n = F.tokensFor(run, won, first); if (!bot) { me.tokens += n; me.best = Math.max(me.best, won ? 15 : run.stop + 1); if (won) { me.wins++; if (first) me.top = run.diff + 1; } save('me', me); }
   ended = { won, why, run, tokens: n, opened: first ? F.diffName(run.diff + 1) : null }; g = null; from = 'title'; call('FX', 'clear'); go('end'); screen('end', ended);
@@ -99,7 +102,7 @@ function react(ev) {
   const n = run.humans; for (let j = 0; j < ev.length; j++) { const e = ev[j]; switch (e[0]) {
     case 'perfect': if (e[3] < n) slowmo(n > 1 ? .6 : .35, .42, 1.6); break; case 'ouch': if (e[4] < n) freeze(e[3] > 0 && g.heroes[e[4]] && e[3] > g.heroes[e[4]].max * .16 ? .08 : .035); break; case 'ult': freeze(e[3] < n ? .1 : .04); break;
     case 'boom': if (e[4] < n && e[3] > 100) freeze(.045); break; case 'dmg': if (e[5] && e[4] < n) freeze(.025); break; case 'smash': freeze(.03); break; case 'mad': freeze(.1); slowmo(.4, .6); break; case 'bossdown': freeze(.11); slowmo(.22, 1.5); break;
-    case 'fall': if (e[3] < n) { const h = g.heroes[e[3]]; freeze(.1); if (h && (h.out || h.t.lives <= 1)) slowmo(.28, 1.2); } break; } }
+    case 'fall': if (e[3] < n) { lastBlow = typeof e[4] === 'string' ? e[4] : null; const h = g.heroes[e[3]]; freeze(.1); if (h && (h.out || h.t.lives <= 1)) slowmo(.28, 1.2); } break; } }
 }
 /* ---- drawing between two steps keeps movement smooth on fast screens ---- */
 const LISTS = ['heroes', 'foes', 'shots', 'pets'], swapped = [];
@@ -117,7 +120,11 @@ function simulate(real) {
   while (acc >= STEP && n < most && !g.over) { acc -= STEP; n++; remember(g); if (bot) { for (let i = 0; i < g.heroes.length; i++) botInputs[i] = g.brain(g.heroes[i], STEP); botInputs.length = g.heroes.length; } g.tick(STEP, bot ? botInputs : inputs); if (god) for (const h of g.heroes) { if (h.hp > 0) h.hp = h.max; h.t.lives = Math.max(h.t.lives, 3); } if (In.ticked) In.ticked(g); mark(g, false); if (g.ev.length > 340) flush(); }
   if (acc > STEP) acc = 0; flush(); draw(dt, clamp(acc / STEP, 0, 1)); hud(dt); music(); if (g.over) { go('outro'); }
 }
-function flush() { const ev = g.ev; if (!ev.length) return; if (!opts.numbers) { let n = 0; for (let i = 0; i < ev.length; i++) if (ev[i][0] !== 'dmg') ev[n++] = ev[i]; ev.length = n; } call('FX', 'events', ev, g); call('Sound', 'events', ev, g); call('UI', 'events', ev, g); react(ev); ev.length = 0; }
+const quiet = [];
+function flush() { // Sound hears every frame, also a quiet one. Effects leave out the numbers when they are switched off
+  const ev = g.ev; call('Sound', 'events', ev, g); if (!ev.length) return; let l = ev; if (!opts.numbers) { l = quiet; l.length = 0; for (let i = 0; i < ev.length; i++) if (ev[i][0] !== 'dmg') l.push(ev[i]); }
+  call('FX', 'events', l, g); call('UI', 'events', ev, g); react(ev); ev.length = 0;
+}
 /* ---- the loop ---- */
 let lookAt = null; const lookIds = [];
 const pickData = { ids: party, i: 0 }, endData = { won: false }, none = {};
@@ -142,7 +149,7 @@ In.on = (what, v) => {
   if (what === 'mode') { if (g && (mode === 'play' || mode === 'intro')) call('UI', 'hudBuild', g, run, opts, In.binds); return; }
   if (what === 'back') { if (mode === 'play') pause(); else if (mode === 'intro') play(); else if (mode === 'pause') resumeRoom(); else if (mode === 'how' || mode === 'settings') back(); else if (mode === 'party' || mode === 'workshop') title(); }
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden && !touring) pause(); call('Sound', 'pause', document.hidden); if (!document.hidden) last = performance.now(); }); addEventListener('blur', () => { if (!bot) pause(); }); addEventListener('resize', () => call('Stage', 'size')); addEventListener('orientationchange', () => setTimeout(() => call('Stage', 'size'), 250));
+document.addEventListener('visibilitychange', () => { if (document.hidden && !touring) pause(); call('Sound', 'pause', document.hidden || !!g && (mode === 'pause' || from === 'pause' && (mode === 'how' || mode === 'settings'))); if (!document.hidden) last = performance.now(); }); addEventListener('blur', () => { if (!bot) pause(); }); addEventListener('resize', () => call('Stage', 'size')); addEventListener('orientationchange', () => setTimeout(() => call('Stage', 'size'), 250));
 /* ---- test hooks ---- */
 let tours = null; function tour(real) { // plays the menus too
   tourT += real; if (tourT < .15 / Math.min(speed, 4)) return; tourT = 0; const p = n => Math.floor(Math.random() * n); if (mode === 'pick') act('take', p(offers.length)); else if (mode === 'deal') act(p(2) ? 'yes' : 'no'); else if (mode === 'market') { for (let i = 0; i < 6; i++) act('buy', i); if (mode === 'market') act('next'); } else if (mode === 'doors') act('door', p(offers.length)); else if (mode === 'poster') act('enter'); else if (mode === 'result') { tours && tours.push([run.stop, g.S.obj || g.S.boss, g.stars, Math.round(g.t)]); act('next'); } else if (mode === 'end') touring = false; }
