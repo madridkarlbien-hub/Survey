@@ -30,3 +30,12 @@ manga page, one colour per element, cut-in panels for special moves.
 - [x] Share or Steal: new look and deeper play (two-ink print look with real hands, 12 rounds, secret goals, twists)
 - [x] Tournament Arc rebuilt: sculpted manga fighters, captain creator, 36 fighters, 28 pieces of gear, 7 arenas, hand-fired special chains, ranks
 - [x] The Monster Next Door: more variety (new signs, special visitors, events, gifts, endless mode)
+
+## Seven Moons (`moons/`), started Dec 23
+You are the sea serpent Bakunawa. Circle spirits with your own body to swallow them. Every band of your body has a power, and only the bands inside the loop go off, so their order is the build. The whole screen is woven cloth.
+- [x] Rules: coil, bands, spirits, seven moons, market; bots check balance
+- [x] Woven look (ikat threads in a shader, stepped textile figures)
+- [x] Page, controls for mouse, keys and touch, sound made of gongs
+- [x] Played at laptop and phone size, artifact created
+Private artifact: https://claude.ai/artifact/6RdLJN3mwUauKaQpERxxQ9
+Ideas for later runs (not promised): harder tides after a win, a daily sea, a few more spirits. Bots with random bands win about 17%.
