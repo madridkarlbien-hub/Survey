@@ -2,15 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Share or Steal</title>
-<meta name="claude:search" content="A two-player couch party game for one keyboard or one phone, with one button each. Five quick fiesta rounds let you work together to fill a shared pot or betray each other for quick points, then both secretly choose to share or steal the pot. Bright yellow fiesta look. Party minigames, co-op and betrayal, split or steal, with a computer partner for solo play.">
+<meta name="claude:search" content="Two-player party game for one keyboard or one phone, one button each. Twelve quick rounds, secret wishes and rule twists. Fill the pot together or betray each other, then both choose in secret. Four computer rivals for solo play. Printed in two inks.">
 <meta name="author" content="Karl Bien Madrid">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito+Sans:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Familjen+Grotesk:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
-<div id="app" class="behind">
+<div id="app">
   <div id="bar"><h2 id="what"></h2><span id="pot"></span><button id="snd">Mute</button><button id="quit">Quit</button></div>
-  <div id="stage"><canvas id="cv" role="img" aria-label="Game stage"></canvas><div id="count" aria-live="assertive"></div><div id="time"></div></div>
-  <div class="pads"><button class="pad a" id="pa"></button><button class="pad b" id="pb"></button></div>
+  <div id="stage"><canvas id="cv" role="img" aria-label="The table"></canvas><div id="count" aria-live="assertive"></div><div id="sheet"></div></div>
+  <div class="pads"><button class="pad a" id="pa"></button><div id="time"><i></i></div><button class="pad b" id="pb"></button></div>
 </div>
-<div id="sheet" class="home"></div>
-<script src="rounds.js"></script><script src="draw.js"></script><script src="game.js"></script>
+<script src="rounds.js"></script><script src="print.js"></script><script src="draw.js"></script><script src="game.js"></script>
 </body></html>

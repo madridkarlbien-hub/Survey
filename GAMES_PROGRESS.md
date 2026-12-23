@@ -27,6 +27,6 @@ manga page, one colour per element, cut-in panels for special moves.
 ## Redesign after feedback (English only, less generic look, stronger gameplay)
 - [x] All three games in English. Renamed: The Monster Next Door (aswang/), Share or Steal (couch/)
 - [x] The Monster Next Door rebuilt: hand-held lamp, live-lit 3D faces, seven nights, gifts
-- [ ] Share or Steal: new look and deeper play (two-ink print look with real hands, 12 rounds, secret goals, twists)
+- [x] Share or Steal: new look and deeper play (two-ink print look with real hands, 12 rounds, secret goals, twists)
 - [x] Tournament Arc rebuilt: sculpted manga fighters, captain creator, 36 fighters, 28 pieces of gear, 7 arenas, hand-fired special chains, ranks
 - [ ] The Monster Next Door: more variety (new signs, special visitors, events, gifts, endless mode)
