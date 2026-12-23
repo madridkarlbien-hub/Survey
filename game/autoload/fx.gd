@@ -6,6 +6,14 @@ extends Node
 
 const SFX_DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
+const AMBIENCE_DIR := "res://audio/ambience/"
+## Music dips this much while a menu pauses the game (level-up cards, pause).
+const DUCK_PAUSED_DB := -6.0
+## ...and this much under a victory / defeat sting.
+const DUCK_STING_DB := -14.0
+const STINGS := ["victory", "defeat"]
+## Ambience (insects, frogs, wind) sits this far under the music volume.
+const AMBIENCE_DB := -9.0
 const VOICES := 16
 ## The same sound can't restart more often than this (keeps swarms from roaring).
 const SFX_MIN_GAP_MS := 40
@@ -22,6 +30,12 @@ var _voices: Array[AudioStreamPlayer] = []
 var _next_voice := 0
 var _music: AudioStreamPlayer
 var _music_name := ""
+var _music_base_db := 0.0
+var _duck_db := 0.0
+var _sting_until := 0
+var _ambience: AudioStreamPlayer
+var _ambience_name := ""
+var _ambience_scene := ""
 var _streams := {}
 var _last_played := {}
 var _shake := 0.0
@@ -38,6 +52,8 @@ func _ready() -> void:
 		_voices.append(voice)
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	_ambience = AudioStreamPlayer.new()
+	add_child(_ambience)
 
 
 func _process(delta: float) -> void:
@@ -51,6 +67,8 @@ func _process(delta: float) -> void:
 	if camera:
 		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 	_shake = move_toward(_shake, 0.0, 40.0 * real_delta)
+	if not muted:
+		_update_ducking(real_delta)
 
 
 ## Play a sound effect by name (a file in audio/sfx/), with a little pitch variety.
@@ -61,6 +79,8 @@ func play(sound: String, pitch_spread := 0.08, volume_db := 0.0) -> void:
 	if now - int(_last_played.get(sound, -1000)) < SFX_MIN_GAP_MS:
 		return
 	_last_played[sound] = now
+	if sound in STINGS:
+		_sting_until = now + 4500
 	var stream := _stream(SFX_DIR + sound + ".ogg")
 	if stream == null or SaveData.sfx_volume <= 0.0:
 		return
@@ -80,13 +100,62 @@ func music(track: String) -> void:
 	if track == _music_name:
 		return
 	_music_name = track
-	var stream: AudioStreamOggVorbis = _stream(MUSIC_DIR + track + ".ogg")
+	var stream: AudioStreamOggVorbis = music_stream(track)
 	if stream == null:
 		_music.stop()
 		return
 	stream.loop = true
 	_music.stream = stream
 	_music.play()
+
+
+## The stream for a music track; "battle_2" falls back to "battle" when an
+## act has no track of its own.
+func music_stream(track: String) -> AudioStream:
+	var stream := _stream(MUSIC_DIR + track + ".ogg")
+	if stream == null and track.contains("_"):
+		stream = _stream(MUSIC_DIR + track.get_slice("_", 0) + ".ogg")
+	return stream
+
+
+## A quiet looping bed under the music (a file in audio/ambience/, "" = none).
+## It stops by itself when the scene that asked for it is left.
+func ambience(name: String) -> void:
+	if muted:
+		return
+	apply_volumes()
+	var scene := get_tree().current_scene
+	_ambience_scene = scene.scene_file_path if scene else ""
+	if name == _ambience_name:
+		return
+	_ambience_name = name
+	var stream: AudioStreamOggVorbis = _stream(AMBIENCE_DIR + name + ".ogg") if name != "" else null
+	if stream == null:
+		_ambience.stop()
+		return
+	stream.loop = true
+	_ambience.stream = stream
+	_ambience.volume_db = _music_base_db + AMBIENCE_DB
+	_ambience.play()
+
+
+func _update_ducking(real_delta: float) -> void:
+	var target := 0.0
+	if get_tree().paused:
+		target = DUCK_PAUSED_DB
+	if Time.get_ticks_msec() < _sting_until:
+		target = DUCK_STING_DB
+	# Duck quickly, come back gently.
+	var rate := 30.0 if target < _duck_db else 8.0
+	_duck_db = move_toward(_duck_db, target, rate * real_delta)
+	_music.volume_db = _music_base_db + _duck_db
+	if _ambience_name != "":
+		var scene := get_tree().current_scene
+		if scene != null and scene.scene_file_path != _ambience_scene:
+			_ambience.stop()
+			_ambience_name = ""
+		else:
+			_ambience.volume_db = _music_base_db + AMBIENCE_DB + _duck_db * 0.5
 
 
 ## Stop and let go of every sound (before quitting, so nothing leaks).
@@ -97,6 +166,9 @@ func shutdown() -> void:
 	_music.stop()
 	_music.stream = null
 	_music_name = ""
+	_ambience.stop()
+	_ambience.stream = null
+	_ambience_name = ""
 	_streams.clear()
 	Engine.time_scale = 1.0
 
@@ -106,8 +178,10 @@ func _exit_tree() -> void:
 
 
 func apply_volumes() -> void:
-	_music.volume_db = linear_to_db(maxf(SaveData.music_volume, 0.0001))
+	_music_base_db = linear_to_db(maxf(SaveData.music_volume, 0.0001))
+	_music.volume_db = _music_base_db + _duck_db
 	_music.stream_paused = SaveData.music_volume <= 0.0
+	_ambience.stream_paused = SaveData.music_volume <= 0.0
 
 
 func shake(amount: float) -> void:

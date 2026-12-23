@@ -320,6 +320,7 @@ func _boss_think(delta: float, slow: float) -> void:
 		_enraged = true
 		speed *= 1.25
 		room.banner("%s is enraged!" % room.boss_name(), 2.0)
+		Fx.play("boss_phase")
 		room.shake(0.6)
 		set_shader("corrupt", 1.6)
 	var to_hero := hero.global_position - global_position

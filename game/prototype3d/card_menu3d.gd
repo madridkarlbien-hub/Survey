@@ -96,6 +96,7 @@ func refresh_cards(cards: Array) -> void:
 		card.disabled = info.get("locked", false)
 		var id: String = info["id"]
 		card.pressed.connect(func() -> void: _pick(id))
+		card.mouse_entered.connect(func() -> void: Fx.play("hover", 0.06, -6.0))
 		_row.add_child(card)
 		card.deal(0.06 * i)
 		_cards.append([card, id])

@@ -93,7 +93,7 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 | `scenes/ui/` | HUD, `LevelUpMenu`, `ChoiceMenu` (generic), `TouchControls`, `PauseMenu`, `SettingsMenu`, title screen |
 | `tools/` | Test runner, playtest bot, screenshot run, web build, art import, audio synth (`make_audio.py`), hero preview |
 | `art/heroes`, `art/enemies` | Sprites shrunk from Karl's uploads (`tools/import_art.py`) |
-| `audio/` | Synthesized SFX (`tools/make_audio.py`) and music (`tools/make_music.py`: stereo pad, bass, kulintang gongs, bamboo flute, drums, reverb; replaced the harsh old tracks after Karl's feedback) |
+| `audio/` | Synthesized SFX (`tools/make_audio.py`: layered transient/body/tail, soft top, loudness-normalised per category) and music (`tools/make_music.py`: kulintang, agung, gangsa, kudyapi, kubing, tongatong, flute, choir; `hub`, per-act `battle` / `battle_2` / `battle_3`, epic `boss`, `victory`/`defeat` stings into `sfx/`, `ambience/amb_1..3` loops). `Fx.music("battle_N")` falls back to `battle`; `Fx.ambience(name)` plays a quiet bed that stops when the scene changes; music ducks while the tree is paused (menus) and under stings |
 | `fonts/`, `ui/theme.tres` | Alegreya SC / Alegreya Sans / Noto Sans Tagalog (SIL OFL) and the lacquer-and-gold theme (`tools/make_theme.gd`) |
 | `scenes/ui/icons.gd` | 42 hand-drawn vector icons (one style); data files name their `icon` |
 | `scenes/ui/choice_card.gd`, `icon_row.gd`, `hud_art.gd` | Illustrated cards (boons, upgrades, heroes), icon rows, the drawn in-run HUD |

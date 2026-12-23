@@ -124,13 +124,14 @@ func _start_room() -> void:
 	frozen = false
 	var kind := Run3D.room_kind
 	hero.global_position = Vector3(0, 0, 3.0)
+	Fx.ambience("amb_%d" % (Run3D.act + 1))
 	if kind in ["store", "spring"]:
 		Fx.music("hub")
 		state = "reward"
 		_hint_left = 0.0
 		_later(0.6, _give_reward)
 		return
-	Fx.music("boss" if kind == "boss" else "battle")
+	Fx.music("boss" if kind == "boss" else "battle_%d" % (Run3D.act + 1))
 	state = "fight"
 	fighting = true
 	var base := 26 + Run3D.act * 10 + Run3D.room * 5
@@ -913,7 +914,7 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 				from = next
 	foe.take_hit(amount, push)
 	if source != "burn":
-		Fx.play("hit", 0.15, -9.0)
+		Fx.play("crit" if crit else "hit", 0.15, -9.0)
 	var color := Color(1.0, 0.92, 0.8)
 	if crit:
 		color = Color(1.0, 0.85, 0.2)
@@ -1147,7 +1148,7 @@ func _blast(at: Vector3, reach: float, damage: float, color: Color) -> void:
 func on_enemy_died(enemy: Corrupted3D) -> void:
 	enemies.erase(enemy)
 	Run3D.kills += 1
-	Fx.play("kill", 0.15, -8.0)
+	Fx.play("elite_death" if enemy.elite or enemy.boss else "kill", 0.15, -4.0 if enemy.elite or enemy.boss else -8.0)
 	hero.add_special(0.15 if enemy.big else 0.035)
 	var at := enemy.global_position
 	var orbs := 0 if enemy.boss else 5 if enemy.elite else 3 if enemy.big else 1
