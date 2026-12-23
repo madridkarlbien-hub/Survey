@@ -52,3 +52,13 @@ Bot results: Bakunawa wins about 30% at tide 0 and 4% at tide 6. The Storm Serpe
 - [x] Hard matches: a tougher opponent for a known reward
 - [x] Bots, browser test at both sizes, artifact updated
 Bot results: aiming for combos wins the title 73% of the time at rank 0 and 25% at rank 5; random buying 5%; always taking hard matches 55%.
+
+## Closing Night (`fair/`), asked for by the user on Dec 23
+Four animal performers fight through 15 tents of a carnival that will not close. Its systems follow Dota 2's Midway of Madness (star-rated rooms, a hunter when time runs out, souvenirs that change skills, backstage deals, sideshows, wheel and spotlight boss, encore). Names, characters, story and art are original. Look: jointed plywood puppets under one swinging lamp, so every shadow moves.
+- [x] Rules: heroes, skills, souvenirs, rooms, bosses, shop, deals, sideshows, workshop; bots check balance
+- [x] Puppet art, swinging lamp and shadows
+- [x] Page, mouse, keys, touch, second player, organ music
+- [x] Played at laptop and phone size, artifact created
+Link: https://claude.ai/artifact/28bMawssjrtYUKfyx1CEX6 (slug 0928845b-7a17-4dda-af50-230ca5c177bd).
+Results: a clumsy simulated player finishes 13 of 14 tours on the first night and 6 of 14 on the second; four bots finish 14% on the fourth. Doing nothing never wins. No person has played it yet.
+Ideas for later: more bosses and sideshows, a second souvenir set per performer.
