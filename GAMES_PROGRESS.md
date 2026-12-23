@@ -45,3 +45,10 @@ Ideas for later runs (not promised): harder tides after a win, a daily sea, a fe
 - [x] Two more creatures: Sirena (her song turns you) and the Sarimanok (a rare bird worth chasing)
 - [x] Bots, browser test at both sizes, artifact updated
 Bot results: Bakunawa wins about 30% at tide 0 and 4% at tide 6. The Storm Serpent is the strongest start (50%).
+
+### Tournament Arc, second pass (Dec 23)
+- [x] 15 element combos: two chained specials of different elements set off a named team attack, with a collection to fill
+- [x] 12 captain techniques, one learned after rounds 2, 4 and 6
+- [x] Hard matches: a tougher opponent for a known reward
+- [x] Bots, browser test at both sizes, artifact updated
+Bot results: aiming for combos wins the title 73% of the time at rank 0 and 25% at rank 5; random buying 5%; always taking hard matches 55%.

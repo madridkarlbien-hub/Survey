@@ -87,23 +87,38 @@ const ARENAS = [
   { id: 'gym', name: 'School gym', text: 'No tricks. The better team wins.' }, { id: 'rain', name: 'Rooftop in the rain', text: 'Everyone gains energy 40% faster.' }, { id: 'glass', name: 'Glass bridge', text: 'Everyone has 30% less health.' },
   { id: 'crowd', name: 'Sold-out stadium', text: 'Special moves do 40% more.' }, { id: 'fog', name: 'Foggy shrine', text: 'Nobody can aim at the back. All attacks hit the front.' }, { id: 'neon', name: 'Neon crossing', text: 'Everyone attacks 30% faster.' }, { id: 'ruin', name: 'Broken temple', text: 'Healing works at half strength.' },
 ];
+// Two chained specials of different elements set off a team attack, once each per fight. Order does not matter.
+const COMBOS = {
+  'fire+bolt': ['Flashpoint', 'Hits every enemy'], 'fire+tide': ['Steam Burst', 'Every enemy loses 15% attack'], 'fire+wind': ['Wildfire', 'Every enemy burns hard'], 'fire+dark': ['Black Flame', 'A huge hit on the weakest enemy'], 'fire+iron': ['Forge Heart', 'The team gains 15% attack'],
+  'bolt+tide': ['Live Water', 'Stuns every enemy for a second'], 'bolt+wind': ['Thunderhead', 'The team attacks 15% faster'], 'bolt+dark': ['Blackout', 'Every enemy loses 40 energy'], 'bolt+iron': ['Railgun', 'A huge hit on the enemy at the back'],
+  'tide+wind': ['Monsoon', 'Heals the team for 12%'], 'tide+dark': ['Undertow', 'Drags down the front enemy and heals the team'], 'tide+iron': ['Harbor Wall', 'Shields the team'], 'wind+dark': ['Vanish', 'Every teammate dodges one more hit'], 'wind+iron': ['Blade Storm', 'Cuts the first three enemies'], 'dark+iron': ['Last Rites', 'Any enemy under 20% health falls'],
+};
+const comboOf = (a, b) => COMBOS[a + '+' + b] ? a + '+' + b : COMBOS[b + '+' + a] ? b + '+' + a : null;
+// The captain learns one after winning rounds 2, 4 and 6.
+const TECHS = {
+  opener: ['First Page', 'The captain starts with a special ready'], stand: ['Never Stay Down', 'The captain gets up once with 50% health'], speech: ['Big Speech', 'The captain\'s special also heals the team for 8%'], bond: ['Two As One', 'Combos are 60% stronger'], limit: ['No Limits', 'The captain can overcharge a special twice as far'], rage: ['Red Mist', 'Under half health, the captain hits 60% harder'],
+  cover: ['Behind Me', 'The team takes 12% less damage while the captain stands'], breath: ['Deep Breath', 'The captain gains energy 40% faster'], faces: ['Many Faces', 'The captain counts for every role on the team'], beat: ['Long Beat', 'You get one more second to continue a chain'], encore: ['Encore', 'Each combo can happen twice per fight'], fame: ['Crowd Favorite', '2 more budget after every win'],
+};
+const PRIZES = { gold: ['6 more budget', r => { r.gold += 6; }], life: ['1 life back', r => { r.lives = Math.min(LIVES, r.lives + 1); }], gear: ['An extra piece of gear', (r, g) => { r.bag.push(g.pick(GEAR.slice(0, 16)).id); }] };
+const canHard = round => round > 1 && round < WINS, prize = run => { const g = rng(run.seed * 7 + run.round * 53), k = Object.keys(PRIZES).filter(x => x !== 'life' || run.lives < LIVES); return g.pick(k); };
 const FORM = [0, 1, 1.75, 2.9], WINS = 8, LIVES = 3, ROLL = 1, SHOP = 5, BENCH = 3;
 const teamSize = round => Math.min(5, 3 + Math.floor((round - 1) / 2)), income = round => round === 1 ? 6 : 7 + Math.floor(round / 2);
 const sellFor = u => u.id === 'cap' ? 0 : Math.max(1, byId[u.id].cost * [0, 1, 2, 4][u.form] - 1);
 function rng(n) { let a = n >>> 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.pick = x => x[Math.floor(f() * x.length)]; return f; }
 
-function bonuses(team) {
+function bonuses(team, tech = []) {
   const seen = {}, out = {}; team.filter(Boolean).forEach(u => { const f = byId[u.id], s = new Set([f.el, f.tr]); if (u.gear && u.gear[2] === '-') s.add(u.gear.slice(3)); s.forEach(k => (seen[k] ||= new Set()).add(u.id)); });
+  if (tech.includes('faces') && team.some(u => u && u.id === 'cap')) for (const k in seen) if (TROPES[k]) seen[k].add('cap');
   for (const k in seen) { const g = ELEMENTS[k] || TROPES[k], n = seen[k].size; out[k] = { n, lv: n >= g.at[1] ? 2 : n >= g.at[0] ? 1 : 0 }; } return out;
 }
 const order = { guard: 0, beast: 1, hero: 2, rival: 3, trick: 4, mentor: 5 };
-const POWER = [.82, .98, 1.1, 1.3, 1.26, 1.32, 1.4, 1.5];
-function opponent(seed, round, rank = 0) {
-  const r = rng(seed * 31 + round * 977), el = r.pick(Object.keys(ELEMENTS)), tr = r.pick(Object.keys(TROPES)), size = teamSize(round), strong = [0, 0, 0, 0, 1, 2, 2, 3][round - 1], last = round === WINS, max = round < 3 ? 3 : 4;
+const POWER = [.82, .98, 1.16, 1.38, 1.36, 1.38, 1.52, 1.62];
+function opponent(seed, round, rank = 0, hard = false) {
+  const r = rng(seed * 31 + round * 977 + (hard ? 40009 : 0)), el = r.pick(Object.keys(ELEMENTS)), tr = r.pick(Object.keys(TROPES)), size = teamSize(round), strong = [0, 0, 0, 0, 1, 2, 2, 3][round - 1], last = round === WINS, max = round < 3 ? 3 : 4;
   const pool = FIGHTERS.filter(f => f.cost <= max), score = f => (f.el === el ? 1.1 : 0) + (f.tr === tr ? 1 : 0) + r() * .9, pick = pool.map(f => [score(f), f]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const team = pick.slice(0, last ? size - 1 : size); if (!team.some(f => f.tr === 'guard')) team[team.length - 1] = r.pick(pool.filter(f => f.tr === 'guard' && !team.includes(f)));
   if (last) team.push(byId.dark); team.sort((a, b) => order[a.tr] - order[b.tr]); const gear = [0, 0, 1, 1, 2, 2, 3, 4][round - 1], g = GEAR.slice(0, 16);
-  return { name: last ? byId.dark.name + '\'s Team' : `${ELEMENTS[el].school} ${TROPES[tr].school}`, power: POWER[round - 1] * (1 + rank * .06), arena: round === 1 ? ARENAS[0] : r.pick(ARENAS), team: team.map((f, i) => ({ id: f.id, form: f.id === 'dark' ? 2 : i < strong ? 2 : 1, gear: i < gear ? r.pick(g).id : null })) };
+  return { name: last ? byId.dark.name + '\'s Team' : `${ELEMENTS[el].school} ${TROPES[tr].school}`, power: POWER[round - 1] * (1 + rank * .06) * (hard ? 1.14 : 1), hard, arena: round === 1 ? ARENAS[0] : r.pick(ARENAS), team: team.map((f, i) => ({ id: f.id, form: f.id === 'dark' ? 2 : i < strong ? 2 : 1, gear: i < gear ? r.pick(g).id : null })) };
 }
 function shop(r, round) { const w = { 2: Math.max(4, 11 - round), 3: 6, 4: Math.min(6, round) }, bag = FIGHTERS.flatMap(f => Array(w[f.cost]).fill(f.id)); return Array.from({ length: SHOP }, () => r.pick(bag)); }
 
@@ -111,18 +126,18 @@ function shop(r, round) { const w = { 2: Math.max(4, 11 - round), 3: 6, 4: Math.
    A special is ready at 100 energy. Holding it overcharges it, up to 150. Specials fired close together chain. ---- */
 const CHAIN = 1.6, OVER = 150;
 function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
-  const U = [], B = [bonuses(mine), bonuses(theirs)], lv = (s, k) => B[s][k] ? B[s][k].lv : 0, A = this; let log = [], t = 0, sec = 0; const D = .05, chain = [{ n: 0, t: -9 }, { n: 0, t: -9 }];
-  A.auto = !!opts.auto; A.units = U; A.best = 0;
+  const U = [], tech = opts.tech || [], T = k => tech.includes(k), B = [bonuses(mine, tech), bonuses(theirs)], used = {}, LINK = CHAIN + (T('beat') ? 1 : 0), top = u => u.id === 'cap' && !u.side && T('limit') ? 200 : OVER, lv = (s, k) => B[s][k] ? B[s][k].lv : 0, A = this; let log = [], t = 0, sec = 0; const D = .05, chain = [{ n: 0, t: -9 }, { n: 0, t: -9 }];
+  A.auto = !!opts.auto; A.units = U; A.best = 0; A.combos = [];
   [[mine, 1], [theirs, power]].forEach(([team, pw], side) => team.filter(Boolean).forEach((u, i) => {
-    const f = byId[u.id], m = FORM[u.form] * pw, G = u.gear, k = lv(side, 'bolt'), h = lv(side, 'wind'), g = lv(side, 'guard'), mem = x => f.el === x || f.tr === x || G && G.slice(3) === x;
+    const f = byId[u.id], m = FORM[u.form] * pw, G = u.gear, k = lv(side, 'bolt'), h = lv(side, 'wind'), g = lv(side, 'guard'), cp = u.id === 'cap' && !side, mem = x => f.el === x || f.tr === x || cp && T('faces') && !!TROPES[x] || G && G.slice(3) === x;
     const hp = Math.round(f.hp * m * (G === 'belt' ? 1.3 : 1) * (arena === 'glass' ? .7 : 1));
-    U.push({ n: U.length, side, i, f, id: u.id, form: u.form, gear: G, mem, max: hp, hp, atk: f.atk * m * (G === 'wraps' ? 1.25 : 1), spd: f.spd * (k === 2 ? 1.45 : k && mem('bolt') ? 1.3 : 1) * (G === 'shoes' ? 1.25 : 1) * (arena === 'neon' ? 1.3 : 1), cd: .5 + i * .13 + side * .05, en: Math.min(100, [0, 30, 60][lv(side, 'mentor')] + (G === 'pill' ? 50 : 0)), sh: (g === 2 ? hp * .3 : g && i < 2 ? hp * .25 : 0) + (G === 'plate' ? hp * .35 : 0), dodge: (h === 2 ? 3 : h && mem('wind') ? 2 : 0) + (G === 'cloak' ? 3 : 0), stun: 0, burn: [], pow: 1, haste: 1, up: G === 'phoenix', dmg: 0 });
+    U.push({ n: U.length, side, i, f, id: u.id, form: u.form, gear: G, mem, max: hp, hp, atk: f.atk * m * (G === 'wraps' ? 1.25 : 1), spd: f.spd * (k === 2 ? 1.45 : k && mem('bolt') ? 1.3 : 1) * (G === 'shoes' ? 1.25 : 1) * (arena === 'neon' ? 1.3 : 1), cd: .5 + i * .13 + side * .05, en: Math.min(100, (cp && T('opener') ? 100 : 0) + [0, 30, 60][lv(side, 'mentor')] + (G === 'pill' ? 50 : 0)), sh: (g === 2 ? hp * .3 : g && i < 2 ? hp * .25 : 0) + (G === 'plate' ? hp * .35 : 0), dodge: (h === 2 ? 3 : h && mem('wind') ? 2 : 0) + (G === 'cloak' ? 3 : 0), stun: 0, burn: [], pow: 1, haste: 1, up: G === 'phoenix' ? .4 : 0, up2: cp && T('stand') ? .5 : 0, dmg: 0 });
   }));
   const live = s => U.filter(u => u.side === s && u.hp > 0), put = (...a) => log.push([+t.toFixed(2), ...a]), over = () => !live(0).length || !live(1).length;
-  const gain = (u, n) => { if (u.hp > 0) u.en = Math.min(OVER, u.en + n * [1, .8, .6][lv(1 - u.side, 'trick')] * (u.gear === 'radio' ? 1.35 : 1) * (arena === 'rain' ? 1.4 : 1) * (u.en >= 100 ? .8 : 1)); };
-  const might = u => u.atk * u.pow * (1 + Math.max(0, t - 30) / 15), heal = (u, n) => { if (u.hp > 0) u.hp = Math.min(u.max, u.hp + n * (arena === 'ruin' ? .5 : 1)); };
+  const gain = (u, n) => { if (u.hp > 0) u.en = Math.min(top(u), u.en + n * (u.id === 'cap' && !u.side && T('breath') ? 1.4 : 1) * [1, .8, .6][lv(1 - u.side, 'trick')] * (u.gear === 'radio' ? 1.35 : 1) * (arena === 'rain' ? 1.4 : 1) * (u.en >= 100 ? .8 : 1)); };
+  const might = u => u.atk * u.pow * (u.id === 'cap' && !u.side && T('rage') && u.hp < u.max / 2 ? 1.6 : 1) * (1 + Math.max(0, t - 30) / 15), heal = (u, n) => { if (u.hp > 0) u.hp = Math.min(u.max, u.hp + n * (arena === 'ruin' ? .5 : 1)); };
   function fall(u) {
-    if (u.up) { u.up = false; u.hp = u.max * .4; u.burn = []; put('rise', u.n); return; }
+    if (u.up || u.up2) { const back = u.up || u.up2; if (u.up) u.up = 0; else u.up2 = 0; u.hp = u.max * back; u.burn = []; put('rise', u.n); return; }
     u.hp = 0; put('fall', u.n); const b = lv(u.side, 'hero'); if (b) { const up = live(u.side).filter(x => x.mem('hero')); up.forEach(x => { heal(x, x.max * [0, .2, .35][b]); x.pow *= 1 + [0, .35, .6][b]; }); if (up.length) put('bond', up.map(x => x.n)); }
   }
   function hurt(a, u, n, kind) {
@@ -130,15 +145,24 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
     if (a && kind !== 'burn' && kind !== 'thorn' && u.dodge > 0) { u.dodge--; put('dodge', u.n); return; }
     if (a) { const k = a.mem('rival') ? lv(a.side, 'rival') : 0; if (k === 2) n *= 1.5; else if (k && (u.atk * u.pow > a.atk * a.pow || u.hp > a.hp)) n *= 1.3; if (a.gear === 'axe' && u.hp < u.max * .25) n *= 2; if (a.mem('beast') && lv(a.side, 'beast') === 2 && a.hp < a.max / 2 && kind === 'hit') n *= 2; }
     const ir = lv(u.side, 'iron'); if (ir === 2) n *= .75; else if (ir && u.mem('iron')) n *= .82;
+    if (!u.side && T('cover') && U.some(q => q.id === 'cap' && !q.side && q.hp > 0)) n *= .88;
     const s = Math.min(u.sh, n); u.sh -= s; u.hp -= n - s; put('hit', a ? a.n : -1, u.n, Math.round(n), kind);
     if (a) { a.dmg += n; const l = lv(a.side, 'dark'), le = (l === 2 ? .35 : l && a.mem('dark') ? .25 : 0) + (a.gear === 'fangs' ? .2 : 0); if (le) heal(a, n * le);
       if (kind !== 'thorn') { const b = lv(a.side, 'fire'), pct = b === 2 ? .12 : b && a.mem('fire') ? .06 : a.gear === 'oil' ? .06 : 0; if (pct && u.burn.length < 3) u.burn.push({ left: 3, n: Math.min(u.max * pct, a.atk * 50 * pct) / 3 }); gain(u, 6); if (u.gear === 'thorns' && a.hp > 0) hurt(u, a, n * .25, 'thorn'); } }
     if (u.hp <= 0) fall(u);
   }
   const aim = (u, how) => { const e = live(1 - u.side); if (!e.length) return null; if (arena === 'fog') return e[0]; if (u.gear === 'scope' && how !== 'all') how = 'weak'; return how === 'back' ? e[e.length - 1] : how === 'weak' ? e.reduce((a, b) => b.hp < a.hp ? b : a) : how === 'strong' ? e.reduce((a, b) => b.atk * b.pow > a.atk * a.pow ? b : a) : how === 'charged' ? e.reduce((a, b) => b.en > a.en ? b : a) : e[0]; };
+  function combo(u, v, x) {
+    const key = u && comboOf(u.f.el, v.f.el); if (!key || (used[key] || 0) >= (T('encore') ? 2 : 1)) return; const foes = live(1), pals = live(0); if (!foes.length) return;
+    used[key] = (used[key] || 0) + 1; A.combos.push(key); const z = T('bond') ? 1.6 : 1, p = (might(u) + might(v)) / 2 * z; put('combo', v.n, u.n, COMBOS[key][0], key); const buff = (l, w, fn) => l.forEach(q => { fn(q); put('buff', q.n, w); }), hit = (e, k) => hurt(v, e, p * k, 'big'), weak = () => foes.reduce((a, b) => b.hp < a.hp ? b : a);
+    if (key === 'fire+bolt') foes.forEach(e => hit(e, 1.1)); if (key === 'fire+tide') buff(foes, 'Weaker', q => { q.pow = Math.max(.4, q.pow - .15 * z); }); if (key === 'fire+wind') buff(foes, 'Burning', q => { q.burn.push({ left: 4, n: p * .45 }); }); if (key === 'fire+dark') hit(weak(), 3.2); if (key === 'fire+iron') buff(pals, 'Stronger', q => { q.pow = Math.min(3, q.pow + .15 * z); });
+    if (key === 'bolt+tide') foes.forEach(q => { q.stun = Math.max(q.stun, 1 * z); put('stun', q.n, q.stun); }); if (key === 'bolt+wind') buff(pals, 'Faster', q => { q.haste = Math.min(2, q.haste + .15 * z); }); if (key === 'bolt+dark') buff(foes, 'Drained', q => { q.en = Math.max(0, q.en - 40 * z); }); if (key === 'bolt+iron') hit(foes[foes.length - 1], 3);
+    if (key === 'tide+wind') buff(pals, 'Heal', q => heal(q, q.max * .12 * z)); if (key === 'tide+dark') { hit(foes[0], 2.2); buff(pals, 'Heal', q => heal(q, q.max * .05 * z)); } if (key === 'tide+iron') buff(pals, 'Shield', q => { q.sh += q.max * .14 * z; }); if (key === 'wind+dark') buff(pals, 'Dodge up', q => { q.dodge += z > 1 ? 2 : 1; }); if (key === 'wind+iron') foes.slice(0, 3).forEach(e => hit(e, 1.5));
+    if (key === 'dark+iron') foes.forEach(e => { if (e.hp < e.max * .2 * z) hurt(v, e, e.hp + e.sh + e.max, 'big'); else hit(e, .5); });
+  }
   function special(u) {
-    const c = chain[u.side], m = u.f.move, foes = live(1 - u.side), pals = live(u.side); c.n = !u.side && !A.auto && t - c.t <= CHAIN ? c.n + 1 : 1; c.t = t; if (!u.side) A.best = Math.max(A.best, c.n);
-    const x = Math.min(1.5, u.en / 100) * (1 + .5 * (c.n - 1)) * (u.gear === 'bomb' ? 1.35 : 1) * (arena === 'crowd' ? 1.4 : 1), p = might(u) * x, soft = 1 + (x - 1) * .6; u.en = 0; put('move', u.n, m.name, c.n, x);
+    const c = chain[u.side], m = u.f.move, foes = live(1 - u.side), pals = live(u.side); c.n = !u.side && !A.auto && t - c.t <= LINK ? c.n + 1 : 1; c.t = t; const before = c.n > 1 ? c.who : null; c.who = u; if (!u.side) A.best = Math.max(A.best, c.n);
+    const x = Math.min(top(u) / 100, u.en / 100) * (1 + .5 * (c.n - 1)) * (u.gear === 'bomb' ? 1.35 : 1) * (arena === 'crowd' ? 1.4 : 1), p = might(u) * x, soft = 1 + (x - 1) * .6; u.en = 0; put('move', u.n, m.name, c.n, x);
     if (m.kind === 'hit') { hurt(u, aim(u, m.aim), p * m.x, 'big'); if (m.leech) heal(u, p * m.x * m.leech); }
     if (m.kind === 'multi') foes.slice(0, m.n).forEach(e => hurt(u, e, p * m.x, 'big')); if (m.kind === 'all') foes.forEach(e => hurt(u, e, p * m.x, 'big'));
     if (m.kind === 'feast') { hurt(u, aim(u), p * m.x, 'big'); heal(u, u.max * m.heal * soft); }
@@ -152,10 +176,12 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
     if (m.kind === 'power') pals.forEach(q => { q.pow = Math.min(3, q.pow + m.x * soft); put('buff', q.n, 'Stronger'); });
     if (m.kind === 'weaken') foes.forEach(q => { q.pow = Math.max(.4, q.pow - m.x * soft); put('buff', q.n, 'Weaker'); });
     if (u.gear === 'whistle') pals.forEach(q => { if (q !== u) gain(q, 12); });
+    if (u.id === 'cap' && !u.side && T('speech')) pals.forEach(q => heal(q, q.max * .08)); if (before) combo(before, u, x);
   }
   A.ready = n => { const u = U[n]; return u && u.hp > 0 && u.en >= 100 && u.stun <= 0; };
   A.cast = n => { if (!A.ready(n) || over()) return []; log = []; special(U[n]); return log; };
-  A.chain = side => ({ n: chain[side].n, left: Math.max(0, CHAIN - (t - chain[side].t)) });
+  A.chain = side => ({ n: chain[side].n, left: Math.max(0, LINK - (t - chain[side].t)), who: chain[side].who });
+  A.next = n => { const c = A.chain(0), k = !A.auto && c.n && c.left > 0 && c.who && comboOf(c.who.f.el, U[n].f.el); return k && (used[k] || 0) < (T('encore') ? 2 : 1) ? k : null; };
   A.step = () => { log = []; if (over() || t > 90) return log; t += D; sec += D; A.time = t;
     if (sec >= 1) { sec -= 1; for (const u of U) { const w = lv(u.side, 'tide'); if (w && u.hp > 0) heal(u, u.max * [0, .02, .04][w]); }
       for (const u of U) { if (u.hp <= 0 || !u.burn.length) continue; const n = u.burn.reduce((s, b) => s + b.n, 0); u.burn.forEach(b => b.left--); u.burn = u.burn.filter(b => b.left > 0); hurt(null, u, n, 'burn'); } }
@@ -166,7 +192,7 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   A.over = () => over() || t > 90; A.win = () => live(0).length > 0 && !live(1).length; A.time = 0;
 }
 // Plays a whole fight without a screen. policy(fight) may call cast for the player's side.
-function simulate(mine, theirs, power, arena, policy) { const f = new Fight(mine, theirs, power, arena, { auto: !policy }); while (!f.over()) { if (policy) policy(f); f.step(); } return { win: f.win(), time: f.time, best: f.best }; }
+function simulate(mine, theirs, power, arena, policy, tech) { const f = new Fight(mine, theirs, power, arena, { auto: !policy, tech }); while (!f.over()) { if (policy) policy(f); f.step(); } return { win: f.win(), time: f.time, best: f.best, combos: f.combos }; }
 
 /* ---- owning fighters ---- */
 function merge(run) {
@@ -181,12 +207,13 @@ function buy(run, k) {
 }
 function sell(run, a, i) { const u = run[a][i]; if (!u || u.id === 'cap') return false; run.gold += sellFor(u); if (u.gear) run.bag.push(u.gear); run[a][i] = null; return true; }
 function equip(run, g, a, i) { const u = run[a][i]; if (!u) return false; const [id] = run.bag.splice(g, 1); if (u.gear) run.bag.push(u.gear); u.gear = id; return true; }
-const newRun = (seed, rank = 0) => ({ v: 2, seed, rank, round: 1, lives: LIVES, gold: income(1), team: [{ id: 'cap', form: 1, gear: null }, null, null, null, null], bench: Array(BENCH).fill(null), bag: [], offer: null, shop: shop(rng(seed + 1), 1), rolls: 1, fights: 0, lock: false });
+const newRun = (seed, rank = 0) => ({ v: 2, seed, rank, round: 1, lives: LIVES, gold: income(1), team: [{ id: 'cap', form: 1, gear: null }, null, null, null, null], bench: Array(BENCH).fill(null), bag: [], offer: null, shop: shop(rng(seed + 1), 1), rolls: 1, fights: 0, lock: false, tech: [], learn: null, hard: false });
 function roll(run) { run.rolls++; run.shop = shop(rng(run.seed + run.rolls * 7919), run.round); }
-function next(run, win) { run.fights++; if (win) run.round++; else run.lives--; const r = Math.min(run.round, WINS); run.gold += income(r); const c = [...run.team, ...run.bench].find(u => u && u.id === 'cap'); if (c) c.form = capForm(r);
+function next(run, win) { run.fights++; run.tech ||= []; if (win && run.hard) PRIZES[prize(run)][1](run, rng(run.seed + run.round * 17)); run.hard = false; if (win && run.tech.includes('fame')) run.gold += 2; if (win && [2, 4, 6].includes(run.round)) { const q = rng(run.seed * 5 + run.round * 71), l = Object.keys(TECHS).filter(k => !run.tech.includes(k)); run.learn = []; while (run.learn.length < 3) run.learn.push(l.splice(Math.floor(q() * l.length), 1)[0]); } if (win) run.round++; else run.lives--; const r = Math.min(run.round, WINS); run.gold += income(r); const c = [...run.team, ...run.bench].find(u => u && u.id === 'cap'); if (c) c.form = capForm(r);
   const g = rng(run.seed * 13 + run.fights * 331), plain = GEAR.slice(0, 16), badge = GEAR.slice(16), o = [g.pick(plain)]; while (o.length < 3) { const x = g.pick(o.length === 2 ? badge : plain); if (!o.includes(x)) o.push(x); } run.offer = o.map(x => x.id); if (!run.lock) roll(run); run.lock = false; }
+function learn(run, id) { if (run.learn && run.learn.includes(id)) { run.tech.push(id); run.learn = null; return true; } return false; }
 function take(run, id) { if (run.offer && run.offer.includes(id)) { run.bag.push(id); run.offer = null; } }
 
-const api = { ELEMENTS, TROPES, FIGHTERS, MOVES, STYLES, CAPTAIN, GEAR, gearById, ARENAS, byId, FORM, WINS, LIVES, ROLL, BENCH, CHAIN, OVER, order, setCaptain, capForm, teamSize, income, sellFor, bonuses, opponent, Fight, simulate, newRun, buy, sell, equip, roll, next, take, merge, owned, rng };
+const api = { COMBOS, comboOf, TECHS, PRIZES, prize, canHard, learn, ELEMENTS, TROPES, FIGHTERS, MOVES, STYLES, CAPTAIN, GEAR, gearById, ARENAS, byId, FORM, WINS, LIVES, ROLL, BENCH, CHAIN, OVER, order, setCaptain, capForm, teamSize, income, sellFor, bonuses, opponent, Fight, simulate, newRun, buy, sell, equip, roll, next, take, merge, owned, rng };
 if (typeof module !== 'undefined') module.exports = api; else root.Arc = api;
 })(typeof window !== 'undefined' ? window : globalThis);
