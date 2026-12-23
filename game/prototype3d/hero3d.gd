@@ -1,48 +1,135 @@
 # Author: Karl Bien Madrid
 class_name Hero3D
 extends Actor3D
-## The hero in the 3D test room (a CC0 Barbarian standing in for the
-## Tikbalang): runs, dashes, slams out shockwaves on its own, and unleashes a
-## spinning Stampede special.
+## The player in the 3D run. One of four heroes (CC0 KayKit stand-ins for
+## Karl's creatures), each with its own automatic main attack and special.
+## Runs, dashes (with safe frames), and owns the auto weapons (`Arsenal3D`).
+## Every stat is worked out from the run: blessings, boons, relics, omen,
+## room twist and Bathala's shrine.
 
 signal died
 
-const MODEL := preload("res://prototype3d/models/Barbarian.glb")
-const AXE := preload("res://prototype3d/models/axe_2handed.gltf")
-
 var room: Node3D
+var data: Dictionary
+var arsenal: Arsenal3D
 var speed := 6.5
-var attack_interval := 1.35
-var attack_damage := 12.0
-var attack_radius := 4.0
+var attack_interval := 1.3
+var attack_damage := 14.0
+var area := 1.0
+var crit := 0.0
+var pickup := 3.2
+var regen := 0.0
+var xp_mult := 1.0
 var dash_charges := 2
 var max_dash_charges := 2
 var special_meter := 0.0
-var level := 1
-var xp := 0
-var xp_needed := 6
-var kills := 0
+var special_rate := 1.0
+var damage_taken := 1.0
+var body_scale := 1.0
 
 var _attack_left := 0.8
+var _attack_count := 0
 var _dash_left := 0.0
 var _dash_dir := Vector3.FORWARD
 var _dash_refill := 0.0
+var _dash_refill_time := 1.1
 var _hurt_safe := 0.0
 var _special_left := 0.0
 var _special_tick := 0.0
+var _special_targets: Array = []
 var _move := Vector3.ZERO
+var _undertow_left := 5.0
 
 
 func _ready() -> void:
-	radius = 0.55
-	max_health = 120.0
-	health = max_health
-	build_model(MODEL, 1.0, Color(1.0, 0.97, 0.92), Color(1.0, 0.82, 0.55))
-	var hand: Node3D = model.find_child("handslot_r", true, false)
+	data = Data3D.HEROES[Run3D.hero_id]
+	recalc(true)
+	var scene: PackedScene = load("res://prototype3d/models/%s.glb" % data["model"])
+	build_model(scene, body_scale, Color(1.0, 0.97, 0.92), Color(1.0, 0.82, 0.55))
+	_attach(data.get("weapon", ""), "handslot_r")
+	_attach(data.get("offhand", ""), "handslot_l")
+	if data["attack"] == "bolt":
+		set_run_animation(&"Running_B")
+	arsenal = Arsenal3D.new()
+	arsenal.hero = self
+	arsenal.room = room
+	add_child(arsenal)
+
+
+func _attach(item: String, slot: String) -> void:
+	if item == "":
+		return
+	var hand: Node3D = model.find_child(slot, true, false)
 	if hand:
-		var axe: Node3D = AXE.instantiate()
-		hand.add_child(axe)
-		materials.append_array(Look3D.apply(axe, Color.WHITE, Color(1.0, 0.82, 0.55), 0.03))
+		var thing: Node3D = (load("res://prototype3d/models/%s.gltf" % item) as PackedScene).instantiate()
+		hand.add_child(thing)
+		materials.append_array(Look3D.apply(thing, Color.WHITE, Color(1.0, 0.82, 0.55), 0.03))
+
+
+## Work out every stat from the run. `fresh` = start of a room (sets HP).
+func recalc(fresh := false) -> void:
+	var p := Run3D.passives
+	var omen := Run3D.omen
+	var twist := Run3D.twist
+	body_scale = 0.78 if omen == "maliit" else 1.35 if omen == "higante" else 1.0
+	radius = 0.55 * body_scale
+	var hp: float = data["hp"] + int(p.get("tibay", 0)) * 25 + SaveData.bonus("max_health") + Run3D.bonus_hp
+	if Run3D.has("tabak"):
+		hp -= 20
+	hp *= 0.75 if omen == "maliit" else 1.5 if omen == "higante" else 0.7 if omen == "sugarol" else 1.0
+	var old_max := max_health
+	max_health = maxf(20.0, round(hp))
+	if fresh:
+		health = max_health if Run3D.health < 0.0 else minf(Run3D.health, max_health)
+	elif max_health > old_max:
+		health = minf(max_health, health + (max_health - old_max))
+	health = minf(health, max_health)
+	speed = data["speed"] * (1.0 + 0.08 * int(p.get("liksi", 0))) + SaveData.bonus("move_speed") / 40.0
+	if Run3D.has("bagwis"):
+		speed *= 1.15
+	speed *= 1.2 if omen == "maliit" else 0.85 if omen == "higante" else 1.0
+	if twist == "haste":
+		speed *= 1.3
+	area = (1.0 + 0.15 * int(p.get("lawak", 0))) * (1.3 if omen == "higante" else 1.0)
+	crit = 0.08 * int(p.get("suwerte", 0)) + (0.05 if Run3D.has("buwaya") else 0.0)
+	pickup = 3.2 * (1.0 + 0.5 * int(p.get("hatak", 0))) * (1.25 if Run3D.has("bagwis") else 1.0)
+	regen = 0.5 * int(p.get("sigla", 0))
+	xp_mult = (1.0 + 0.15 * int(p.get("talino", 0))) * (1.5 if omen == "pula" else 1.0)
+	max_dash_charges = 2 + (1 if Run3D.boons.has("veil") else 0) + (1 if Run3D.has("habagat") else 0)
+	_dash_refill_time = 0.8 if Run3D.has("habagat") else 1.1
+	if fresh:
+		dash_charges = max_dash_charges
+	special_rate = 1.5 if Run3D.has("tambuli") else 1.0
+	damage_taken = 0.8 if Run3D.has("bato") else 1.0
+	match data["attack"]:
+		"slam":
+			attack_interval = 1.3
+			attack_damage = 15.0
+		"bolt":
+			attack_interval = 0.42
+			attack_damage = 11.0
+		"slash":
+			attack_interval = 0.45
+			attack_damage = 9.0
+		"cleave":
+			attack_interval = 0.95
+			attack_damage = 19.0
+	attack_damage += SaveData.bonus("attack_damage")
+	attack_interval *= pow(0.9, int(p.get("bilis", 0)))
+
+
+## Global damage multiplier (blessings, relics, boons), used by every hit.
+func damage_mult() -> float:
+	var m := 1.0 + 0.15 * int(Run3D.passives.get("lakas", 0))
+	if Run3D.has("tabak"):
+		m *= 1.3
+	if Run3D.has("hiyas") and health >= max_health - 0.5:
+		m *= 1.35
+	if Run3D.boons.has("fury"):
+		m *= 1.0 + 0.5 * (1.0 - health / max_health)
+	if Run3D.boons.has("tidal"):
+		m *= 1.2
+	return m
 
 
 func _process(delta: float) -> void:
@@ -50,68 +137,188 @@ func _process(delta: float) -> void:
 		return
 	var push := _process_body(delta)
 	_hurt_safe = maxf(0.0, _hurt_safe - delta)
+	if regen > 0.0:
+		health = minf(max_health, health + regen * delta)
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if room.frozen:
+		input = Vector2.ZERO
 	var wanted := Vector3(input.x, 0, input.y)
 	if wanted.length() > 1.0:
 		wanted = wanted.normalized()
 	_move = _move.lerp(wanted, minf(1.0, delta * 14.0))
-	# Dash: a quick roll with no damage taken.
 	if dash_charges < max_dash_charges:
 		_dash_refill += delta
-		if _dash_refill >= 1.1:
+		if _dash_refill >= _dash_refill_time:
 			_dash_refill = 0.0
 			dash_charges += 1
-	if Input.is_action_just_pressed("dash") and dash_charges > 0 and _dash_left <= 0.0:
-		dash_charges -= 1
-		_dash_left = 0.24
-		_hurt_safe = maxf(_hurt_safe, 0.3)
-		_dash_dir = wanted.normalized() if wanted.length() > 0.1 else Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
-		play_action(&"Dodge_Forward", 1.7)
-		room.dash_puff(global_position)
+	if Input.is_action_just_pressed("dash") and not room.frozen:
+		try_dash(wanted)
 	var velocity := _move * speed
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		velocity = _dash_dir * 17.0
 		face(_dash_dir, delta, 30.0)
-	elif _special_left > 0.0:
+	elif _special_left > 0.0 and data["special"] == "stampede":
 		velocity = _move * speed * 1.35
 	else:
 		face(_move, delta)
 	global_position += velocity * delta + push
 	global_position = room.keep_inside(global_position, radius)
 	set_run_amount(_move.length() * 1.2)
-	# Special: Stampede, a whirling charge that hits everything nearby.
+	if room.frozen or not room.fighting:
+		return
+	if Run3D.boons.has("undertow"):
+		_undertow_left -= delta
+		if _undertow_left <= 0.0:
+			_undertow_left = 5.0
+			room.undertow(global_position, 7.0 * area, attack_damage * 0.8)
 	if Input.is_action_just_pressed("special") and special_meter >= 1.0 and _special_left <= 0.0:
-		special_meter = 0.0
-		_special_left = 2.4
-		_hurt_safe = 2.4
-		play_action(&"2H_Melee_Attack_Spinning", 1.0)
-		room.shake(0.4)
+		_start_special()
 	if _special_left > 0.0:
 		_special_left -= delta
 		_special_tick -= delta
-		model.rotation.y += delta * 14.0
-		if _special_tick <= 0.0:
-			_special_tick = 0.2
-			room.shockwave(global_position, 3.0, attack_damage * 0.8, Color(1.0, 0.45, 0.2), false)
-		return
-	# The shockwave: a ground slam on a timer, aimed at nothing (it's a ring).
+		_run_special(delta)
+		if data["special"] == "stampede":
+			return
 	_attack_left -= delta
 	if _attack_left <= 0.0:
 		_attack_left = attack_interval
-		play_attack(&"2H_Melee_Attack_Chop", 1.9)
-		get_tree().create_timer(0.24, false).timeout.connect(_slam)
+		_main_attack(1.0)
 
 
-func _slam() -> void:
-	if dead:
+func try_dash(wanted: Vector3) -> void:
+	if dash_charges <= 0 or _dash_left > 0.0:
 		return
-	room.shockwave(global_position, attack_radius, attack_damage, Color(1.0, 0.78, 0.35), true)
+	dash_charges -= 1
+	_dash_left = 0.24
+	_hurt_safe = maxf(_hurt_safe, 0.45 if Run3D.boons.has("veil") else 0.3)
+	_dash_dir = wanted.normalized() if wanted.length() > 0.1 else facing()
+	play_action(&"Dodge_Forward", 1.7)
+	room.dash_puff(global_position)
+	if Run3D.boons.has("gale"):
+		room.chain_burst(global_position, 3.5 * area, attack_damage * 0.9)
+
+
+func facing() -> Vector3:
+	return Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+
+
+## Points at the nearest foe, or straight ahead when there is none.
+func aim(max_range: float) -> Vector3:
+	var target: Node3D = room.nearest_enemy(global_position, max_range)
+	if target:
+		var d := target.global_position - global_position
+		d.y = 0.0
+		if d.length() > 0.01:
+			return d.normalized()
+	return facing()
+
+
+func _main_attack(power: float) -> void:
+	_attack_count += 1
+	match data["attack"]:
+		"slam":
+			play_attack(&"2H_Melee_Attack_Chop", 1.9)
+			_later(0.24, func() -> void: room.hit_area(global_position, 4.0 * area, attack_damage * power, Color(1.0, 0.78, 0.35), true, "main"))
+		"bolt":
+			var target: Node3D = room.nearest_enemy(global_position, 15.0)
+			if target == null:
+				_attack_left = 0.15
+				return
+			play_attack(&"Spellcast_Shoot", 2.2)
+			var dir := aim(15.0)
+			face(dir, 1.0, 1.0)
+			_later(0.12, func() -> void: room.shoot(global_position + Vector3.UP * 1.2 + dir * 0.6, dir, 16.0, attack_damage * power, Color(1.0, 0.55, 0.2), 0, false, 0.32 * sqrt(area)))
+		"slash":
+			var dir := aim(6.0)
+			face(dir, 1.0, 1.0)
+			play_attack(&"Dualwield_Melee_Attack_Slice", 2.4)
+			_later(0.1, func() -> void: room.hit_cone(global_position, dir, 3.3 * area, 110.0, attack_damage * power, Color(0.8, 0.6, 1.0)))
+		"cleave":
+			var dir := aim(6.0)
+			face(dir, 1.0, 1.0)
+			play_attack(&"1H_Melee_Attack_Slice_Horizontal", 1.8)
+			_later(0.18, func() -> void: room.hit_cone(global_position, dir, 3.8 * area, 210.0, attack_damage * power, Color(0.65, 1.0, 0.55), 2.0))
+	if power >= 1.0:
+		if Run3D.boons.has("echo"):
+			_later(0.32, func() -> void: _main_attack(0.5))
+		if Run3D.boons.has("thunder") and _attack_count % 4 == 0:
+			for i in 3:
+				_later(0.1 + i * 0.12, func() -> void:
+					var foe: Node3D = room.random_enemy()
+					if foe:
+						room.lightning(foe, attack_damage * 1.2))
+
+
+func _later(seconds: float, what: Callable) -> void:
+	get_tree().create_timer(seconds, false).timeout.connect(_run_later.bind(what))
+
+
+func _run_later(what: Callable) -> void:
+	if not dead and is_inside_tree() and what.is_valid():
+		what.call()
+
+
+func _start_special() -> void:
+	special_meter = 0.0
+	match data["special"]:
+		"stampede":
+			_special_left = 2.4
+			_hurt_safe = 2.4
+			play_action(&"2H_Melee_Attack_Spinning", 1.0)
+		"firestorm":
+			_special_left = 3.0
+			_hurt_safe = 0.6
+			play_action(&"Spellcast_Long", 1.0)
+		"shadowstep":
+			_special_targets = room.enemies_near(global_position, 14.0, 10)
+			_special_left = 0.13 * _special_targets.size() + 0.1
+			_hurt_safe = _special_left + 0.4
+		"quake":
+			_special_left = 0.1
+			_hurt_safe = 0.8
+			play_action(&"2H_Melee_Attack_Chop", 1.2)
+			_later(0.35, func() -> void:
+				room.hit_area(global_position, 9.0 * area, attack_damage * 2.2, Color(0.7, 1.0, 0.5), true, "special", 2.0)
+				room.shake(0.8))
+	room.shake(0.4)
+	room.banner(data["special"].capitalize() + "!", 1.0)
+
+
+func _run_special(delta: float) -> void:
+	match data["special"]:
+		"stampede":
+			model.rotation.y += delta * 14.0
+			if _special_tick <= 0.0:
+				_special_tick = 0.2
+				room.hit_area(global_position, 3.0 * area, attack_damage * 0.8, Color(1.0, 0.45, 0.2), false, "special")
+		"firestorm":
+			if _special_tick <= 0.0:
+				_special_tick = 0.14
+				var foe: Node3D = room.random_enemy()
+				var spot: Vector3 = foe.global_position if foe else global_position + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+				room.meteor(spot + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), 2.0 * area, attack_damage * 2.5, 0.35, false)
+		"shadowstep":
+			if _special_tick <= 0.0 and not _special_targets.is_empty():
+				_special_tick = 0.13
+				var foe: Node3D = _special_targets.pop_front()
+				if is_instance_valid(foe) and not foe.dead:
+					var side := (global_position - foe.global_position)
+					side.y = 0.0
+					global_position = room.keep_inside(foe.global_position + side.normalized() * 1.0, radius)
+					face(foe.global_position - global_position, 1.0, 1.0)
+					play_attack(&"Dualwield_Melee_Attack_Stab", 3.0)
+					room.dash_puff(global_position)
+					room.damage_enemy(foe, attack_damage * 4.0, Vector3.ZERO, "special")
 
 
 func hurt(amount: float, from: Vector3) -> void:
-	if dead or _hurt_safe > 0.0:
+	if dead or _hurt_safe > 0.0 or room.frozen:
 		return
+	if arsenal.block_hit():
+		_hurt_safe = 0.5
+		return
+	amount *= damage_taken
 	health -= amount
 	_hurt_safe = 0.6
 	flash(1.0)
@@ -120,6 +327,14 @@ func hurt(amount: float, from: Vector3) -> void:
 	room.shake(0.3)
 	room.damage_number(global_position + Vector3.UP * 2.4, int(amount), Color(1.0, 0.35, 0.3))
 	if health <= 0.0:
+		if Run3D.has("mutya") and not Run3D.revived:
+			Run3D.revived = true
+			health = max_health * 0.5
+			_hurt_safe = 2.5
+			room.banner("Mutya ng Buhay: you rise again!", 2.5)
+			room.hit_area(global_position, 6.0, 60.0, Color(1.0, 0.9, 0.6), true, "relic")
+			play_action(&"Cheer", 1.4)
+			return
 		health = 0.0
 		dead = true
 		play_solo(&"Death_A")
@@ -128,22 +343,15 @@ func hurt(amount: float, from: Vector3) -> void:
 		play_action(&"Hit_A", 1.4)
 
 
-func gain_xp(amount: int) -> void:
-	xp += amount
-	while xp >= xp_needed:
-		xp -= xp_needed
-		level += 1
-		xp_needed += 4
-		var perks := [
-			["Lakas: +25% damage", func() -> void: attack_damage *= 1.25],
-			["Bilis ng Kamay: attack faster", func() -> void: attack_interval *= 0.85],
-			["Lawak: bigger shockwave", func() -> void: attack_radius *= 1.15],
-			["Tibay: +20 max HP and heal", func() -> void: max_health += 20; health = minf(health + 40, max_health)],
-		]
-		var perk: Array = perks[(level - 2) % perks.size()]
-		(perk[1] as Callable).call()
-		room.banner("Level %d - %s" % [level, perk[0]])
-		play_action(&"Cheer", 1.6)
+func heal(amount: float) -> void:
+	if dead:
+		return
+	health = minf(max_health, health + amount)
+	room.damage_number(global_position + Vector3.UP * 2.4, int(amount), Color(0.5, 1.0, 0.6))
+
+
+func add_special(amount: float) -> void:
+	special_meter = minf(1.0, special_meter + amount * special_rate)
 
 
 func is_safe() -> bool:

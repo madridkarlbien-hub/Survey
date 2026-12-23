@@ -1,0 +1,269 @@
+# Author: Karl Bien Madrid
+class_name Run3D
+## The current 3D run, kept between rooms: hero, omen, where you are, what you
+## own (weapons, blessings, boons, relics), HP, level and ginto. Also decides
+## what each room and door holds, so every run is shuffled differently.
+
+static var active := false
+static var hero_id := "tikbalang"
+static var omen := ""
+static var act := 0
+static var room := 0 # 0..ROOMS_PER_ACT-1, then ROOMS_PER_ACT = boss
+static var room_kind := "fight" # fight, survive, elite, boss, store, spring
+static var reward := "" # what clearing this room gives
+static var reward_deity := ""
+static var twist := ""
+static var weapons := {} # id -> level
+static var passives := {} # id -> level
+static var boons := {} # id -> true
+static var relics: Array = []
+static var health := -1.0
+static var level := 1
+static var xp := 0
+static var ginto := 0
+static var rerolls := 2
+static var bonus_hp := 0.0
+static var kills := 0
+static var time := 0.0
+static var revived := false
+static var rooms_cleared := 0
+static var bosses := 0
+static var won := false
+static var rng := RandomNumberGenerator.new()
+
+
+static func start(new_hero: String, new_omen: String) -> void:
+	active = true
+	hero_id = new_hero
+	omen = new_omen
+	act = 0
+	room = 0
+	weapons = {}
+	passives = {}
+	boons = {}
+	relics = []
+	health = -1.0
+	level = 1
+	xp = 0
+	ginto = 0
+	rerolls = 2
+	bonus_hp = 0.0
+	kills = 0
+	time = 0.0
+	revived = false
+	rooms_cleared = 0
+	bosses = 0
+	won = false
+	rng.randomize()
+	if omen == "bathala":
+		var picks := boon_choices(random_deity(), 1)
+		if not picks.is_empty():
+			boons[picks[0]] = true
+	if omen == "sugarol":
+		rerolls = 6
+		var r := relic_choices(1)
+		if not r.is_empty():
+			add_relic(r[0])
+	_plan_room("fight", "power", "")
+
+
+static func end() -> void:
+	active = false
+
+
+static func xp_needed() -> int:
+	return 5 + level * 4
+
+
+static func has(relic: String) -> bool:
+	return relic in relics
+
+
+static func add_relic(relic: String) -> void:
+	if not relic in relics:
+		relics.append(relic)
+		if relic == "kabibe":
+			rerolls += 3
+
+
+static func lvl(id: String) -> int:
+	return int(weapons.get(id, passives.get(id, 0)))
+
+
+static func random_deity() -> String:
+	var keys := Data3D.DEITIES.keys()
+	return keys[rng.randi() % keys.size()]
+
+
+## Level-up cards: a mix of new weapons, weapon levels and blessings.
+static func level_choices(count: int) -> Array:
+	var pool: Array = []
+	for id in Data3D.WEAPONS:
+		var l := int(weapons.get(id, 0))
+		if l < 5 and (l > 0 or weapons.size() < 4):
+			pool.append(id)
+			if l > 0:
+				pool.append(id) # owned weapons show up more, to build them up
+	for id in Data3D.PASSIVES:
+		if int(passives.get(id, 0)) < 5:
+			pool.append(id)
+	var out: Array = []
+	while out.size() < count and not pool.is_empty():
+		var pick: String = pool[rng.randi() % pool.size()]
+		out.append(pick)
+		while pick in pool:
+			pool.erase(pick)
+	if out.is_empty():
+		out.append("heal_card")
+	return out
+
+
+static func take_level_choice(id: String) -> void:
+	if id in Data3D.WEAPONS:
+		weapons[id] = int(weapons.get(id, 0)) + 1
+	elif id in Data3D.PASSIVES:
+		passives[id] = int(passives.get(id, 0)) + 1
+
+
+static func boon_choices(deity: String, count := 3) -> Array:
+	var pool: Array = []
+	var duos: Array = []
+	var owned_deities := {}
+	for id in boons:
+		owned_deities[Data3D.BOONS[id]["deity"]] = true
+		if Data3D.BOONS[id].has("duo"):
+			owned_deities[Data3D.BOONS[id]["duo"]] = true
+	for id in Data3D.BOONS:
+		if boons.has(id):
+			continue
+		var b: Dictionary = Data3D.BOONS[id]
+		if b.has("duo"):
+			var pair := [b["deity"], b["duo"]]
+			if deity in pair and owned_deities.has(pair[0]) and owned_deities.has(pair[1]):
+				duos.append(id)
+		elif b["deity"] == deity:
+			pool.append(id)
+	var out: Array = []
+	if not duos.is_empty():
+		out.append(duos[rng.randi() % duos.size()])
+	while out.size() < count and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi() % pool.size()))
+	return out
+
+
+static func relic_choices(count := 3) -> Array:
+	var pool: Array = []
+	for id in Data3D.RELICS:
+		if not id in relics:
+			pool.append(id)
+	var out: Array = []
+	while out.size() < count and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi() % pool.size()))
+	return out
+
+
+## Which deities still have something to give.
+static func deities_with_boons() -> Array:
+	var out: Array = []
+	for d in Data3D.DEITIES:
+		if not boon_choices(d, 1).is_empty():
+			out.append(d)
+	return out
+
+
+## The doors shown when a room is cleared. Each is a Dictionary:
+## {kind (room kind), reward, deity, twist}.
+static func make_doors() -> Array:
+	var next_room := room + 1
+	var next_act := act
+	if room >= Data3D.ROOMS_PER_ACT:
+		next_room = 0
+		next_act = act + 1
+	if next_act >= Data3D.ACTS.size():
+		return []
+	if next_room == Data3D.ROOMS_PER_ACT:
+		return [{"kind": "boss", "reward": "relic", "deity": "", "twist": ""}]
+	var count := 3 if rng.randf() < 0.6 else 2
+	if omen == "bathala":
+		count = maxi(1, count - 1)
+	var doors: Array = []
+	var used := {}
+	# The room before the boss always offers the store.
+	if next_room == Data3D.ROOMS_PER_ACT - 1 and room_kind != "store":
+		doors.append({"kind": "store", "reward": "store", "deity": "", "twist": ""})
+		used["store"] = true
+	var deities := deities_with_boons()
+	deities.shuffle()
+	while doors.size() < count:
+		var roll := rng.randf()
+		var door := {"kind": "fight", "reward": "", "deity": "", "twist": ""}
+		if roll < 0.4 and not deities.is_empty():
+			door["reward"] = "boon"
+			door["deity"] = deities.pop_back()
+		elif roll < 0.52 and not used.has("elite") and next_room > 0:
+			door["kind"] = "elite"
+			door["reward"] = "relic"
+		elif roll < 0.6 and not used.has("spring") and next_room > 0:
+			door["kind"] = "spring"
+			door["reward"] = "spring"
+		elif roll < 0.68 and not used.has("chaos"):
+			door["reward"] = "chaos"
+			door["twist"] = random_twist()
+		elif roll < 0.74 and not used.has("store") and next_room < Data3D.ROOMS_PER_ACT - 2:
+			door["kind"] = "store"
+			door["reward"] = "store"
+		else:
+			door["reward"] = ["ginto", "heal", "power", "power"][rng.randi() % 4]
+		var key: String = door["reward"] + door["kind"] + door["deity"]
+		if used.has(key):
+			continue
+		used[key] = true
+		used[door["kind"]] = true
+		used[door["reward"]] = true
+		if door["kind"] in ["fight", "elite"]:
+			if door["twist"] == "" and (omen == "kaguluhan" or rng.randf() < 0.35):
+				door["twist"] = random_twist()
+			if door["kind"] == "fight" and rng.randf() < 0.3:
+				door["kind"] = "survive"
+		doors.append(door)
+	doors.shuffle()
+	return doors
+
+
+static func random_twist() -> String:
+	var keys := Data3D.TWISTS.keys()
+	return keys[rng.randi() % keys.size()]
+
+
+## Walk through a door: move on to the next room.
+static func enter(door: Dictionary) -> void:
+	room += 1
+	if room > Data3D.ROOMS_PER_ACT:
+		room = 0
+		act += 1
+		if has("kabibe"):
+			rerolls += 1
+	_plan_room(door["kind"], door["reward"], door["deity"], door.get("twist", ""))
+
+
+static func _plan_room(kind: String, new_reward: String, deity: String, new_twist := "") -> void:
+	room_kind = kind
+	reward = new_reward
+	reward_deity = deity
+	twist = new_twist
+
+
+static func ginto_gain(amount: int) -> int:
+	var mult := 1.0
+	if has("salakot"):
+		mult += 0.6
+	if omen == "pula":
+		mult += 0.5
+	if omen == "kaguluhan":
+		mult *= 2.0
+	return int(round(amount * mult))
+
+
+## Diwa (saved currency) earned by this run.
+static func diwa_earned() -> int:
+	return int(kills / 12) + rooms_cleared * 2 + bosses * 12 + (25 if won else 0)

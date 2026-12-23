@@ -229,8 +229,7 @@ def main() -> int:
     root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio")
     for name, samples in sfx().items():
         write_ogg(os.path.join(root, "sfx", name + ".ogg"), samples, 5)
-    for name, samples in music().items():
-        write_ogg(os.path.join(root, "music", name + ".ogg"), samples, 3)
+    # Music now comes from tools/make_music.py (stereo, composed phrases).
     for folder in ("sfx", "music"):
         for name in sorted(os.listdir(os.path.join(root, folder))):
             size = os.path.getsize(os.path.join(root, folder, name))

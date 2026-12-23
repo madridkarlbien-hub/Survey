@@ -1,0 +1,186 @@
+# Author: Karl Bien Madrid
+class_name Hud3D
+extends Control
+## The drawn HUD of the 3D run (lacquer black and gold): HP, dashes and the
+## special meter (bottom left); level, XP, ginto and rerolls (top left); where
+## you are and the goal or boss bar (top centre); omen and twist (top right);
+## your build as icons (bottom right); and the labels over each door.
+
+const GOLD := Color(0.86, 0.68, 0.36)
+const INK := Color(0.06, 0.04, 0.08, 0.88)
+const CREAM := Color(1.0, 0.9, 0.7)
+
+var room: Node3D
+var _font: Font = preload("res://fonts/AlegreyaSC-Bold.ttf")
+var _num: Font = preload("res://fonts/AlegreyaSans-Bold.ttf")
+var _time := 0.0
+
+
+func _process(delta: float) -> void:
+	_time += delta
+
+
+func _draw() -> void:
+	if room == null or room.hero == null or not Run3D.active:
+		return
+	var view := get_viewport_rect().size
+	var hero: Hero3D = room.hero
+	_draw_vitals(hero, view)
+	_draw_progress(view)
+	_draw_goal(view)
+	_draw_badges(view)
+	_draw_build(view)
+	if room.state == "doors":
+		_draw_doors()
+	var hint: float = room.hint_alpha()
+	if hint > 0.0:
+		var text := "WASD / arrows: move     Space: dash     Q: special (when the bar glows)     Esc: pause"
+		draw_string(_font, Vector2(0, view.y - 96), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(CREAM, hint))
+
+
+func _panel(rect: Rect2) -> void:
+	draw_rect(rect, INK)
+	draw_rect(rect, GOLD, false, 1.5)
+
+
+func _draw_vitals(hero: Hero3D, view: Vector2) -> void:
+	var bar := Rect2(24, view.y - 60, 320, 22)
+	_panel(bar.grow(4))
+	var frac := clampf(hero.health / hero.max_health, 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), Color(0.86, 0.18, 0.22))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, 6)), Color(1, 1, 1, 0.18))
+	draw_string(_num, bar.position + Vector2(0, 17), "%d / %d" % [ceili(hero.health), int(hero.max_health)], HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 17, Color(1, 0.95, 0.9))
+	var data: Dictionary = Data3D.HEROES[Run3D.hero_id]
+	Icons.medallion(self, data["icon"], Vector2(38, view.y - 92), 16, data["color"])
+	draw_string(_font, Vector2(62, view.y - 85), data["name"].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
+	for i in hero.max_dash_charges:
+		var c := Vector2(362 + i * 22, view.y - 49)
+		var pts := PackedVector2Array([c + Vector2(0, -8), c + Vector2(7, 0), c + Vector2(0, 8), c + Vector2(-7, 0)])
+		draw_colored_polygon(pts, Color(0.55, 0.85, 1.0) if i < hero.dash_charges else Color(0.2, 0.25, 0.3))
+	var meter := Rect2(24, view.y - 28, 320, 9)
+	_panel(meter.grow(2))
+	var full := hero.special_meter >= 1.0
+	var pulse := 0.7 + 0.3 * sin(_time * 8.0) if full else 1.0
+	draw_rect(Rect2(meter.position, Vector2(meter.size.x * hero.special_meter, meter.size.y)), Color(1.0, 0.7, 0.25) * pulse)
+	if full:
+		var special: String = data["special"]
+		draw_string(_font, Vector2(354, view.y - 18), "Q: %s" % special.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.8, 0.4))
+
+
+func _draw_progress(_view: Vector2) -> void:
+	draw_string(_font, Vector2(24, 38), "Level %d" % Run3D.level, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, CREAM)
+	var xp_bar := Rect2(24, 48, 230, 9)
+	_panel(xp_bar.grow(2))
+	draw_rect(Rect2(xp_bar.position, Vector2(xp_bar.size.x * float(Run3D.xp) / Run3D.xp_needed(), xp_bar.size.y)), Color(0.45, 0.85, 1.0))
+	Icons.medallion(self, "coin", Vector2(36, 82), 11, Color(1.0, 0.82, 0.3))
+	draw_string(_num, Vector2(54, 89), str(Run3D.ginto), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.88, 0.45))
+	Icons.medallion(self, "whirl", Vector2(122, 82), 11, Color(0.7, 0.85, 1.0))
+	draw_string(_num, Vector2(140, 89), "%d rerolls" % Run3D.rerolls, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.8, 0.9, 1.0))
+	draw_string(_num, Vector2(24, 116), "%d slain" % Run3D.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(CREAM, 0.7))
+
+
+func _draw_goal(view: Vector2) -> void:
+	var act: Dictionary = Data3D.ACTS[Run3D.act]
+	var where := "Act %d  -  %s  -  Room %d of %d" % [Run3D.act + 1, act["name"], Run3D.room + 1, Data3D.ROOMS_PER_ACT + 1]
+	draw_string(_font, Vector2(0, 30), where, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(GOLD, 0.9))
+	var goal := ""
+	match room.state:
+		"fight":
+			match Run3D.room_kind:
+				"survive":
+					goal = "Survive  %d" % ceili(maxf(room.survive_left, 0.0))
+				"boss":
+					_draw_boss(view)
+				_:
+					goal = "Foes left: %d" % (room.enemies.size() + room.to_spawn)
+		"doors":
+			goal = "Choose a door"
+	if goal != "":
+		draw_string(_font, Vector2(0, 62), goal, HORIZONTAL_ALIGNMENT_CENTER, view.x, 28, CREAM)
+
+
+func _draw_boss(view: Vector2) -> void:
+	var boss: Corrupted3D = room.boss
+	if boss == null or not is_instance_valid(boss):
+		return
+	var w := 560.0
+	var bar := Rect2((view.x - w) / 2.0, 70, w, 16)
+	_panel(bar.grow(4))
+	var frac := clampf(boss.health / boss.max_health, 0.0, 1.0)
+	var flicker := 0.8 + 0.2 * sin(_time * 12.0) if boss._enraged else 1.0
+	draw_rect(Rect2(bar.position, Vector2(w * frac, bar.size.y)), Color(0.75, 0.12, 0.18) * flicker)
+	for i in range(1, 4):
+		var x := bar.position.x + w * i / 4.0
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 2.0)
+	Icons.medallion(self, "skull", Vector2(bar.position.x - 22, bar.position.y + 8), 14, Color(1.0, 0.3, 0.3))
+	Icons.medallion(self, "skull", Vector2(bar.end.x + 22, bar.position.y + 8), 14, Color(1.0, 0.3, 0.3))
+	draw_string(_font, Vector2(0, 62), room.boss_name().to_upper(), HORIZONTAL_ALIGNMENT_CENTER, view.x, 26, Color(1.0, 0.7, 0.6))
+
+
+func _draw_badges(view: Vector2) -> void:
+	var y := 34.0
+	if Run3D.omen != "":
+		var o: Dictionary = Data3D.OMENS[Run3D.omen]
+		Icons.medallion(self, o["icon"], Vector2(view.x - 40, y), 15, o["color"])
+		draw_string(_font, Vector2(view.x - 420, y + 6), "Omen: " + o["name"], HORIZONTAL_ALIGNMENT_RIGHT, 355, 17, o["color"])
+		y += 40.0
+	if Run3D.twist != "" and room.state == "fight":
+		var t: Dictionary = Data3D.TWISTS[Run3D.twist]
+		Icons.medallion(self, t["icon"], Vector2(view.x - 40, y), 15, Color(1.0, 0.45, 0.9))
+		draw_string(_font, Vector2(view.x - 420, y + 6), "Twist: " + t["name"], HORIZONTAL_ALIGNMENT_RIGHT, 355, 17, Color(1.0, 0.6, 0.9))
+
+
+func _draw_build(view: Vector2) -> void:
+	var items: Array = [] # [icon, color, level or 0]
+	for id in Run3D.weapons:
+		items.append([Data3D.WEAPONS[id]["icon"], Data3D.WEAPONS[id]["color"], Run3D.weapons[id]])
+	for id in Run3D.passives:
+		items.append([Data3D.PASSIVES[id]["icon"], Data3D.PASSIVES[id]["color"], Run3D.passives[id]])
+	for id in Run3D.boons:
+		var b: Dictionary = Data3D.BOONS[id]
+		items.append([b["icon"], Data3D.DEITIES[b["deity"]]["color"], 0])
+	for id in Run3D.relics:
+		items.append([Data3D.RELICS[id]["icon"], Color(1.0, 0.6, 0.9), 0])
+	var per_row := 10
+	for i in items.size():
+		var row := i / per_row
+		var col := i % per_row
+		var c := Vector2(view.x - 30 - col * 38, view.y - 30 - row * 44)
+		var item: Array = items[i]
+		Icons.medallion(self, item[0], c, 15, item[1])
+		var lvl: int = item[2]
+		for k in lvl:
+			draw_circle(c + Vector2(-10 + k * 5, 20), 2.0, CREAM)
+
+
+func _draw_doors() -> void:
+	var cam: Camera3D = room.camera()
+	for d in room.doors:
+		var door: Dictionary = d[0]
+		var at: Vector3 = d[1]
+		var spot := at + Vector3(0, 4.6, 0)
+		if cam.is_position_behind(spot):
+			continue
+		var p := cam.unproject_position(spot)
+		var color: Color = room.door_color(door)
+		var view := get_viewport_rect().size
+		var inner := Rect2(Vector2(60, 140), view - Vector2(120, 260))
+		if not inner.has_point(p):
+			# Off screen: an arrow at the edge points the way.
+			var center := view / 2.0
+			var dir := (p - center).normalized()
+			var edge := center + dir * 2000.0
+			edge.x = clampf(edge.x, inner.position.x, inner.end.x)
+			edge.y = clampf(edge.y, inner.position.y, inner.end.y)
+			var tip := edge + dir * 22.0
+			var side := Vector2(-dir.y, dir.x) * 14.0
+			draw_colored_polygon(PackedVector2Array([tip, edge - dir * 6.0 + side, edge - dir * 6.0 - side]), color)
+			Icons.medallion(self, room.door_icon(door), edge - dir * 30.0, 16, color)
+			continue
+		var bob := sin(_time * 2.5 + at.x) * 4.0
+		Icons.medallion(self, room.door_icon(door), p + Vector2(0, -24 + bob), 24, color, 0.6)
+		var label: String = room.door_label(door)
+		draw_string(_font, p + Vector2(-150, 20), label, HORIZONTAL_ALIGNMENT_CENTER, 300, 20, color.lerp(Color.WHITE, 0.3))
+		var sub: String = room.door_sublabel(door)
+		if sub != "":
+			draw_string(_num, p + Vector2(-150, 42), sub, HORIZONTAL_ALIGNMENT_CENTER, 300, 16, Color(1.0, 0.6, 0.9))

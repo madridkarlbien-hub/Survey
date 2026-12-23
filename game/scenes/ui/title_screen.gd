@@ -139,7 +139,9 @@ func _build() -> void:
 	_buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.add_child(_buttons)
 	_add_button("Play", play)
-	_add_button("3D Test Room", func() -> void: Fx.change_scene("res://prototype3d/proto_room.tscn"))
+	_add_button("3D Run (new)", func() -> void:
+		Run3D.end()
+		Fx.change_scene("res://prototype3d/proto_room.tscn"))
 	_add_button("Settings", func() -> void: _settings.open())
 	_add_button("Credits", _show_credits)
 	if not OS.has_feature("web"):

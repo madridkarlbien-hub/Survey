@@ -1,40 +1,66 @@
 # Author: Karl Bien Madrid
 extends Node
-## Plays the 3D test room for a while (moving in circles, dashing, using the
-## special) and saves screenshots, to check the 3D look and catch errors.
+## Plays a slice of the 3D run and saves screenshots: the hero pick, the omen
+## pick, a fight with weapons and boons, a level-up, and the doors after a
+## room is cleared. Catches errors and lets Claude check the look.
 ## Run: xvfb-run godot --path game -s res://tools/proto3d_shot_launcher.gd
+
+var room: Node
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Fx.hitstop_enabled = false
+	Run3D.end()
 	get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
-	await _frames(5)
-	var room: Node = get_tree().current_scene
-	var hero: Hero3D = room.hero
-	hero.max_health = 99999
-	hero.health = 99999
-	var shots := {40: "p3d_01_start", 200: "p3d_02_fight", 330: "p3d_04_special"}
+	await _frames(12)
+	room = get_tree().current_scene
+	await _shot("p3d_00_heroes")
+	room.menu._pick("sigbin")
+	await _frames(8)
+	await _shot("p3d_01_omens")
+	room.menu._pick(room.menu._cards[0][1])
+	await _frames(30)
+	room = get_tree().current_scene
+	Run3D.weapons = {"balisong": 3, "apoy": 2, "kidlat": 2, "sibat": 1}
+	Run3D.passives = {"lawak": 2}
+	Run3D.boons = {"sunfire": true, "stormcall": true}
+	Run3D.relics = ["lampara"]
+	room.hero.recalc()
+	room.hero.max_health = 99999
+	room.hero.health = 99999
 	var started := Time.get_ticks_msec()
-	for frame in 340:
-		if frame < 12 or frame % 50 == 0: print("frame ", frame, " t=", (Time.get_ticks_msec() - started) / 1000.0)
-		var angle := frame / 120.0
-		var dir := Vector2(cos(angle), sin(angle))
-		_set_move(dir if frame > 60 and frame % 400 < 300 else Vector2.ZERO)
-		if frame % 150 == 0:
+	for frame in 330:
+		if frame % 50 == 0:
+			print("frame ", frame, " t=", (Time.get_ticks_msec() - started) / 1000.0, " enemies=", room.enemies.size(), " kills=", Run3D.kills)
+		var angle := frame / 90.0
+		_set_move(Vector2(cos(angle), sin(angle)) if frame > 40 and frame < 250 else Vector2.ZERO)
+		if frame % 120 == 60:
 			Input.action_press("dash")
-		elif frame % 150 == 2:
+		elif frame % 120 == 62:
 			Input.action_release("dash")
-		if frame == 300:
-			hero.special_meter = 1.0
-			Input.action_press("special")
-		if frame == 302:
-			Input.action_release("special")
+		if frame == 200:
+			room.gain_xp(Run3D.xp_needed())
+			await _frames(6)
+			await _shot("p3d_03_levelup")
+			room.menu._pick(room.menu._cards[0][1])
+		if frame == 250:
+			room.to_spawn = 0
+			for e in room.enemies.duplicate():
+				e.take_hit(99999, Vector3.ZERO)
 		await get_tree().process_frame
-		if shots.has(frame):
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("res://screenshots/%s.png" % shots[frame])
-			print("saved ", shots[frame], " enemies=", room.enemies.size(), " kills=", hero.kills, " level=", hero.level, " fps=", Engine.get_frames_per_second())
+		if frame == 45:
+			await _shot("p3d_02_fight")
+		if room.menu.is_open() and frame > 250:
+			room.menu._pick(room.menu._cards[0][1])
+	await _shot("p3d_04_doors")
 	get_tree().quit()
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://screenshots/%s.png" % name)
+	print("saved ", name, " state=", room.state, " fps=", Engine.get_frames_per_second())
 
 
 func _set_move(dir: Vector2) -> void:

@@ -23,6 +23,9 @@ func _run() -> void:
 	for file in DirAccess.get_files_at(TEST_DIR):
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue
+		# TEST_ONLY=name runs just the matching test file (for quick checks).
+		if OS.get_environment("TEST_ONLY") != "" and not file.contains(OS.get_environment("TEST_ONLY")):
+			continue
 		var script: GDScript = load(TEST_DIR + file)
 		if script == null or not script.can_instantiate():
 			failed.append(file)
