@@ -25,6 +25,8 @@ func _draw() -> void:
 		return
 	var view := get_viewport_rect().size
 	var hero: Hero3D = room.hero
+	if hero.health < hero.max_health * 0.3 and not hero.dead:
+		_draw_danger(view, 0.25 + 0.2 * sin(_time * 6.0))
 	_draw_vitals(hero, view)
 	_draw_progress(view)
 	_draw_goal(view)
@@ -36,6 +38,22 @@ func _draw() -> void:
 	if hint > 0.0:
 		var text := "WASD / arrows: move     Space: dash     Q: special (when the bar glows)     Esc: pause"
 		draw_string(_font, Vector2(0, view.y - 96), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(CREAM, hint))
+
+
+## Low HP: the screen edges pulse crimson.
+func _draw_danger(view: Vector2, strength: float) -> void:
+	var red := Color(0.8, 0.05, 0.1, strength)
+	var clear := Color(0.8, 0.05, 0.1, 0.0)
+	var band := 90.0
+	var edges := [
+		[Vector2(0, 0), Vector2(view.x, 0), Vector2(view.x, band), Vector2(0, band), true],
+		[Vector2(0, view.y - band), Vector2(view.x, view.y - band), Vector2(view.x, view.y), Vector2(0, view.y), false],
+	]
+	for e in edges:
+		var top_red: bool = e[4]
+		draw_polygon(PackedVector2Array([e[0], e[1], e[2], e[3]]), PackedColorArray([red if top_red else clear, red if top_red else clear, clear if top_red else red, clear if top_red else red]))
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(band, 0), Vector2(band, view.y), Vector2(0, view.y)]), PackedColorArray([red, clear, clear, red]))
+	draw_polygon(PackedVector2Array([Vector2(view.x - band, 0), Vector2(view.x, 0), Vector2(view.x, view.y), Vector2(view.x - band, view.y)]), PackedColorArray([clear, red, red, clear]))
 
 
 func _panel(rect: Rect2) -> void:
@@ -63,7 +81,7 @@ func _draw_vitals(hero: Hero3D, view: Vector2) -> void:
 	var pulse := 0.7 + 0.3 * sin(_time * 8.0) if full else 1.0
 	draw_rect(Rect2(meter.position, Vector2(meter.size.x * hero.special_meter, meter.size.y)), Color(1.0, 0.7, 0.25) * pulse)
 	if full:
-		var special: String = data["special"]
+		var special: String = data["special_name"]
 		draw_string(_font, Vector2(354, view.y - 18), "Q: %s" % special.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.8, 0.4))
 
 

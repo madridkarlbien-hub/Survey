@@ -8,25 +8,25 @@ class_name Data3D
 const HEROES := {
 	"tikbalang": {
 		"name": "Tikbalang", "model": "Barbarian", "weapon": "axe_2handed", "hand": "r",
-		"attack": "slam", "special": "stampede", "hp": 130.0, "speed": 6.4, "icon": "horn",
+		"attack": "slam", "special": "stampede", "special_name": "Stampede", "hp": 130.0, "speed": 6.4, "icon": "horn",
 		"color": Color(1.0, 0.72, 0.35),
 		"blurb": "Slams the ground: a ring that hits everything around you.\nSpecial: Stampede, a whirling charge.",
 	},
 	"santelmo": {
 		"name": "Santelmo", "model": "Mage", "weapon": "staff", "hand": "r",
-		"attack": "bolt", "special": "firestorm", "hp": 95.0, "speed": 6.8, "icon": "flame",
+		"attack": "bolt", "special": "firestorm", "special_name": "Firestorm", "hp": 105.0, "speed": 6.8, "icon": "flame",
 		"color": Color(1.0, 0.5, 0.25),
 		"blurb": "Hurls fire wisps at the nearest foe.\nSpecial: Firestorm, a rain of falling flames.",
 	},
 	"sigbin": {
 		"name": "Sigbin", "model": "Rogue_Hooded", "weapon": "dagger", "hand": "r", "offhand": "dagger",
-		"attack": "slash", "special": "shadowstep", "hp": 105.0, "speed": 7.4, "icon": "fang",
+		"attack": "slash", "special": "shadowstep", "special_name": "Shadowstep", "hp": 105.0, "speed": 7.4, "icon": "fang",
 		"color": Color(0.75, 0.55, 1.0),
 		"blurb": "Fast twin-dagger slashes in a cone.\nSpecial: Shadowstep, blinking strikes on many foes.",
 	},
 	"kapre": {
 		"name": "Kapre", "model": "Knight", "weapon": "sword_1handed", "hand": "r", "offhand": "shield_round",
-		"attack": "cleave", "special": "quake", "hp": 160.0, "speed": 5.9, "icon": "tree",
+		"attack": "cleave", "special": "quake", "special_name": "Lindol", "hp": 160.0, "speed": 5.9, "icon": "tree",
 		"color": Color(0.55, 0.85, 0.45),
 		"blurb": "Wide sword cleaves and a sturdy body.\nSpecial: Lindol, an earthquake that stuns.",
 	},
@@ -160,10 +160,10 @@ const ACTS := [
 	{"name": "Latian ng Sumpa", "boss": "mangkukulam", "boss_name": "Mangkukulam",
 		"enemies": ["minion", "minion", "rogue", "mage"],
 		"ambient": Color(0.32, 0.5, 0.42), "fog": Color(0.08, 0.14, 0.09), "sky": Color(0.03, 0.06, 0.04),
-		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 1.8, "dmg": 1.35},
+		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 1.9, "dmg": 1.35},
 	{"name": "Bundok ng Buwan", "boss": "hari", "boss_name": "Hari ng Sumpa",
 		"enemies": ["minion", "rogue", "mage", "warrior"],
 		"ambient": Color(0.42, 0.36, 0.72), "fog": Color(0.1, 0.08, 0.16), "sky": Color(0.05, 0.03, 0.08),
-		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 2.9, "dmg": 1.75},
+		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 3.1, "dmg": 1.75},
 ]
 const ROOMS_PER_ACT := 4

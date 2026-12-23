@@ -12,13 +12,13 @@ const MODELS := {
 	"kalansay": "Skeleton_Warrior", "mangkukulam": "Skeleton_Mage", "hari": "Skeleton_Warrior",
 }
 const STATS := { # hp, speed, damage, radius, scale
-	"minion": [24.0, 3.6, 8.0, 0.45, 1.0],
-	"rogue": [30.0, 4.6, 10.0, 0.45, 1.0],
-	"mage": [28.0, 2.8, 10.0, 0.45, 1.0],
-	"warrior": [95.0, 2.5, 17.0, 0.8, 1.35],
-	"kalansay": [1500.0, 2.8, 22.0, 1.5, 2.6],
-	"mangkukulam": [2000.0, 3.0, 20.0, 1.3, 2.4],
-	"hari": [3000.0, 3.0, 26.0, 1.6, 2.9],
+	"minion": [24.0, 3.7, 10.0, 0.45, 1.0],
+	"rogue": [30.0, 4.7, 13.0, 0.45, 1.0],
+	"mage": [28.0, 2.9, 12.0, 0.45, 1.0],
+	"warrior": [100.0, 2.6, 22.0, 0.8, 1.35],
+	"kalansay": [1200.0, 2.8, 22.0, 1.5, 2.6],
+	"mangkukulam": [1900.0, 3.0, 20.0, 1.3, 2.4],
+	"hari": [2700.0, 3.0, 26.0, 1.6, 2.9],
 }
 
 var room: Node3D
@@ -44,6 +44,8 @@ var _lunge_dir := Vector3.ZERO
 var _pattern := 0
 var _enraged := false
 var _hp_mult := 1.0
+var _spawn_total := 0.0
+var _touch_left := 0.0
 
 
 func setup(new_kind: String, is_elite := false, hp_mult := 1.0, dmg_mult := 1.0) -> void:
@@ -95,6 +97,10 @@ func _ready() -> void:
 	model.rotation.y = randf() * TAU
 	if boss:
 		_attack_cooldown = 1.5
+	else:
+		# A crimson ring marks where a foe is clawing out of the ground.
+		_telegraph = room.telegraph(self, radius + 0.5, Color(0.9, 0.1, 0.2))
+		_spawn_total = _timer
 
 
 func _attach(item: String) -> void:
@@ -133,7 +139,10 @@ func _process(delta: float) -> void:
 	_attack_cooldown -= delta * slow
 	match _state:
 		"spawn":
+			if _spawn_total > 0.0:
+				_telegraph_progress(1.0 - _timer / _spawn_total)
 			if _timer <= 0.0:
+				_cancel_telegraph()
 				resume_tree()
 				_state = "chase"
 		"chase":
@@ -222,6 +231,11 @@ func _chase(delta: float, slow: float) -> void:
 	var distance := to_hero.length()
 	_stagger = maxf(0.0, _stagger - delta)
 	var direction := to_hero / maxf(distance, 0.001)
+	# Bumping into a foe hurts a little (crowds are dangerous).
+	_touch_left -= delta
+	if distance < radius + hero.radius + 0.15 and _touch_left <= 0.0:
+		_touch_left = 0.8
+		hero.hurt(damage * (0.2 + 0.08 * Run3D.act), global_position)
 	if kind == "mage":
 		if distance < 5.5:
 			direction = -direction
@@ -238,7 +252,7 @@ func _chase(delta: float, slow: float) -> void:
 	elif kind == "rogue" and distance < 6.5 and distance > 2.0 and _attack_cooldown <= 0.0:
 		_state = "lunge_wind"
 		_timer = 0.55
-		_attack_cooldown = 2.4
+		_attack_cooldown = 2.0
 		_lunge_dir = to_hero.normalized()
 		face(_lunge_dir, 1.0, 1.0)
 		play_action(&"Block", 1.2)
@@ -282,7 +296,7 @@ func _fire_bolts() -> void:
 	var spread := 3 if Run3D.act >= 2 or elite else 1
 	for i in spread:
 		var d := dir.rotated(Vector3.UP, (i - (spread - 1) / 2.0) * 0.28)
-		room.shoot(global_position + Vector3.UP * 1.2 + d * 0.5, d, 8.0, damage, Color(1.0, 0.25, 0.55), 0, true, 0.28)
+		room.shoot(global_position + Vector3.UP * 1.2 + d * 0.5, d, 9.5, damage, Color(1.0, 0.25, 0.55), 0, true, 0.28)
 
 
 func _telegraph_progress(t: float) -> void:

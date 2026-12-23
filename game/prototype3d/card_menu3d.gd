@@ -7,6 +7,7 @@ extends CanvasLayer
 ## results.
 
 signal closed
+signal opened
 
 var _dim: ColorRect
 var _box: VBoxContainer
@@ -78,6 +79,7 @@ func open(title: String, subtitle: String, cards: Array, on_pick: Callable, keep
 	refresh_cards(cards)
 	visible = true
 	get_tree().paused = true
+	opened.emit()
 
 
 func refresh_cards(cards: Array) -> void:
@@ -120,6 +122,7 @@ func _clear_buttons() -> void:
 func _pick(id: String) -> void:
 	if not visible:
 		return
+	Fx.play("select", 0.04, -3.0)
 	if not _keep_open:
 		close()
 	_on_pick.call(id)

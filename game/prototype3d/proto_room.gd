@@ -8,7 +8,7 @@ extends Node3D
 const SCENE := "res://prototype3d/proto_room.tscn"
 const TITLE_SCENE := "res://scenes/ui/title_screen.tscn"
 const RING := preload("res://prototype3d/ring.gdshader")
-const MAX_ALIVE := 34
+const MAX_ALIVE := 40
 
 var world: Arena3D
 var hero: Hero3D
@@ -33,6 +33,8 @@ var _pool_tick := 0.0
 var _hazard_left := 3.0
 var _pending_levels := 0
 var _stock: Array = []
+var _look_ahead := Vector3.ZERO
+var _numbers := 0
 var _hud: Hud3D
 var _banner: Label
 var _banner_left := 0.0
@@ -46,6 +48,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	menu = CardMenu3D.new()
 	add_child(menu)
+	menu.opened.connect(func() -> void: _banner.visible = false)
+	menu.closed.connect(func() -> void: _banner.visible = true)
 	var act_data: Dictionary = Data3D.ACTS[clampi(Run3D.act, 0, Data3D.ACTS.size() - 1)]
 	var radius := 17.0
 	var pillars := 0
@@ -129,16 +133,16 @@ func _start_room() -> void:
 	Fx.music("boss" if kind == "boss" else "battle")
 	state = "fight"
 	fighting = true
-	var base := 18 + Run3D.act * 6 + Run3D.room * 3
+	var base := 26 + Run3D.act * 10 + Run3D.room * 5
 	match kind:
 		"fight":
 			to_spawn = base
 		"survive":
-			survive_left = 35.0
+			survive_left = 40.0
 			to_spawn = 99999
 		"elite":
 			to_spawn = int(base * 0.6)
-			for i in 2 + Run3D.act:
+			for i in 3 + Run3D.act:
 				_later(2.0 + i * 3.0, func() -> void: spawn_enemy(_pick_kind(true), true))
 		"boss":
 			to_spawn = 0
@@ -192,6 +196,7 @@ func boss_name() -> String:
 
 func _spawn_boss() -> void:
 	boss = spawn_enemy(Data3D.ACTS[Run3D.act]["boss"], false, Vector3(0, 0, -4))
+	Fx.play("boss_roar")
 	banner(boss_name(), 2.5)
 	shake(0.6)
 
@@ -236,7 +241,7 @@ func spawn_enemy(kind: String, elite := false, at := Vector3.INF) -> Corrupted3D
 	enemy.hero = hero
 	if at == Vector3.INF:
 		var angle := randf() * TAU
-		at = hero.global_position + Vector3(cos(angle), 0, sin(angle)) * randf_range(7.5, 11.5)
+		at = hero.global_position + Vector3(cos(angle), 0, sin(angle)) * randf_range(6.5, 10.5)
 	enemy.position = keep_inside(at, enemy.radius)
 	add_child(enemy)
 	enemies.append(enemy)
@@ -263,16 +268,25 @@ func _process(delta: float) -> void:
 func _run_fight(delta: float) -> void:
 	var kind := Run3D.room_kind
 	_spawn_left -= delta
-	var cap := mini(MAX_ALIVE, 12 + Run3D.act * 6 + int(time_in_room * 0.3))
+	var cap := mini(MAX_ALIVE, 13 + Run3D.act * 6 + int(time_in_room * 0.35))
 	if Run3D.twist == "swarm":
 		cap = MAX_ALIVE
 	if _spawn_left <= 0.0 and to_spawn > 0 and kind != "boss":
 		_spawn_left = 0.9 if kind != "survive" else 0.55
 		var batch := 2 + Run3D.act + (2 if kind == "survive" else 0)
+		# Now and then a pack rises in a ring around you.
+		var ring := randf() < 0.22 and enemies.size() + 6 <= cap
+		if ring:
+			batch = 6
+		var turn := randf() * TAU
 		for i in batch:
 			if enemies.size() < cap and to_spawn > 0:
 				to_spawn -= 1
-				spawn_enemy(_pick_kind())
+				var at := Vector3.INF
+				if ring:
+					var a := turn + TAU * i / batch
+					at = hero.global_position + Vector3(cos(a), 0, sin(a)) * 7.0
+				spawn_enemy(_pick_kind(), false, at)
 	if kind == "survive":
 		survive_left -= delta
 		if survive_left <= 0.0:
@@ -408,6 +422,7 @@ func _offer_relics(title: String, count: int) -> void:
 	menu.open(title, "Anting-anting are rare charms that last the whole run.", _relic_cards(picks), func(id: String) -> void:
 		Run3D.add_relic(id)
 		hero.recalc()
+		Fx.play("relic")
 		banner(Data3D.RELICS[id]["name"], 1.5)
 		_open_doors())
 
@@ -630,6 +645,7 @@ func _check_doors() -> void:
 		var at: Vector3 = d[1]
 		if hero.global_position.distance_to(at + Vector3(0, 0, 0.6)) < 1.4:
 			state = "leaving"
+			Fx.play("door")
 			Run3D.health = hero.health
 			Run3D.enter(d[0])
 			_change(SCENE)
@@ -653,6 +669,8 @@ func gain_xp(amount: float) -> void:
 
 func _level_up(count: int) -> void:
 	_pending_levels += count
+	Fx.play("levelup")
+	hit_area(hero.global_position, 3.0, 0.0, Color(0.5, 0.95, 1.0), true, "enemy")
 	if not menu.is_open():
 		_show_level_menu()
 
@@ -712,12 +730,15 @@ func _win() -> void:
 
 
 func _results(won: bool) -> void:
+	Fx.play("victory" if won else "defeat")
 	var diwa := Run3D.diwa_earned()
 	SaveData.diwa += diwa
 	SaveData.save_game()
 	var t := int(Run3D.time)
+	var news := _update_records(won)
 	var lines := "%s  -  %d:%02d  -  %d foes slain  -  %d rooms  -  Level %d\n+%d Diwa (spend it at Bathala's shrine)" % [
 		Data3D.HEROES[Run3D.hero_id]["name"], t / 60, t % 60, Run3D.kills, Run3D.rooms_cleared, Run3D.level, diwa]
+	lines += "\n" + ("New record: " + ", ".join(news) + "!" if not news.is_empty() else _records_line())
 	Run3D.end()
 	var cards: Array = []
 	for id in Run3D.boons.keys().slice(0, 3):
@@ -731,6 +752,39 @@ func _results(won: bool) -> void:
 		menu.close()
 		_change(SCENE))
 	menu.add_button("Title", _to_title)
+
+
+## Saves personal bests; returns what was beaten this run.
+func _update_records(won: bool) -> Array[String]:
+	var r := SaveData.records
+	var news: Array[String] = []
+	r["runs"] = int(r.get("runs", 0)) + 1
+	if won:
+		r["wins"] = int(r.get("wins", 0)) + 1
+		if Run3D.time < float(r.get("best_time", 1e9)):
+			if r.has("best_time"):
+				news.append("fastest win")
+			r["best_time"] = Run3D.time
+	var rooms := Run3D.act * (Data3D.ROOMS_PER_ACT + 1) + Run3D.room + (1 if won else 0)
+	if rooms > int(r.get("best_rooms", 0)):
+		if r.has("best_rooms"):
+			news.append("furthest room")
+		r["best_rooms"] = rooms
+	if Run3D.kills > int(r.get("best_kills", 0)):
+		if r.has("best_kills"):
+			news.append("most foes slain")
+		r["best_kills"] = Run3D.kills
+	SaveData.save_game()
+	return news
+
+
+func _records_line() -> String:
+	var r := SaveData.records
+	var text := "Best: room %d of 15  -  %d foes" % [int(r.get("best_rooms", 0)), int(r.get("best_kills", 0))]
+	if r.has("best_time"):
+		var b := int(r["best_time"])
+		text += "  -  fastest win %d:%02d" % [b / 60, b % 60]
+	return text + "  -  %d wins in %d runs" % [int(r.get("wins", 0)), int(r.get("runs", 0))]
 
 
 func _to_title() -> void:
@@ -858,6 +912,8 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 				damage_enemy(next, amount * 0.45 / hero.damage_mult(), Vector3.ZERO, "chain", false)
 				from = next
 	foe.take_hit(amount, push)
+	if source != "burn":
+		Fx.play("hit", 0.15, -9.0)
 	var color := Color(1.0, 0.92, 0.8)
 	if crit:
 		color = Color(1.0, 0.85, 0.2)
@@ -877,6 +933,8 @@ func hit_area(at: Vector3, reach: float, damage: float, color: Color, big_ring: 
 	tween.tween_callback(ring.queue_free)
 	if big_ring:
 		_dust(at, reach, color)
+		if source in ["main", "special"]:
+			Fx.play("stomp", 0.1, -5.0)
 	if damage <= 0.0 or source == "enemy":
 		return
 	var hit := false
@@ -941,6 +999,7 @@ func shoot(from: Vector3, dir: Vector3, speed: float, damage: float, color: Colo
 		node.look_at(from + dir, Vector3.UP)
 		node.rotate_object_local(Vector3.RIGHT, PI / 2.0)
 	_shots.append([node, dir * speed, damage, hostile, pierce, {}, 4.0, size])
+	Fx.play("shoot", 0.12, -12.0 if not hostile else -10.0)
 
 
 func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
@@ -984,6 +1043,7 @@ func lightning(foe: Corrupted3D, damage: float) -> void:
 	if foe == null or foe.dead:
 		return
 	_bolt(foe.global_position + Vector3(randf_range(-1, 1), 12, randf_range(-1, 1)), foe.global_position, Color(1.0, 0.95, 0.55))
+	Fx.play("zap", 0.15, -7.0)
 	damage_enemy(foe, damage, Vector3.ZERO, "lightning")
 
 
@@ -1068,6 +1128,7 @@ func meteor(at: Vector3, reach: float, damage: float, delay: float, hostile: boo
 	if not is_instance_valid(rock):
 		return
 	rock.queue_free()
+	Fx.play("explode", 0.15, -8.0)
 	hit_area(at, reach, 0.0, color, true, "enemy")
 	shake(0.12)
 	if hostile:
@@ -1077,6 +1138,7 @@ func meteor(at: Vector3, reach: float, damage: float, delay: float, hostile: boo
 
 
 func _blast(at: Vector3, reach: float, damage: float, color: Color) -> void:
+	Fx.play("explode", 0.2, -12.0)
 	hit_area(at, reach, 0.0, color, false, "enemy")
 	for foe in enemies_near(at, reach, 30):
 		damage_enemy(foe, damage, Vector3.ZERO, "blast", false)
@@ -1085,6 +1147,7 @@ func _blast(at: Vector3, reach: float, damage: float, color: Color) -> void:
 func on_enemy_died(enemy: Corrupted3D) -> void:
 	enemies.erase(enemy)
 	Run3D.kills += 1
+	Fx.play("kill", 0.15, -8.0)
 	hero.add_special(0.15 if enemy.big else 0.035)
 	var at := enemy.global_position
 	var orbs := 0 if enemy.boss else 5 if enemy.elite else 3 if enemy.big else 1
@@ -1165,8 +1228,10 @@ func _update_pickups(delta: float) -> void:
 					node.queue_free()
 					if is_coin:
 						Run3D.ginto += Run3D.ginto_gain(5)
+						Fx.play("coin", 0.1, -8.0)
 					else:
 						gain_xp(1.0)
+						Fx.play("xp", 0.2, -14.0)
 			else:
 				node.position.y = 0.6 + sin(t) * 0.12
 				if is_coin:
@@ -1375,7 +1440,8 @@ func _place_camera(delta: float) -> void:
 	if hero == null:
 		return
 	var offset := Vector3(0, 21.0, 14.0)
-	var target := hero.global_position + offset
+	_look_ahead = _look_ahead.lerp(hero._move * 1.6, minf(1.0, delta * 3.0))
+	var target := hero.global_position + offset + _look_ahead
 	_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 6.0))
 	_shake = maxf(0.0, _shake - delta * 1.5)
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.5
@@ -1383,8 +1449,9 @@ func _place_camera(delta: float) -> void:
 
 
 func damage_number(at: Vector3, amount: int, color: Color, big := false) -> void:
-	if amount <= 0:
+	if amount <= 0 or _numbers > 45:
 		return
+	_numbers += 1
 	var label := Label3D.new()
 	label.text = str(amount)
 	label.font = _num_font
@@ -1400,7 +1467,9 @@ func damage_number(at: Vector3, amount: int, color: Color, big := false) -> void
 	var tween := label.create_tween()
 	tween.tween_property(label, "position:y", at.y + 1.0, 0.6).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.6).set_delay(0.25)
-	tween.tween_callback(label.queue_free)
+	tween.tween_callback(func() -> void:
+		_numbers -= 1
+		label.queue_free())
 
 
 func banner(text: String, seconds := 2.5) -> void:

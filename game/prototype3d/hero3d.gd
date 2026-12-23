@@ -106,11 +106,11 @@ func recalc(fresh := false) -> void:
 			attack_interval = 1.3
 			attack_damage = 15.0
 		"bolt":
-			attack_interval = 0.42
-			attack_damage = 11.0
+			attack_interval = 0.4
+			attack_damage = 12.0
 		"slash":
-			attack_interval = 0.45
-			attack_damage = 9.0
+			attack_interval = 0.4
+			attack_damage = 10.0
 		"cleave":
 			attack_interval = 0.95
 			attack_damage = 19.0
@@ -195,6 +195,7 @@ func try_dash(wanted: Vector3) -> void:
 	_dash_dir = wanted.normalized() if wanted.length() > 0.1 else facing()
 	play_action(&"Dodge_Forward", 1.7)
 	room.dash_puff(global_position)
+	Fx.play("dash", 0.1, -4.0)
 	if Run3D.boons.has("gale"):
 		room.chain_burst(global_position, 3.5 * area, attack_damage * 0.9)
 
@@ -282,7 +283,8 @@ func _start_special() -> void:
 				room.hit_area(global_position, 9.0 * area, attack_damage * 2.2, Color(0.7, 1.0, 0.5), true, "special", 2.0)
 				room.shake(0.8))
 	room.shake(0.4)
-	room.banner(data["special"].capitalize() + "!", 1.0)
+	Fx.play("special")
+	room.banner(data["special_name"] + "!", 1.0)
 
 
 func _run_special(delta: float) -> void:
@@ -320,6 +322,7 @@ func hurt(amount: float, from: Vector3) -> void:
 		return
 	amount *= damage_taken
 	health -= amount
+	Fx.play("hurt", 0.1)
 	_hurt_safe = 0.6
 	flash(1.0)
 	set_shader("flash_color", Color(1.0, 0.25, 0.25))
@@ -347,6 +350,8 @@ func heal(amount: float) -> void:
 	if dead:
 		return
 	health = minf(max_health, health + amount)
+	if amount >= 5.0:
+		Fx.play("heal", 0.05, -4.0)
 	room.damage_number(global_position + Vector3.UP * 2.4, int(amount), Color(0.5, 1.0, 0.6))
 
 

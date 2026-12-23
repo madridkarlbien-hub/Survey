@@ -1,24 +1,40 @@
 # Author: Karl Bien Madrid
 extends Node
-## A bot that plays whole 3D runs headless (unbeatable hero, random picks,
-## walks through random doors) to catch errors and rooms that never end.
-## Rooms still fighting after 45 s are force-cleared and reported as slow.
+## A bot that plays whole 3D runs headless, to catch errors, stuck rooms and
+## to measure balance. It moves like a cautious player: keeps away from foes,
+## steps sideways from shots, dashes out of red telegraphs, grabs XP, and
+## melee heroes step in to hit. Picks cards at random (a pessimistic player).
+## Env: BOT_RUNS (default 4), BOT_HERO (one hero id), BOT_MORTAL=1 (the hero
+## can die; otherwise unbeatable), BOT_SEED.
 ## Run: godot --headless --path game --fixed-fps 60 -s res://tools/play3d_launcher.gd
 
-var runs := 2
+const ROOM_LIMIT := 100.0
+
+var runs := 4
+var mortal := false
 var problems: Array[String] = []
+var results: Array[String] = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Fx.hitstop_enabled = false
-	var heroes := Data3D.HEROES.keys()
-	var omens := Data3D.OMENS.keys()
+	runs = int(OS.get_environment("BOT_RUNS")) if OS.get_environment("BOT_RUNS") != "" else 4
+	mortal = OS.get_environment("BOT_MORTAL") == "1"
+	if OS.get_environment("BOT_SEED") != "":
+		seed(int(OS.get_environment("BOT_SEED")))
+	var heroes: Array = Data3D.HEROES.keys()
+	if OS.get_environment("BOT_HERO") != "":
+		heroes = [OS.get_environment("BOT_HERO")]
 	for r in runs:
-		Run3D.start(heroes[r % heroes.size()], omens[(r * 3) % omens.size()])
-		print("RUN %d: %s, omen %s" % [r + 1, Run3D.hero_id, Run3D.omen])
+		var hero: String = heroes[r % heroes.size()]
+		Run3D.start(hero, "")
+		print("RUN %d: %s (%s)" % [r + 1, hero, "mortal" if mortal else "unbeatable"])
 		get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
 		await _play_run()
+	print("RESULTS")
+	for line in results:
+		print("  ", line)
 	print("PROBLEMS: %d" % problems.size())
 	for p in problems:
 		print("  - ", p)
@@ -29,53 +45,155 @@ func _play_run() -> void:
 	var last_key := ""
 	var room_time := 0.0
 	var reward_time := 0.0
+	var room_start_hp := 0.0
 	var total := 0.0
-	while total < 1500.0:
+	while total < 2400.0:
 		await get_tree().process_frame
 		total += 1.0 / 60.0
 		var room: Node = get_tree().current_scene
 		if room == null or not room.has_method("gain_xp") or room.hero == null:
 			continue
+		var hero: Hero3D = room.hero
 		var key := "%d-%d-%s" % [Run3D.act, Run3D.room, room.get_instance_id()]
 		if key != last_key:
 			if last_key != "":
-				print("  room done in %.0f s" % room_time)
+				print("    %.0f s, HP lost %.0f, now %d/%d" % [room_time, room_start_hp - hero.health, hero.health, hero.max_health])
 			last_key = key
 			room_time = 0.0
-			print(" act %d room %d: %s reward=%s twist=%s  lvl %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.reward, Run3D.twist, Run3D.level])
+			room_start_hp = hero.health
+			print("  act %d room %d: %s, reward %s, twist %s, level %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.reward, Run3D.twist, Run3D.level])
 		room_time += 1.0 / 60.0
-		reward_time = reward_time + 1.0 / 60.0 if room.state == "reward" and not room.menu.is_open() else 0.0
-		room.hero.health = room.hero.max_health
-		if room.state == "won" or (not Run3D.active and room.state != "leaving"):
-			print("  run over: won=%s kills=%d time=%d" % [Run3D.won, Run3D.kills, int(Run3D.time)])
-			if room.menu.is_open():
-				room.menu.close()
-			return
-		if room.menu.is_open():
-			if Run3D.room_kind == "store" and room.state == "reward" and room.menu._title.text == "Sari-sari Store":
-				for c in room.menu._cards:
-					if not (c[0] as ChoiceCard).disabled:
-						room.menu._pick(c[1])
-						break
-				room.menu.close()
-				room._open_doors()
-			elif not room.menu._cards.is_empty():
-				var open: Array = room.menu._cards.filter(func(c: Array) -> bool: return not (c[0] as ChoiceCard).disabled)
-				if not open.is_empty():
-					room.menu._pick(open[randi() % open.size()][1])
+		if not mortal:
+			hero.health = hero.max_health
+		if room.state in ["won", "dead"] or (not Run3D.active and room.state != "leaving"):
+			if room.state == "dead" or room.menu.is_open() or room.state == "won":
+				var outcome := "WON" if Run3D.won else "died act %d room %d (%s)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind]
+				results.append("%s: %s, %d:%02d, level %d, %d kills" % [Run3D.hero_id, outcome, int(Run3D.time) / 60, int(Run3D.time) % 60, Run3D.level, Run3D.kills])
+				print("  ", results[-1])
+				_release_all()
+				if room.menu.is_open():
+					room.menu.close()
+				return
 			continue
-		if room.state == "fight" and room_time > 45.0:
-			problems.append("act %d room %d (%s, twist %s) still fighting after 45 s" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.twist])
-			room.to_spawn = 0
-			room.survive_left = 0.0
-			if room.boss:
-				room.boss.take_hit(1e9, Vector3.ZERO)
-			for e in room.enemies.duplicate():
-				e.take_hit(1e9, Vector3.ZERO)
+		if room.menu.is_open():
+			_release_all()
+			_handle_menu(room)
+			continue
+		reward_time = reward_time + 1.0 / 60.0 if room.state == "reward" else 0.0
+		if room.state == "fight":
+			_steer(room, hero)
+			if room_time > ROOM_LIMIT:
+				problems.append("act %d room %d (%s, twist %s) still fighting after %d s" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.twist, int(ROOM_LIMIT)])
+				room.to_spawn = 0
+				room.survive_left = 0.0
+				if room.boss:
+					room.boss.take_hit(1e9, Vector3.ZERO)
+				for e in room.enemies.duplicate():
+					e.take_hit(1e9, Vector3.ZERO)
+		else:
+			_release_all()
 		if room.state == "reward" and reward_time > 10.0:
 			problems.append("act %d room %d stuck on its reward" % [Run3D.act + 1, Run3D.room + 1])
 			room._open_doors()
 		if room.state == "doors" and not room.doors.is_empty():
 			var d: Array = room.doors[randi() % room.doors.size()]
-			room.hero.global_position = d[1] + Vector3(0, 0, 0.6)
+			hero.global_position = d[1] + Vector3(0, 0, 0.6)
 	problems.append("run did not finish in time")
+
+
+func _handle_menu(room: Node) -> void:
+	var menu: CardMenu3D = room.menu
+	if menu._title.text == "Sari-sari Store":
+		for c in menu._cards:
+			if not (c[0] as ChoiceCard).disabled:
+				menu._pick(c[1])
+				return
+		menu.close()
+		room._open_doors()
+		return
+	var open: Array = menu._cards.filter(func(c: Array) -> bool: return not (c[0] as ChoiceCard).disabled)
+	if not open.is_empty():
+		menu._pick(open[randi() % open.size()][1])
+	elif menu._title.text == "Paused":
+		menu.close()
+
+
+## Move like a careful player.
+func _steer(room: Node, hero: Hero3D) -> void:
+	var at := hero.global_position
+	var melee: bool = hero.data["attack"] in ["slam", "slash", "cleave"]
+	var push := Vector3.ZERO
+	var danger := false
+	var nearest: Corrupted3D = null
+	var nearest_d := 99.0
+	for e: Corrupted3D in room.enemies:
+		if e.dead:
+			continue
+		var gap := at - e.global_position
+		gap.y = 0.0
+		var d := maxf(gap.length(), 0.1)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = e
+		var keep := 5.0 if not melee else 2.2 + e.radius
+		if e.boss:
+			keep = 6.5 if not melee or e._state != "chase" else e.radius + 1.6
+		if d < keep:
+			push += gap / d * (keep - d) * (2.0 if e.boss else 1.0)
+		if e._state in ["windup", "lunge_wind", "boss", "lunge"] and d < e.radius + 5.5:
+			danger = true
+			push += gap / d * 3.0
+	for shot in room._shots:
+		if not shot[3]:
+			continue
+		var node: Node3D = shot[0]
+		var gap: Vector3 = at - node.position
+		gap.y = 0.0
+		if gap.length() < 3.0:
+			var vel: Vector3 = shot[1]
+			var side := Vector3(-vel.z, 0, vel.x).normalized()
+			push += side * signf(side.dot(gap) + 0.001) * 2.5
+			if gap.length() < 1.2:
+				danger = true
+	for pool in room._pools:
+		var gap: Vector3 = at - pool[0]
+		gap.y = 0.0
+		if gap.length() < pool[1] + 1.0:
+			push += gap.normalized() * 2.0
+	if melee and nearest and nearest_d > 2.6 and hero.health > hero.max_health * 0.35 and (not nearest.boss or nearest._state == "chase"):
+		push += (nearest.global_position - at).normalized() * 0.8
+	for wisp: Node3D in room._wisps:
+		var gap: Vector3 = wisp.position - at
+		gap.y = 0.0
+		if gap.length() < 7.0 and push.length() < 1.0:
+			push += gap.normalized() * 0.6
+			break
+	var flat := Vector2(at.x, at.z)
+	var limit: float = room.world.ARENA_RADIUS - 3.0
+	if flat.length() > limit:
+		push += Vector3(-at.x, 0, -at.z).normalized() * (flat.length() - limit)
+	if push.length() < 0.15:
+		push = Vector3(cos(Time.get_ticks_msec() * 0.0007), 0, sin(Time.get_ticks_msec() * 0.0007)) * 0.3
+	var dir := Vector2(push.x, push.z).normalized()
+	_set_move(dir)
+	if danger and hero.dash_charges > 0:
+		Input.action_press("dash")
+	else:
+		Input.action_release("dash")
+	if hero.special_meter >= 1.0 and (room.enemies.size() >= 6 or (room.boss and nearest_d < 8.0)):
+		Input.action_press("special")
+	else:
+		Input.action_release("special")
+
+
+func _set_move(dir: Vector2) -> void:
+	for pair in [["move_right", dir.x], ["move_left", -dir.x], ["move_down", dir.y], ["move_up", -dir.y]]:
+		if pair[1] > 0.2:
+			Input.action_press(pair[0], minf(1.0, pair[1] * 1.5))
+		else:
+			Input.action_release(pair[0])
+
+
+func _release_all() -> void:
+	for a in ["move_right", "move_left", "move_down", "move_up", "dash", "special"]:
+		Input.action_release(a)

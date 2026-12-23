@@ -114,10 +114,11 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 9. [x] Boon rarities + duo boons, deity dialogue, first-run tips, low-effects setting, Bakunawa boss art
 10. [x] Visual overhaul: fonts/theme, icons, cards, drawn HUD, painted rooms, props, hub, title, sprite shaders, attack VFX, scene fades
 11. [x] 3D test room approved by Karl ("I like the pagka 3D"; asked to zoom out, fix the music, add more choices)
-12. [~] 3D run: full Hades-like run with heroes, omens, level-up cards, weapons, boons, relics, twists, store, spring, bosses (stand-in KayKit models). Next: Karl's feedback, then hub/meta in 3D, his own creature models
+12. [~] 3D run (balance + polish pass Dec 23: sound effects, spawn markers, low-HP warning, records): full Hades-like run with heroes, omens, level-up cards, weapons, boons, relics, twists, store, spring, bosses (stand-in KayKit models). Next: Karl's feedback, then hub/meta in 3D, his own creature models
 13. [ ] Next ideas: achievements/codex, more events/relics, real sound pass, Steam build
 
 ## Balance Notes (from bot runs, not a human)
+- 3D run (Dec 23): careful-player bot (`BOT_MORTAL=1 BOT_RUNS=8`, random card picks) wins about 50-60%; deaths mostly Act 2-3 survive rooms and Act 3. Bosses 1200 / 1900 / 2700 HP; act scaling HP x1.0 / 1.9 / 3.1, damage x1.0 / 1.35 / 1.75; touching foes deals 20/28/36% of their hit; XP needed = 6 + 5L + L^2/4. Headless-only "material is null" error appears now and then (dummy renderer; not seen in the browser)
 - Bot win rate at Lagim 0 is about 70% (melee heroes lower). Reyna ng Gabi (room 10) is the mid-run wall. Humans will differ
 - XP to next level: 7, 12, 17, 22...; act enemy health x1.0 / x1.7 / x2.6, damage x1.0 / x1.35 / x1.7; Lagim adds +20% health, +10% damage, +5% speed per level
 

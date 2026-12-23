@@ -96,6 +96,7 @@ func test_sunfire_burns_and_moonlit_slows() -> void:
 func test_death_ends_the_run_with_diwa() -> void:
 	var room := await _start_3d()
 	var before := SaveData.diwa
+	var runs_before := int(SaveData.records.get("runs", 0))
 	Run3D.kills = 40
 	room.hero.hurt(1_000_000, room.hero.global_position + Vector3.FORWARD)
 	check(room.hero.dead, "hero died")
@@ -103,6 +104,8 @@ func test_death_ends_the_run_with_diwa() -> void:
 	check(room.menu.is_open(), "the results screen shows")
 	check(not Run3D.active, "the run is over")
 	check(SaveData.diwa > before, "Diwa was earned")
+	check(int(SaveData.records.get("runs", 0)) == runs_before + 1, "the run was recorded")
+	check(int(SaveData.records.get("best_kills", 0)) >= 40, "best kills were saved")
 	room.menu.close()
 
 

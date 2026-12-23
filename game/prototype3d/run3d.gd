@@ -72,7 +72,7 @@ static func end() -> void:
 
 
 static func xp_needed() -> int:
-	return 5 + level * 4
+	return 6 + level * 5 + int(level * level / 4.0)
 
 
 static func has(relic: String) -> bool:
