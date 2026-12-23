@@ -62,3 +62,13 @@ Four animal performers fight through 15 tents of a carnival that will not close.
 Link: https://claude.ai/artifact/28bMawssjrtYUKfyx1CEX6 (slug 0928845b-7a17-4dda-af50-230ca5c177bd).
 Results: a clumsy simulated player finishes 13 of 14 tours on the first night and 6 of 14 on the second; four bots finish 14% on the fourth. Doing nothing never wins. No person has played it yet.
 Ideas for later: more bosses and sideshows, a second souvenir set per performer.
+
+## Closing Night 2 (`fair/`), asked for by the user on Dec 23: polished studio look, more bosses, variety, depth, Dota-style mouse controls
+The live artifact still runs version 1 until this is integrated (last version 1 code: commit before "Closing Night 2, work in progress"). Contract for the team of agents: `fair/TEAM.md`. The user explicitly asked for a swarm of agents, one per studio role, and to keep improving until usage runs out, then resume after the reset.
+- [x] Rules: 10 bosses, 8 goals, 5 sideshows, doors, showstoppers, perfect dodge, headline acts, charm suits
+- [x] 3D cast in models.js, first pass
+- [ ] Dota-style orders in logic.js, balance again
+- [ ] stage.js, fx.js, audio.js, ui.js, icons.js, style.css, input.js, game.js
+- [ ] Integrate, test at laptop and phone size, QA pass by a separate agent, fix
+- [ ] Update the artifact (slug 0928845b-7a17-4dda-af50-230ca5c177bd), delete puppets.js
+- [ ] After that: use what was learned to raise the other games (Seven Moons, Tournament Arc, Monster Next Door, Share or Steal)
