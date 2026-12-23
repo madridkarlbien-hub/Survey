@@ -21,7 +21,7 @@ const CAP = { parts: [450, 1100, 2200], quads: [380, 400, 520], timed: [60, 110,
 let lv = 2, root = null, now = 0, frame = 0, cur = null, quads, parts, lights = [], room0 = null;
 
 /* ================= flat shapes ================= */
-const TY = { circle: 0, line: 1, ring: 2, pool: 3, field: 4, mine: 5, wave: 6, scorch: 7, slash: 8, cone: 9, trail: 10, glow: 11, range: 12, area: 13, fan: 14, arrow: 15, click: 16, bubble: 17, beam: 18, flare: 19, sigil: 20, crack: 21, shade: 22, chain: 23, claws: 24, burst: 25, safe: 26, spiral: 27, blast: 28, belt: 29 };
+const TY = { circle: 0, line: 1, ring: 2, pool: 3, field: 4, mine: 5, wave: 6, scorch: 7, slash: 8, cone: 9, trail: 10, glow: 11, range: 12, area: 13, fan: 14, arrow: 15, click: 16, bubble: 17, beam: 18, flare: 19, sigil: 20, crack: 21, shade: 22, chain: 23, claws: 24, burst: 25, safe: 26, spiral: 27, blast: 28, belt: 29, numeral: 30, tie: 31 };
 const NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -43,7 +43,11 @@ void main(){ vU=position.xy; vB=iB; vC=iC; vD=iD; vE=iE; vF=iF.xy; vec2 w=positi
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 /* vU -1..1, vW world units from the middle, vB.w type, vC colour and strength, vD numbers, vE second colour and added light, vF more numbers */
 const QF = `
-varying vec2 vU,vW; flat varying vec4 vB,vC,vD,vE; flat varying vec2 vF; uniform float uT; ${NOISE}
+varying vec2 vU,vW; flat varying vec4 vB,vC,vD,vE; flat varying vec2 vF; uniform float uT;
+#ifdef GLYPHS
+uniform sampler2D uN;
+#endif
+${NOISE}
 const vec3 HOT=vec3(.82,.022,.004), RIM=vec3(1.25,.085,.008), LEAD=vec3(1.7,.62,.12), DARK=vec3(.03,.003,.003);
 void over(inout vec3 c,inout float a,vec3 c2,float a2){ a2=clamp(a2,0.,1.); float o=a2+a*(1.-a2); c=o>0.?(c2*a2+c*a*(1.-a2))/o:c2; a=o; }
 void main(){ int ty=int(vB.w+.5); vec3 col=vC.rgb,c2=vE.rgb; float cov=0.,add=vE.w,k=vD.x,r=length(vW),u=length(vU),ang=atan(vW.y,vW.x),sd=vD.w; vec2 dir=vW/max(r,.0001);
@@ -129,6 +133,13 @@ void main(){ int ty=int(vB.w+.5); vec3 col=vC.rgb,c2=vE.rgb; float cov=0.,add=vE
     float n=fbm(vec2(vW.x*1.4+sd,vW.y*3.)+k*3.),y=abs(vU.y); float e=smoothstep(1.,.86,y+(n-.5)*.35*k)*smoothstep(1.,.97,abs(vU.x)); cov=e*(smoothstep(k*1.3-.3,k*1.3+.1,n+.12)*(.55+.45*y)+.6*smoothstep(.1,0.,abs(y-.88)))*vC.w; col=mix(c2,vC.rgb,smoothstep(.55,1.,n+(1.-k)*.75)); }
   else if(ty==29){ // a floor that carries you along +x
     float y=abs(vU.y),e=smoothstep(1.,.97,y); float t=abs(fract(vW.y*.3)-.5); float c=smoothstep(.72,.86,sin((vW.x+t*3.2)*1.9-uT*vD.x*1.9))*smoothstep(.25,.23,t); cov=(c*.24+.035+smoothstep(.012,.004,abs(y-.985))*.6)*e*vC.w; }
+  else if(ty==30){ // the order in which lanes fire, painted on the floor. y number
+    #ifdef GLYPHS
+    vec2 g=texture2D(uN,vec2((vD.y-.5+vU.x*.5)/9.,.5-vU.y*.5)).rg; cov=max(g.r,g.g)*vC.w; col=mix(DARK*.4,vC.rgb,g.r); add=0.;
+    #endif
+  }
+  else if(ty==31){ // from a hero to the reflection: beads that run outward. y length
+    float x=vW.x+vD.y*.5,y=vW.y; float b=length(vec2((fract(x*1.6-uT*1.3)-.5)/1.6,y)); float ends=smoothstep(.7,1.3,x)*smoothstep(.7,1.3,vD.y-x); cov=(smoothstep(.13,.07,b)+.3*smoothstep(.05,.015,abs(y)))*ends*vC.w; }
 ${END} }`.replace(/PI_/g, '3.14159265').replace(/TAU_/g, '6.2831853');
 
 let IA; // three's instanced attribute, taken from an instanced mesh because the bundle does not export it
@@ -138,8 +149,14 @@ function instanced(names, cap, vs, fs, order) {
   const m = new T.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, premultipliedAlpha: true, side: T.DoubleSide, blending: T.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.castShadow = mesh.receiveShadow = false; return { mesh, g, m, o, names, n: 0, cap };
 }
+// digits 1 to 9 in one picture: red is the figure, green its dark edge
+function glyphs() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1152; c.height = 128; const tx = new T.CanvasTexture(c); tx.anisotropy = 4;
+  const draw = () => { g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, 1152, 128); g.globalCompositeOperation = 'lighter'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.font = '900 136px "Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif'; for (let i = 0; i < 9; i++) { const x = i * 128 + 64, m = g.measureText(i + 1), y = 64 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; g.lineWidth = 22; g.strokeStyle = g.fillStyle = '#0f0'; g.strokeText(i + 1, x, y); g.fillStyle = '#f00'; g.fillText(i + 1, x, y); } tx.needsUpdate = true; };
+  draw(); if (document.fonts && document.fonts.load) document.fonts.load('900 136px "Alegreya Sans"', '123456789').then(draw, () => {}); return tx;
+}
 function flush(s) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; s.m.uniforms.uT.value = now % 600; if (s.n) for (const n of s.names) { const a = s.o[n]; a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
-let A_, B_, C_, D_, E_, F_, qLimit = 0;
+let digits, A_, B_, C_, D_, E_, F_, qLimit = 0;
 // one flat shape for this frame. mode 0 on the floor, 1 standing, 2 facing the camera
 function quad(ty, x, y, z, rot, hx, hz, c, a, c2, add, d0 = 0, d1 = 0, d2 = 0, seed = 0, mode = 0, tilt = 0, f0 = 0) {
   if (quads.n >= qLimit || a <= .003) return; const i = quads.n++ * 4;
@@ -261,7 +278,19 @@ function drawFriend(z, dt) {
     if (omen) { if (rnd() < .45) spawn(PT.star, px, .1, pz, 0, rr(.5, 1.1), 0, .9, .1, .02, p[2], p[0], .8, 1, 0, 0); } else { spawn(PT.flame, px, .12, pz, 0, rr(.5, 1.2), 0, rr(.35, .6), hoop ? .5 : .42, .2, p[0], p[1], .85, .5, -.4, .4); if (rnd() < .3) spawn(PT.glow, px, .2, pz, rr(-.3, .3), rr(1, 2), rr(-.3, .3), .8, .05, .01, p[2], p[0], 1, 1, 0, .4); } }
 }
 function drawDanger(room, dt) {
-  drawWarnings(room, dt); for (const z of room.zones) if (z.kind === 'safe') { const x = X(z.x), y = Z(z.y), R = z.r / U, a = min(1, z.dur * 4); quad(TY.glow, x, .06, y, 0, R * 1.15, R * 1.15, HEALC, .5 * a, HEAL2, .3); quad(TY.area, x, .065, y, 0, R + .2, R + .2, HEALC, a, HEAL2, .1, 0, R); quad(TY.beam, x, 0, y, 0, R * .8, 2.6, HEALC, .4 * a, HEAL2, .9, 0, 0, 0, 1, 1); }
+  drawWarnings(room, dt); drawOrder(room); drawGhosts(room); for (const z of room.zones) if (z.kind === 'safe') { const x = X(z.x), y = Z(z.y), R = z.r / U, a = min(1, z.dur * 4); quad(TY.glow, x, .06, y, 0, R * 1.15, R * 1.15, HEALC, .5 * a, HEAL2, .3); quad(TY.area, x, .065, y, 0, R + .2, R + .2, HEALC, a, HEAL2, .1, 0, R); quad(TY.beam, x, 0, y, 0, R * .8, 2.6, HEALC, .4 * a, HEAL2, .9, 0, 0, 0, 1, 1); }
+}
+// The order, printed where the player will look: on the lane, level with the hero when it first shows.
+function drawOrder(room) {
+  let next = 99; for (const z of room.zones) if (z.foe && z.n && z.t > 0 && z.t < next) next = z.t;
+  for (const z of room.zones) { if (!z.foe || !z.n || z.shape !== 'l' || !(z.t > 0) || z.n > 9) continue; const f = meet(z), L = z.len / U, ca = cos(z.a), sa = sin(z.a); if (f.nx === undefined) { const h = room.heroes[0], q = z.kind === 'ray' ? L * .5 : clamp((X(h.x) - X(z.x)) * ca + (Z(h.y) - Z(z.y)) * sa + (abs(sa) > .7 ? (h.y < 480 ? 2.6 : -2.6) : (h.x < 600 ? 1 : -1) * (3 + (z.n >> 1) % 2 * 2) * (ca < 0 ? -1 : 1)), 1.4, max(1.4, L - 1.4)); f.nx = X(z.x) + ca * q; f.nz = Z(z.y) + sa * q; }
+    const soon = z.t < next + .02; f.nk = min(1, (f.nk || 0) + (soon ? .12 : 0)); const pop = soon ? 1 + .3 * (1 - f.nk) : .84, s = (z.kind === 'ray' ? .8 : 1.05) * pop; quad(TY.numeral, f.nx, .075, f.nz, 0, s, s * 1.22, soon ? WHITE : C1.sand, min(1, (f.w - z.t) * 8) * (soon ? 1 : .62), HOT, 0, 0, z.n); }
+}
+const covers = (z, x, y) => { if (z.safe) return !z.safe.some(p => hyp(x - p.x, y - p.y) < p.r); if (z.shape === 'l') { const c = cos(z.a), s = sin(z.a), u = (x - z.x) * c + (y - z.y) * s, v = abs((y - z.y) * c - (x - z.x) * s); return u > -10 && u < z.len && v < z.w / 2 + 11; } return z.shape !== 'ring' && hyp(x - z.x, y - z.y) < z.r + 9; };
+// What hits a reflection hurts its hero: both stand in the same glass ring, and yours is tied to you. The tie turns hot when the reflection stands in danger.
+function drawGhosts(room) {
+  if (!room.ghosts) return; for (const o of room.ghosts) { const h = room.heroes[o.i]; if (!h) continue; const me = h.i < room.run.humans, x = X(h.x), gx = X(o.x), y = Z(o.y), L = abs(gx - x); let hot = false; for (const z of room.zones) if (z.foe && covers(z, o.x, o.y)) { hot = true; break; } const c = hot ? HOT : C3.shl, a = me ? .95 : .4, p = hot ? 1 + .1 * sin(now * 16) : 1;
+    quad(TY.wave, gx, .07, y, 0, .95 * p, .95 * p, c, a, hot ? LEAD : C3.sh, .3, .2, .2, 0, 1); quad(TY.bubble, gx, .95, y, 0, .8, 1.2, C3.shl, me ? .85 : .4, C3.sh, .4, 1, 0, 0, h.i, 2, .5); if (hot) quad(TY.wave, x, .07, y, 0, 1.05 * p, 1.05 * p, HOT, a, LEAD, .3, .2, .2, 0, 1); if (me && L > 1.6) quad(TY.tie, (x + gx) / 2, .07, y, gx > x ? 0 : PI, L / 2, .3, c, hot ? .95 : .7, c, .3, 0, L); }
 }
 function drawWarnings(room, dt) {
   for (const z of room.zones) { if (!z.foe) continue; const f = meet(z), x = X(z.x), y = Z(z.y), late = z.t > 0 ? 1 - z.t / f.w : 1, R = z.r / U, soft = min(1, (f.w - z.t) * 14 + .15) * (z.n ? 1 - .5 * clamp((z.t - .9) * 1.4, 0, 1) : 1); // lanes that land one after another: the next one is the brightest
@@ -317,7 +346,7 @@ function auras(room, dt) {
     if (h.sh > 0) { h._shf = max(0, (h._shf || 0) - dt * 4); if (h.sh < (h._sh || 0) - h.max * .02) { h._shf = 1; sparks(x, 1, y, 5, C2.steel, C3.sh, 3, .035); } quad(TY.bubble, x, .95 * g, y, 0, 1.12 * g, 1.2 * g, C3.shl, .62, C3.sh, .55, min(1, h.sh / h.max * 3), h._shf, 0, h.i, 2, .9); } else if ((h._sh || 0) > h.max * .01) { chunks(x, 1, y, 7, C3.shl, 4, .06); wave(x, y, 1.4, C3.shl, C3.sh, .3, .6); } h._sh = h.sh;
     if (h.giant > 0) { const a = min(1, h.giant); quad(TY.burst, x, .05, y, now * .35, 2.3, 2.3, p[0], .22 * a, p[1], .3, .42, 9, 0); quad(TY.wave, x, .06, y, 0, 1.9 + sin(now * 6) * .08, 1.9 + sin(now * 6) * .08, p[0], .4 * a, p[1], .4, .2, .16, .5, h.i); if (rnd() < dt * 16 * much) embers(x, .1, y, 1, p[2], p[1], 1.2, 2.4, .9); h._st = (h._st || 0) + (h.go || 0) * dt; if (h._st > 85) { h._st = 0; dustRing(x, y, .8, 6); } }
     if (h.rage > 0 && rnd() < dt * 14 * much) spawn(PT.streak, x + rr(-.5, .5), .2, y + rr(-.4, .4), 0, rr(3, 5), 0, .3, .035, .01, GOLD, p[0], .8, 1, 0, 0);
-    if (h.stun > 0) stars(x, 2.25 * g, y, .45); if (room.flip > 0) { const me = h.i < room.run.humans, mx = X(1200 - h.x); if (me) quad(TY.spiral, x, .06, y, now * 3, 1.1, 1.1, C3.shl, .6, C3.sh, .5, 0, 0, 0, 2); quad(TY.bubble, mx, .95, y, 0, .75, 1.15, C3.shl, me ? .8 : .35, C3.sh, .4, 1, 0, 0, h.i, 2, .5); quad(TY.wave, mx, .06, y, 0, .7, .7, C3.shl, me ? .9 : .4, C3.sh, .3, .2, .2, 0, 1); }
+    if (h.stun > 0) stars(x, 2.25 * g, y, .45);
     if (h.dash > 0) { const a = h.da, d = .9; quad(TY.trail, x - cos(a) * d, .7, y - sin(a) * d, a, 1.3, .5, p[0], .55, p[1], .6, 0, 0, 1, h.i); if (rnd() < dt * 60 * much) smoke(x, .1, y, 1, DUST, .4, .5, .4, .45); }
     if (h.spin) { const s = h.spin, n = min(s.n, 16), R = s.r / U * .88, k = min(1, s.left * 3, (s.dur0 = (s.dur0 || 0) + dt) * 4), RR = R * k, big = 1.5; quad(TY.wave, x, .72, y, 0, RR * 1.12, RR * 1.12, p[0], .28 * k, p[1], .6, .3, .2, .7, 1); const arc = TAU / n; for (let i = 0; i < n; i++) { const a = s.a * 1.35 + i * arc, cx = cos(a), sx = sin(a); put('knife', 0, x + cx * RR, .8, y + sx * RR, 0, PI / 2 - (a + PI / 2), PI / 2, big); } quad(TY.spiral, x, .78, y, s.a, RR * 1.15, RR * 1.15, p[0], .16 * k, p[1], .8, 0, 0, 0, 5); if (rnd() < dt * 18 * much) { const a = rnd() * TAU; spawn(PT.star, x + cos(a) * RR, .8, y + sin(a) * RR, 0, 0, 0, .22, .16, .02, p[2], p[0], .9, 1, 0, 0); } }
     if (h.crit > 0) quad(TY.wave, x, .06, y, 0, .75, .75, GOLD, .4, p[1], .5, .3, .16, .2, 3);
@@ -444,19 +473,26 @@ function draw2d(g, project, dt) {
 /* ================= running ================= */
 function init(scene, o = {}) {
   lv = clamp(o.level ?? 2, 0, 2) | 0; if (root && root.parent) root.parent.remove(root); for (const k in pool) delete pool[k]; root = new T.Group(); root.name = 'fx'; scene.add(root); M4 = new T.Matrix4(); Qt = new T.Quaternion(); Eu = new T.Euler(); V1 = new T.Vector3(); V2 = new T.Vector3();
-  IA = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial(), 1).instanceMatrix.constructor; quads = instanced(['iA', 'iB', 'iC', 'iD', 'iE', 'iF'], CAP.quads[2], QV, QF, 5); [A_, B_, C_, D_, E_, F_] = quads.names.map(n => quads.o[n].array); parts = instanced(['iA', 'iB', 'iC', 'iD'], CAP.parts[2] + 262, PV, PF, 6); im.a = parts.o.iA.array; im.b = parts.o.iB.array; im.c = parts.o.iC.array; im.d = parts.o.iD.array; root.add(quads.mesh, parts.mesh); P = new Float32Array(CAP.parts[2] * ST); setLights(); clear();
+  IA = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial(), 1).instanceMatrix.constructor; quads = instanced(['iA', 'iB', 'iC', 'iD', 'iE', 'iF'], CAP.quads[2], QV, QF, 5); [A_, B_, C_, D_, E_, F_] = quads.names.map(n => quads.o[n].array); quads.m.uniforms.uN = { value: digits ||= glyphs() }; quads.m.defines = { GLYPHS: 1 }; parts = instanced(['iA', 'iB', 'iC', 'iD'], CAP.parts[2] + 262, PV, PF, 6); im.a = parts.o.iA.array; im.b = parts.o.iB.array; im.c = parts.o.iC.array; im.d = parts.o.iD.array; root.add(quads.mesh, parts.mesh); P = new Float32Array(CAP.parts[2] * ST); setLights(); clear();
   // build every object now, so the first hammer or wheel of the night does not cause a hitch
   for (const k of ['pin', 'cork', 'note', 'shard', 'hook', 'bigball', 'wheel', 'bag', 'hammer', 'gift', 'prize', 'clawhand', 'candle', 'glove', 'coil']) put(k, 1, 0, -50, 0, 0, 0, 0, 1); for (const k of ['knife', 'card', 'ball', 'sun', 'bigcard']) put(k, 0, 0, -50, 0, 0, 0, 0, 1); flushObjects();
 }
 function setLights() { const n = CAP.lights[lv]; while (lights.length > n) root.remove(lights.pop().L); while (lights.length < n) { const L = new T.PointLight(0xffffff, 0, 11, 1.7); L.castShadow = false; root.add(L); lights.push({ L, k: 0, pw: 0, T: 1 }); } for (const l of lights) if (l.L.parent !== root) root.add(l.L); }
 function level(n) { n = clamp(n, 0, 2) | 0; if (n === lv) return; lv = n; if (!root) return; pn = min(pn, CAP.parts[lv]); setLights(); }
 function clear() { pn = 0; nowN = 0; for (const q of timed) q.on = 0; for (const n of nums) n.on = 0; cues.length = 0; seen.length = 0; aim = null; for (const l of lights) { l.k = 0; l.L.intensity = 0; } if (quads) { quads.n = 0; parts.n = 0; flush(quads); flush(parts); flushObjects(); } }
+// Menus. Only the end of a won tour has something to show: a short fall of confetti from the top of the tent.
+let prev = null, lastStop = 0, fall = 0;
+const cheer = (t = 5) => { fall = t; };
+function idle(dt, camera) {
+  if (!root) return; if (prev) { const w = prev.over === 'won' && prev.run && lastStop >= min(14, prev.run.route.length - 1); prev = null; if (w) cheer(); }
+  update(null, dt, camera); if (fall > 0) { fall -= dt; let n = min(dt, .1) * (calm ? 14 : 60) * CAP.much[lv] * min(1, fall); n = floor(n) + (rnd() < n % 1 ? 1 : 0); for (; n > 0; n--) { const c = one(TOYS); spawn(PT.paper, rr(-7, 7), rr(6, 8), rr(-3, 4), rr(-.6, .6), rr(-.8, 0), rr(-.3, .3), rr(4.5, 6), rr(.08, .13), .09, c, c, 1, 0, 2.6, 1.7); } }
+}
 function update(room, dt, camera) {
-  if (!root) return; if (room !== room0) { if (room0) clear(); room0 = room; } cur = room; dt = min(dt, .1); now += dt; frame++;
+  if (!root) return; if (room !== room0) { if (room0) clear(); room0 = room; if (room) { prev = room; lastStop = room.run ? room.run.stop : 0; } } cur = room; dt = min(dt, .1); now += dt; frame++;
   for (let i = 0; i < cues.length; i++) { const c = cues[i]; c.t -= dt; if (c.t <= 0) { cues.splice(i--, 1); c.fn(c.i); } }
   for (const q of timed) if (q.on) { q.age += dt; if (q.age >= q.T) q.on = 0; } simulate(dt); for (const l of lights) { if (l.k > 0) l.k = max(0, l.k - dt / l.T); l.L.intensity = l.pw * l.k * l.k; }
   quads.n = 0; const full = CAP.quads[lv]; qLimit = full - RESERVE; drawTimed(-1); if (room) { drawZones(room, dt); } drawTimed(0); if (room) { drawAim(room); qLimit = full - 30; drawDanger(room, dt); qLimit = full; drawShots(room, dt); auras(room, dt); drawObjectsTimed(); }
   drawTimed(1); for (let i = seen.length; i--;) { const f = seen[i]; if (f.f !== frame) { seen[i] = seen[seen.length - 1]; seen.pop(); if (f.t < .06 && !(f.z.dur > .1)) landed(f); } } flush(quads); writeParts(); flushObjects();
 }
-const FX = window.FX = { init, level, events, update, draw2d, preview: o => { aim = o; }, marker, clear, font: '"Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif', stats: () => ({ particles: pn, shapes: quads.n, timed: timed.filter(q => q.on).length, level: lv }), PAL, TY };
+const FX = window.FX = { init, level, events, update, idle, cheer, draw2d, preview: o => { aim = o; }, marker, clear, font: '"Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif', stats: () => ({ particles: pn, shapes: quads.n, timed: timed.filter(q => q.on).length, level: lv }), PAL, TY };
 })();
