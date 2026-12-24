@@ -223,7 +223,7 @@ const SCREENS = {
   how() {
     const cell = (s, c = '') => `<i class="${c}">${s}</i>`, el = k => `<i style="--c:${col(k)}">${ico('el:' + k)}</i>`, P = [
       ['Formation', `<div class="hgrid">${cell('', 'x')}${cell(ico('far'), 'b')}${cell('', 'x')}${cell(ico('melee'), 'f')}${cell(ico('tr:guard'), 'f')}${cell('', 'x')}</div>`, 'Close fighters go in front. Archers and healers go behind a Guardian.'],
-      ['Specials', touch() ? `<div class="htap">${ico('person')}${ico('next')}${ico('focus')}</div>` : `<div class="hkeys">${['Q', 'W', 'E', 'R', 'T'].map(k => `<kbd>${k}</kbd>`).join('')}</div>`, touch() ? 'Tap a glowing portrait, then a target. Or drag it there.' : 'Point at an enemy and press the key. Right click makes the whole team focus one enemy.'],
+      ['Specials', touch() ? `<div class="htap">${ico('person')}${ico('next')}${ico('focus')}</div>` : `<div class="hkeys">${['Q', 'W', 'E', 'R', 'T'].map(k => `<kbd>${k}</kbd>`).join('')}</div>`, touch() ? 'Tap a glowing portrait. Drag it to choose the target.' : 'Point at an enemy and press the key. Right click makes the whole team focus one enemy.'],
       ['Counters', `<div class="hwind">${ico('warn')}<u></u></div>`, 'A red bar means an enemy special is coming. Stun them, or use a move that breaks, before it ends.'],
       ['Combos', `<div class="hcombo">${el('fire')}${el('tide')}<b>Steam Burst</b></div>`, 'Fire two specials of different elements in a row.'],
       ['Forms', `<div class="hforms">${forms(1)}${ico('plus')}${forms(1)}${ico('next')}${forms(2)}</div>`, 'Two of the same fighter merge into a stronger form. At form 2, pick a path.'],

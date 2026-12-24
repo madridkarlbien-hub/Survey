@@ -78,11 +78,11 @@ The live artifact runs version 2 as of commit 547d977 (Dec 24, Manila). Contract
 
 ## Tournament Arc 2 (`arc/`), started Dec 24: the same studio treatment as Closing Night
 Contract for the team of agents: `arc/TEAM.md`. Version 1 stays in `draft/` and stays live until this one is tested. Cel-shaded 3D fighters, commanded with the mouse, formation, counters, 48 fighters with two paths each, camp events, rival leaders, a much deeper captain creator.
-- [ ] logic.js: rules, 48 fighters, balance by bots
-- [ ] cast.js: 3D cast
-- [ ] stage.js, fx.js: arenas, camera, effects
-- [ ] ui.js, icons.js, style.css, index.html
-- [ ] audio.js
-- [ ] game.js, input.js
+- [x] logic.js: rules, 48 fighters, balance by bots
+- [x] cast.js: 3D cast
+- [x] stage.js, fx.js: arenas, camera, effects
+- [x] ui.js, icons.js, style.css, index.html
+- [x] audio.js
+- [x] game.js, input.js
 - [ ] Integrate, QA at laptop and phone size, fix
 - [ ] Update the artifact at the same link (slug 022516fd-4273-4da5-8568-63bb1e77f1c4)
