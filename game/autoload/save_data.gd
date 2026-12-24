@@ -50,6 +50,8 @@ var codex := {}
 var best_heat3d := -1
 ## Story (Lore3D): lines seen, story beats, the last run, boss meetings.
 var story3d := {}
+## Mga Gawa (Achievements3D): {"got": {id: unix time}, "stats": {kills, won_heroes}}.
+var gawa3d := {}
 
 
 func _ready() -> void:
@@ -65,6 +67,7 @@ func reset() -> void:
 	codex = {}
 	best_heat3d = -1
 	story3d = {}
+	gawa3d = {}
 	diwa = 0
 	runs = 0
 	wins = 0
@@ -103,6 +106,7 @@ func load_game() -> void:
 	codex = parsed.get("codex", {}) if parsed.get("codex", {}) is Dictionary else {}
 	best_heat3d = int(parsed.get("best_heat3d", -1))
 	story3d = parsed.get("story3d", {}) if parsed.get("story3d", {}) is Dictionary else {}
+	gawa3d = parsed.get("gawa3d", {}) if parsed.get("gawa3d", {}) is Dictionary else {}
 	var settings: Dictionary = parsed.get("settings", {})
 	sfx_volume = float(settings.get("sfx_volume", sfx_volume))
 	music_volume = float(settings.get("music_volume", music_volume))
@@ -124,7 +128,7 @@ func save_game() -> void:
 		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
 		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story, "hints_seen": hints_seen, "last_run_won": last_run_won,
 		"records": records,
-		"hero3d": hero3d, "omen3d": omen3d, "lagim3d": lagim3d, "heroes3d": heroes3d, "codex": codex, "best_heat3d": best_heat3d, "story3d": story3d,
+		"hero3d": hero3d, "omen3d": omen3d, "lagim3d": lagim3d, "heroes3d": heroes3d, "codex": codex, "best_heat3d": best_heat3d, "story3d": story3d, "gawa3d": gawa3d,
 		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake, "low_effects": low_effects, "show_damage_numbers": show_damage_numbers},
 	}, "\t"))
 

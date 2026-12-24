@@ -78,6 +78,7 @@ func _ready() -> void:
 	for panel: Object in [menu, codex, talk]:
 		panel.connect(&"closed", _on_panel_closed)
 	menu.opened.connect(_on_panel_opened)
+	menu.cancelled.connect(_close_menu) # B / Esc backs out of every hub menu
 	_spawn_hero(Vector3(0, 0, 4.6))
 	_camera = Camera3D.new()
 	_camera.fov = 40.0
@@ -85,6 +86,7 @@ func _ready() -> void:
 	_camera.current = true
 	_place_camera(1.0)
 	talk.attach(self) # "!" over gods with new lines; the ending card after a win
+	Achievements3D.watch(self) # Mga Gawa: gods met, Talaan pages, shrine
 	Fx.music("hub")
 	_refresh_hud()
 	if SaveData.records.get("runs", 0) == 0:
@@ -514,7 +516,7 @@ func _draw_overlay() -> void:
 		var tw := UI3D.BODY_FONT.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		x -= tw
 		_overlay.draw_string(UI3D.BODY_FONT, Vector2(x, y), h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI3D.MUTED)
-		var kw := maxf(UI3D.BOLD_FONT.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0, 25.0)
+		var kw := UI3D.keycap_width(h[0], 15)
 		x -= kw + 6.0
 		UI3D.keycap(_overlay, Vector2(x, y), h[0], 15)
 		x -= 22.0
@@ -548,6 +550,7 @@ func _refresh_hud() -> void:
 		text += "   -   Lagim heat %d" % Meta3D.heat_of(Meta3D.chosen_lagim())
 	var c := Meta3D.codex_count()
 	text += "\nShrine %d / %d Diwa spent   -   Talaan %d / %d" % [Meta3D.shrine_spent(), Meta3D.shrine_total(), c.x, c.y]
+	text += "   -   Gawa %d / %d" % [Achievements3D.unlocked_count(), Achievements3D.LIST.size()]
 	_status_label.text = text
 
 

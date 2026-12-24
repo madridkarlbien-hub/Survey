@@ -159,12 +159,16 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("interact") or event.is_action_pressed("ui_accept") or event.is_action_pressed("dash"):
+	# Back first: gamepad B is both "dash" and "ui_cancel", and B closes.
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if event is InputEventJoypadButton: # B is also "dash"
+			close.call_deferred()
+		else:
+			close()
+	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept") or event.is_action_pressed("dash"):
 		get_viewport().set_input_as_handled()
 		advance()
-	elif event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		close()
 
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -270,7 +274,7 @@ func _draw_ending() -> void:
 			y += 28.0
 		y += 12.0
 	if fully_shown():
-		_centered(UI3D.BOLD_FONT, "Press E or click to continue", view.y - 48.0, 17, Color(UI3D.GOLD, 0.6 + 0.4 * sin(_t * 3.0)))
+		_centered(UI3D.BOLD_FONT, "Press A to continue" if Gamepad3D.using_pad else "Press E or click to continue", view.y - 48.0, 17, Color(UI3D.GOLD, 0.6 + 0.4 * sin(_t * 3.0)))
 
 
 func _centered(font: Font, s: String, y: float, size: int, tint: Color) -> void:

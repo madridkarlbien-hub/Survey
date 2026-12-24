@@ -132,11 +132,13 @@ func _draw() -> void:
 		draw_rect(rr, edge.darkened(0.55))
 		draw_rect(rr, edge, false, 1.5)
 		draw_string(_tag_font, rr.position + Vector2(0, 18), ribbon.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, rw, 16, edge.lerp(Color.WHITE, 0.55))
-	if hotkey != "" and not disabled:
+	if hotkey != "" and not disabled and not Gamepad3D.using_pad: # no number keys on a gamepad
 		var kr := Rect2(rect.position + Vector2(12, 12), Vector2(28, 28))
 		draw_rect(kr, Color(0.1, 0.07, 0.1, 0.9))
 		draw_rect(kr, Color(border, 0.9), false, 1.2)
 		draw_string(_tag_font, kr.position + Vector2(0, 21), hotkey, HORIZONTAL_ALIGNMENT_CENTER, kr.size.x, 18, Color(1, 0.95, 0.85))
+	elif Gamepad3D.using_pad and has_focus() and not disabled: # the selected card: press A
+		Gamepad3D.draw_glyph(self, rect.position + Vector2(12, 36), "A", 18)
 	if disabled:
 		draw_polygon(shape, PackedColorArray([Color(0, 0, 0, 0.55)]))
 

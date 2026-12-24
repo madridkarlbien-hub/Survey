@@ -152,7 +152,7 @@ func _draw_tip() -> void:
 	if current == "":
 		return
 	var view := _canvas.get_viewport_rect().size
-	var text: String = TIPS[current]
+	var text := Gamepad3D.translate(TIPS[current]) # gamepad words and glyphs
 	var look: Array = LOOK[current]
 	var accent: Color = look[1]
 	var size := 19
@@ -201,8 +201,7 @@ func _measure(text: String, size: int) -> float:
 	var w := 0.0
 	for part in _parts(text):
 		if part.begins_with("["):
-			var key := part.substr(1, part.length() - 2)
-			w += maxf(UI3D.BOLD_FONT.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 14.0, 26.0) + 4.0
+			w += UI3D.keycap_width(part.substr(1, part.length() - 2), 16) + 4.0
 		else:
 			w += UI3D.BODY_FONT.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	return w

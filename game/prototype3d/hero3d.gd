@@ -213,8 +213,13 @@ func facing() -> Vector3:
 	return Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
 
 
-## Points at the nearest foe, or straight ahead when there is none.
+## Points at the nearest foe, or straight ahead when there is none. With
+## the right stick held (gamepad), the foe nearest that direction instead,
+## or the stick's direction itself.
 func aim(max_range: float) -> Vector3:
+	var stick := Gamepad3D.aim_vector()
+	if stick.length() > 0.35:
+		return Gamepad3D.stick_aim(self, Vector3(stick.x, 0, stick.y).normalized(), max_range)
 	var target: Node3D = room.nearest_enemy(global_position, max_range)
 	if target:
 		var d := target.global_position - global_position
@@ -335,6 +340,7 @@ func hurt(amount: float, from: Vector3) -> void:
 		return
 	amount *= damage_taken * HeroKits3D.damage_taken_mult(self)
 	health -= amount
+	Achievements3D.on_hero_hurt()
 	Fx.play("hurt", 0.1)
 	_hurt_safe = 0.6
 	flash(1.0)

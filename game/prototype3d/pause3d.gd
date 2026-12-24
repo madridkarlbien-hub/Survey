@@ -95,6 +95,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			show_page("main")
 		return
+	if event.is_action_pressed("ui_cancel"): # gamepad B: back, or resume
+		get_viewport().set_input_as_handled()
+		if page == "main":
+			close.call_deferred() # after this frame, so B does not also dash
+		else:
+			show_page("main")
+		return
 	if page == "main" and event is InputEventKey and event.pressed and not event.echo:
 		var key := (event as InputEventKey).keycode
 		if key >= KEY_1 and key <= KEY_5:
@@ -364,6 +371,8 @@ class HowTo extends Control:
 		["Esc", "Pause, settings, this page"],
 		["1 - 5", "Pick a card (or click it)"],
 	]
+	## The same rows with a gamepad (glyph tokens, see Gamepad3D).
+	const PAD_KEYS := {"W A S D": "@LS", "Space": "@B", "Q": "@Y", "Esc": "@START", "1 - 5": "@DPAD @A"}
 	const RUN := [
 		"Attacks are automatic. Your job is to move, dodge and choose.",
 		"Kill foes for blue XP wisps. Each level gives a card: a new weapon, a level for one you own, or a blessing.",
@@ -384,7 +393,7 @@ class HowTo extends Control:
 		draw_string(UI3D.TITLE_FONT, left.position + Vector2(18, 34), "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UI3D.GOLD_HI)
 		var y := 90.0
 		for row: Array in CONTROLS:
-			var keys: PackedStringArray = String(row[0]).split(" ")
+			var keys: PackedStringArray = String(PAD_KEYS.get(row[0], row[0]) if Gamepad3D.using_pad else row[0]).split(" ")
 			var x := 18.0
 			draw_string(UI3D.BODY_FONT, Vector2(150, y), row[1], HORIZONTAL_ALIGNMENT_LEFT, left.size.x - 166, 17, UI3D.CREAM)
 			for k in keys:

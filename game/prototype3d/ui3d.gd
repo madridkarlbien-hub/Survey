@@ -28,9 +28,13 @@ static func panel(canvas: CanvasItem, rect: Rect2, rim := GOLD, fill := INK) -> 
 		canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)]), rim)
 
 
-## A keyboard key ("Space", "Q", "1") drawn as a small rounded cap.
-## Returns the width it took.
+## A keyboard key ("Space", "Q", "1") drawn as a small rounded cap, or the
+## matching controller button when a gamepad is in use (Gamepad3D; "@A"
+## always draws the A button). Returns the width it took.
 static func keycap(canvas: CanvasItem, at: Vector2, key: String, size := 16, color := CREAM) -> float:
+	var glyph := Gamepad3D.glyph_for(key)
+	if glyph != "":
+		return Gamepad3D.draw_glyph(canvas, at, glyph, size, color)
 	var w := maxf(BOLD_FONT.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14.0, size + 10.0)
 	var rect := Rect2(at + Vector2(0, -size - 3), Vector2(w, size + 10))
 	canvas.draw_rect(rect, Color(0.16, 0.12, 0.16, 0.95))
@@ -38,6 +42,14 @@ static func keycap(canvas: CanvasItem, at: Vector2, key: String, size := 16, col
 	canvas.draw_rect(rect, Color(color, 0.8), false, 1.2)
 	canvas.draw_string(BOLD_FONT, at + Vector2(0, -1), key, HORIZONTAL_ALIGNMENT_CENTER, w, size, color)
 	return w
+
+
+## The width `keycap` will take for this key (glyph or key cap).
+static func keycap_width(key: String, size := 16) -> float:
+	var glyph := Gamepad3D.glyph_for(key)
+	if glyph != "":
+		return Gamepad3D.glyph_width(glyph, size)
+	return maxf(BOLD_FONT.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14.0, size + 10.0)
 
 
 ## True for words that carry a number ("+15%", "x3", "40", "Lv").

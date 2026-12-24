@@ -87,6 +87,7 @@ func _ready() -> void:
 	world.camera = _camera
 	_build_hud()
 	_place_camera(1.0)
+	Achievements3D.watch(self) # Mga Gawa: cleared rooms, boss time, run totals
 	if not Run3D.active:
 		_setup_run()
 		return
@@ -507,6 +508,7 @@ func _on_store_pick(id: String) -> void:
 			continue
 		Run3D.ginto -= item["price"]
 		item["sold"] = true
+		Achievements3D.flag("bought")
 		match id:
 			"heal":
 				hero.heal(hero.max_health * 0.4)
@@ -729,6 +731,7 @@ func _results(won: bool) -> void:
 	SaveData.save_game()
 	var news := _update_records(won)
 	var found := Meta3D.finish_run(won)
+	Achievements3D.run_ended(won)
 	Lore3D.record_run(won) # story beats for the gods' lines and the ending
 	results = Results3D.new()
 	results.setup(won, diwa, news)

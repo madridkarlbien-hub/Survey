@@ -8,6 +8,9 @@ extends CanvasLayer
 
 signal closed
 signal opened
+## B (gamepad) or Esc while open. Screens that may be left this way (the
+## hub's menus) connect it; run menus (level-up, store) ignore it.
+signal cancelled
 
 var _dim: ColorRect
 var _box: VBoxContainer
@@ -87,6 +90,11 @@ func open(title: String, subtitle: String, cards: Array, on_pick: Callable, keep
 
 
 func refresh_cards(cards: Array) -> void:
+	# Keep the same card selected after a purchase (gamepad / keyboard).
+	var keep := 0
+	for i in _cards.size():
+		if (_cards[i][0] as Control).has_focus():
+			keep = i
 	for child in _row.get_children():
 		child.queue_free()
 	_cards.clear()
@@ -108,7 +116,7 @@ func refresh_cards(cards: Array) -> void:
 		card.deal(0.06 * i)
 		_cards.append([card, id])
 	if not _cards.is_empty():
-		(_cards[0][0] as Control).call_deferred("grab_focus")
+		(_cards[mini(keep, _cards.size() - 1)][0] as Control).call_deferred("grab_focus")
 
 
 ## Rarity ribbon for cards with a rarity frame (level-up cards).
@@ -165,7 +173,16 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed:
+	if not visible:
+		return
+	if (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")) and cancelled.get_connections().size() > 0:
+		get_viewport().set_input_as_handled()
+		if event is InputEventJoypadButton: # B is also "dash": after this frame
+			cancelled.emit.call_deferred()
+		else:
+			cancelled.emit()
+		return
+	if not (event is InputEventKey) or not event.pressed:
 		return
 	var key := (event as InputEventKey).keycode
 	if key >= KEY_1 and key <= KEY_5:

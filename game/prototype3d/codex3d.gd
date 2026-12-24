@@ -5,6 +5,8 @@ extends CanvasLayer
 ## boons, anting-anting, foes, bosses). Undiscovered entries are dark
 ## medallions named "???". Tabs along the top; click or use the arrow keys
 ## to read an entry. Discoveries are written by Meta3D.record_run().
+## The last tab, Mga Gawa, shows the achievements (AchievementsPage3D).
+## Gamepad: d-pad / left stick to choose, LB / RB to change tabs, B to close.
 
 signal closed
 
@@ -52,7 +54,31 @@ func close() -> void:
 
 
 func entries() -> Array:
+	if is_gawa():
+		return Achievements3D.LIST
 	return Meta3D.codex_entries(Meta3D.CODEX[_tab][0])
+
+
+## Tabs: the Talaan's categories plus Mga Gawa (achievements) at the end.
+func tab_count() -> int:
+	return Meta3D.CODEX.size() + 1
+
+
+func is_gawa() -> bool:
+	return _tab == Meta3D.CODEX.size()
+
+
+func open_gawa() -> void:
+	open()
+	_tab = Meta3D.CODEX.size()
+
+
+func _tab_w() -> float:
+	return minf(TAB_W, (_page.size.x - 24.0) / tab_count())
+
+
+func _cols() -> int:
+	return AchievementsPage3D.COLS if is_gawa() else COLS
 
 
 func _origin() -> Vector2:
@@ -61,6 +87,8 @@ func _origin() -> Vector2:
 
 
 func _cell_at(pos: Vector2) -> int:
+	if is_gawa():
+		return AchievementsPage3D.cell_at(_page.size, pos)
 	var local := pos - _origin()
 	if local.x < 0 or local.y < 0:
 		return -1
@@ -73,11 +101,11 @@ func _cell_at(pos: Vector2) -> int:
 
 
 func _tab_at(pos: Vector2) -> int:
-	var x := (_page.size.x - Meta3D.CODEX.size() * TAB_W) / 2.0
+	var x := (_page.size.x - tab_count() * _tab_w()) / 2.0
 	if pos.y < 92 or pos.y > 128:
 		return -1
-	var i := int((pos.x - x) / TAB_W)
-	return i if pos.x >= x and i < Meta3D.CODEX.size() else -1
+	var i := int((pos.x - x) / _tab_w())
+	return i if pos.x >= x and i < tab_count() else -1
 
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -96,7 +124,7 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _set_tab(t: int) -> void:
-	_tab = (t + Meta3D.CODEX.size()) % Meta3D.CODEX.size()
+	_tab = (t + tab_count()) % tab_count()
 	_sel = 0
 	Fx.play("click", 0.05, -8.0)
 	_page.queue_redraw()
@@ -105,28 +133,37 @@ func _set_tab(t: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+	# E closes from the keyboard; on a gamepad A (also "interact") does not.
+	var e_key: bool = event.is_action_pressed("interact") and not event is InputEventJoypadButton
+	if event.is_action_pressed("pause") or e_key or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close()
+		# Gamepad B is also "dash": close after this frame so the hero won't dash.
+		if event is InputEventJoypadButton:
+			close.call_deferred()
+		else:
+			close()
 		return
-	if not (event is InputEventKey and event.pressed):
+	if event.is_action_pressed("tab_prev") or event.is_action_pressed("tab_next"):
+		get_viewport().set_input_as_handled()
+		_set_tab(_tab + (1 if event.is_action_pressed("tab_next") else -1))
 		return
 	var n := entries().size()
-	match (event as InputEventKey).keycode:
-		KEY_Q, KEY_TAB, KEY_PAGEUP:
-			_set_tab(_tab - 1 if (event as InputEventKey).keycode != KEY_TAB else _tab + 1)
-		KEY_PAGEDOWN, KEY_R:
-			_set_tab(_tab + 1)
-		KEY_LEFT, KEY_A:
-			_sel = (_sel - 1 + n) % n
-		KEY_RIGHT, KEY_D:
-			_sel = (_sel + 1) % n
-		KEY_UP, KEY_W:
-			_sel = maxi(0, _sel - COLS)
-		KEY_DOWN, KEY_S:
-			_sel = mini(n - 1, _sel + COLS)
-		_:
-			return
+	var step := Gamepad3D.nav(event)
+	if step != Vector2i.ZERO:
+		if step.x != 0:
+			_sel = (_sel + step.x + n) % n
+		else:
+			_sel = clampi(_sel + step.y * _cols(), 0, n - 1)
+	elif event is InputEventKey and event.pressed:
+		match (event as InputEventKey).keycode:
+			KEY_Q, KEY_TAB, KEY_PAGEUP:
+				_set_tab(_tab - 1 if (event as InputEventKey).keycode != KEY_TAB else _tab + 1)
+			KEY_PAGEDOWN, KEY_R:
+				_set_tab(_tab + 1)
+			_:
+				return
+	else:
+		return
 	get_viewport().set_input_as_handled()
 	_page.queue_redraw()
 
@@ -136,19 +173,27 @@ func _draw_page() -> void:
 	_page.draw_rect(Rect2(Vector2.ZERO, view), Color(0.02, 0.01, 0.05, 0.86))
 	var count := Meta3D.codex_count()
 	_text(_title_font, "Talaan", Vector2(0, 58), view.x, 42, Color(1.0, 0.86, 0.55))
-	_text(_body_font, "The book of the gods: %d of %d written.   Q / R or click: change page.   Esc or E: close." % [count.x, count.y], Vector2(0, 84), view.x, 17, Color(0.85, 0.82, 0.78))
+	_draw_help(count)
 	# Tabs.
-	var x := (view.x - Meta3D.CODEX.size() * TAB_W) / 2.0
-	for i in Meta3D.CODEX.size():
-		var cat: String = Meta3D.CODEX[i][0]
-		var all := Meta3D.codex_entries(cat)
-		var found := all.filter(func(e: Dictionary) -> bool: return Meta3D.discovered(cat, e["id"])).size()
-		var rect := Rect2(x + i * TAB_W + 3, 94, TAB_W - 6, 32)
+	var tw := _tab_w()
+	var x := (view.x - tab_count() * tw) / 2.0
+	for i in tab_count():
+		var rect := Rect2(x + i * tw + 3, 94, tw - 6, 32)
 		var on := i == _tab
-		_page.draw_rect(rect, Color(0.25, 0.16, 0.12, 0.95) if on else Color(0.1, 0.07, 0.12, 0.9))
-		_page.draw_rect(rect, Color(1.0, 0.8, 0.45) if on else Color(0.5, 0.42, 0.35), false, 2.0)
-		var tab_label: String = Meta3D.CODEX[i][1] if cat == "words" else "%s  %d/%d" % [Meta3D.CODEX[i][1], found, all.size()]
-		_text(_tag_font, tab_label, rect.position + Vector2(0, 22), rect.size.x, 14, Color(1, 0.92, 0.75) if on else Color(0.75, 0.7, 0.65))
+		var tab_label := "Mga Gawa  %d/%d" % [Achievements3D.unlocked_count(), Achievements3D.LIST.size()]
+		if i < Meta3D.CODEX.size():
+			var cat: String = Meta3D.CODEX[i][0]
+			var all := Meta3D.codex_entries(cat)
+			var found := all.filter(func(e: Dictionary) -> bool: return Meta3D.discovered(cat, e["id"])).size()
+			tab_label = Meta3D.CODEX[i][1] if cat == "words" else "%s  %d/%d" % [Meta3D.CODEX[i][1], found, all.size()]
+		var gawa := i == Meta3D.CODEX.size()
+		_page.draw_rect(rect, (Color(0.3, 0.14, 0.12, 0.95) if gawa else Color(0.25, 0.16, 0.12, 0.95)) if on else Color(0.1, 0.07, 0.12, 0.9))
+		_page.draw_rect(rect, Color(1.0, 0.8, 0.45) if on else (Color(0.8, 0.6, 0.35) if gawa else Color(0.5, 0.42, 0.35)), false, 2.0)
+		_text(_tag_font, tab_label, rect.position + Vector2(0, 22), rect.size.x, 13 if tw < TAB_W else 14, Color(1, 0.92, 0.75) if on else Color(0.75, 0.7, 0.65))
+	if is_gawa():
+		AchievementsPage3D.draw(_page, view, _sel)
+		_text(_tag_font, "[ Close ]", Vector2(0, view.y - 30), view.x, 18, Color(1.0, 0.85, 0.5))
+		return
 	# Grid of medallions.
 	var list := entries()
 	var origin := _origin()
@@ -189,6 +234,24 @@ func _draw_page() -> void:
 			_text(_tag_font, "KUWENTO  -  this game's telling", Vector2(box.position.x, ly + 12), box.size.x, 13, Color(1.0, 0.8, 0.45, 0.75))
 			_page.draw_multiline_string(_body_font, Vector2(box.position.x + 40, ly + 32), lore, HORIZONTAL_ALIGNMENT_CENTER, 700, 16, 3, Color(0.8, 0.86, 0.95))
 	_text(_tag_font, "[ Close ]", Vector2(0, view.y - 30), view.x, 18, Color(1.0, 0.85, 0.5))
+
+
+## The help line under the title: key caps or controller glyphs.
+func _draw_help(count: Vector2i) -> void:
+	var view := _page.size
+	var lead := "The book of the gods: %d of %d written." % [count.x, count.y]
+	var parts: Array = [lead, "   ", "@LB", " ", "@RB", " pages   ", "@DPAD", " choose   ", "@B", " close"] if Gamepad3D.using_pad \
+		else [lead, "   Q / R or click: change page.   Esc or E: close."]
+	var w := 0.0
+	for p: String in parts:
+		w += UI3D.keycap_width(p, 14) + 2.0 if p.begins_with("@") else _body_font.get_string_size(p, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var x := (view.x - w) / 2.0
+	for p: String in parts:
+		if p.begins_with("@"):
+			x += UI3D.keycap(_page, Vector2(x, 84), p, 14) + 2.0
+		else:
+			_page.draw_string(_body_font, Vector2(x, 84), p, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.85, 0.82, 0.78))
+			x += _body_font.get_string_size(p, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 
 
 func _text(font: Font, text: String, at: Vector2, width: float, size: int, color: Color) -> void:
