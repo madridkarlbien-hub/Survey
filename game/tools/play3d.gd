@@ -3,7 +3,8 @@ extends Node
 ## A bot that plays whole 3D runs headless, to catch errors, stuck rooms and
 ## to measure balance. It moves like a cautious player: keeps away from foes,
 ## steps sideways from shots, dashes out of red telegraphs, grabs XP, and
-## melee heroes step in to hit. Picks cards at random (a pessimistic player).
+## melee heroes step in to hit. Reads Corrupted3D.live_dangers() to step out of
+## ground rings and charge strips. Picks cards at random (a pessimistic player).
 ## Env: BOT_RUNS (default 4), BOT_HERO (one hero id), BOT_MORTAL=1 (the hero
 ## can die; otherwise unbeatable), BOT_SEED.
 ## Run: godot --headless --path game --fixed-fps 60 -s res://tools/play3d_launcher.gd
@@ -140,9 +141,29 @@ func _steer(room: Node, hero: Hero3D) -> void:
 			keep = 6.5 if not melee or e._state != "chase" else e.radius + 1.6
 		if d < keep:
 			push += gap / d * (keep - d) * (2.0 if e.boss else 1.0)
-		if e._state in ["windup", "lunge_wind", "boss", "lunge"] and d < e.radius + 5.5:
+		if e._state in ["windup", "lunge_wind", "boss", "lunge", "fuse", "phase"] and d < e.radius + 5.5:
 			danger = true
 			push += gap / d * 3.0
+	# Ground warnings (rings and strips) the foes put down: step out of them.
+	for z: Dictionary in Corrupted3D.live_dangers():
+		if z.has("dir"):
+			var dir: Vector3 = z["dir"]
+			var rel: Vector3 = at - z["from"]
+			rel.y = 0.0
+			var along := rel.dot(dir)
+			var off := rel - dir * along
+			if along > -1.0 and along < float(z["len"]) + 1.0 and off.length() < float(z["w"]) + 1.2:
+				var side := off.normalized() if off.length() > 0.05 else Vector3(-dir.z, 0, dir.x)
+				push += side * 3.5
+				danger = danger or off.length() < float(z["w"]) + 0.5
+		else:
+			var center: Vector3 = z["at"] if z.has("at") else (z["owner"] as Node3D).global_position
+			var gap2: Vector3 = at - center
+			gap2.y = 0.0
+			var r: float = z["r"]
+			if gap2.length() < r + 1.2:
+				push += (gap2.normalized() if gap2.length() > 0.05 else Vector3.RIGHT) * 3.0
+				danger = danger or gap2.length() < r * 0.8
 	for shot in room._shots:
 		if not shot[3]:
 			continue

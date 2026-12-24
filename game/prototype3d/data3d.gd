@@ -154,16 +154,16 @@ const REWARDS := {
 ## Three acts, each 4 rooms then a boss.
 const ACTS := [
 	{"name": "Gubat ng Gabi", "boss": "kalansay", "boss_name": "Haring Kalansay",
-		"enemies": ["minion", "minion", "minion", "rogue"],
+		"enemies": ["minion", "rogue", "tiyanak", "kabayo", "liyab"], # themed waves: Waves3D
 		"ambient": Color(0.3, 0.32, 0.6), "fog": Color(0.06, 0.1, 0.12), "sky": Color(0.03, 0.05, 0.07),
 		"grass_a": Color(0.10, 0.20, 0.15), "grass_b": Color(0.20, 0.31, 0.18), "leaf": Color(1, 1, 1), "hp": 1.0, "dmg": 1.0},
 	{"name": "Latian ng Sumpa", "boss": "mangkukulam", "boss_name": "Mangkukulam",
-		"enemies": ["minion", "minion", "rogue", "mage"],
+		"enemies": ["minion", "rogue", "mage", "tiyanak", "nuno", "liyab", "mambabarang"],
 		"ambient": Color(0.32, 0.5, 0.42), "fog": Color(0.08, 0.14, 0.09), "sky": Color(0.03, 0.06, 0.04),
-		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 1.9, "dmg": 1.35},
+		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 2.0, "dmg": 1.4},
 	{"name": "Bundok ng Buwan", "boss": "hari", "boss_name": "Hari ng Sumpa",
-		"enemies": ["minion", "rogue", "mage", "warrior"],
+		"enemies": ["minion", "rogue", "mage", "warrior", "bungisngis", "kabayo", "nuno", "liyab", "mambabarang"],
 		"ambient": Color(0.42, 0.36, 0.72), "fog": Color(0.1, 0.08, 0.16), "sky": Color(0.05, 0.03, 0.08),
-		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 3.1, "dmg": 1.75},
+		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 3.25, "dmg": 1.8},
 ]
 const ROOMS_PER_ACT := 4

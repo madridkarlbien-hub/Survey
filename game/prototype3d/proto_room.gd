@@ -131,6 +131,7 @@ func _start_room() -> void:
 		_later(0.6, _give_reward)
 		return
 	Fx.music("boss" if kind == "boss" else "battle")
+	Waves3D.reset()
 	state = "fight"
 	fighting = true
 	var base := 26 + Run3D.act * 10 + Run3D.room * 5
@@ -219,12 +220,16 @@ func _hp_mult() -> float:
 
 
 func _pick_kind(elite := false) -> String:
-	var pool: Array = Data3D.ACTS[Run3D.act]["enemies"]
 	if elite:
-		return ["warrior", "rogue", "mage", "warrior"][randi() % 4] if Run3D.act > 0 else ["warrior", "minion", "rogue"][randi() % 3]
-	if Run3D.twist == "giants" or (Run3D.act >= 1 and randf() < 0.08):
-		return "warrior"
-	return pool[randi() % pool.size()]
+		return Waves3D.pick_elite(Run3D.act)
+	if Run3D.twist == "giants" or (Run3D.act >= 1 and randf() < 0.06):
+		return "warrior" if Run3D.act < 2 or randf() < 0.6 else "bungisngis"
+	# Themed waves (Waves3D): packs, lines and broods instead of pure random.
+	var kind := Waves3D.next_kind(Run3D.act, Run3D.room)
+	var call := Waves3D.take_call()
+	if call != "" and time_in_room > 5.0 and _banner_left < 0.0:
+		banner(call, 1.8)
+	return kind
 
 
 func spawn_enemy(kind: String, elite := false, at := Vector3.INF) -> Corrupted3D:
@@ -283,10 +288,13 @@ func _run_fight(delta: float) -> void:
 			if enemies.size() < cap and to_spawn > 0:
 				to_spawn -= 1
 				var at := Vector3.INF
+				var kind_now := _pick_kind()
+				if not ring:
+					at = Waves3D.spot(hero.global_position, world.ARENA_RADIUS)
 				if ring:
 					var a := turn + TAU * i / batch
 					at = hero.global_position + Vector3(cos(a), 0, sin(a)) * 7.0
-				spawn_enemy(_pick_kind(), false, at)
+				spawn_enemy(kind_now, false, at)
 	if kind == "survive":
 		survive_left -= delta
 		if survive_left <= 0.0:
@@ -834,7 +842,7 @@ func nearest_enemy(at: Vector3, max_range: float) -> Corrupted3D:
 	var best: Corrupted3D = null
 	var best_d := max_range
 	for e in enemies:
-		if e.dead or e._state == "spawn":
+		if e.dead or not e.targetable():
 			continue
 		var d := e.global_position.distance_to(at)
 		if d < best_d:
@@ -846,7 +854,7 @@ func nearest_enemy(at: Vector3, max_range: float) -> Corrupted3D:
 func random_enemy() -> Corrupted3D:
 	var live: Array = []
 	for e in enemies:
-		if not e.dead and e._state != "spawn":
+		if not e.dead and e.targetable():
 			live.append(e)
 	return null if live.is_empty() else live[randi() % live.size()]
 
@@ -854,7 +862,7 @@ func random_enemy() -> Corrupted3D:
 func enemies_near(at: Vector3, reach: float, limit: int) -> Array:
 	var out: Array = []
 	for e in enemies:
-		if e.dead or e._state == "spawn":
+		if e.dead or not e.targetable():
 			continue
 		var gap := e.global_position - at
 		gap.y = 0.0
@@ -911,6 +919,9 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 					next.chill(2.0)
 				damage_enemy(next, amount * 0.45 / hero.damage_mult(), Vector3.ZERO, "chain", false)
 				from = next
+	# A bungisngis blocks hits from the front (grey numbers).
+	var guard := foe.guard_mult()
+	amount *= guard
 	foe.take_hit(amount, push)
 	if source != "burn":
 		Fx.play("hit", 0.15, -9.0)
@@ -921,6 +932,8 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 		color = Color(1.0, 0.55, 0.2)
 	elif source == "chain":
 		color = Color(1.0, 1.0, 0.6)
+	if guard < 1.0:
+		color = Color(0.6, 0.65, 0.75)
 	damage_number(foe.global_position + Vector3.UP * (2.0 * foe._hp_mult), int(round(amount)), color, crit)
 
 
@@ -1080,7 +1093,7 @@ func bounce(from: Vector3, bounces: int, damage: float) -> void:
 		var next: Corrupted3D = null
 		var best := 9.0
 		for e in enemies:
-			if e.dead or e._state == "spawn" or hit.has(e.get_instance_id()):
+			if e.dead or not e.targetable() or hit.has(e.get_instance_id()):
 				continue
 			var d := e.global_position.distance_to(at)
 			if d < best:
@@ -1150,7 +1163,7 @@ func on_enemy_died(enemy: Corrupted3D) -> void:
 	Fx.play("kill", 0.15, -8.0)
 	hero.add_special(0.15 if enemy.big else 0.035)
 	var at := enemy.global_position
-	var orbs := 0 if enemy.boss else 5 if enemy.elite else 3 if enemy.big else 1
+	var orbs := 0 if enemy.boss or not enemy.drops else 5 if enemy.elite else 3 if enemy.big else 1
 	for i in orbs:
 		_drop(at, false)
 	var coins := 0
