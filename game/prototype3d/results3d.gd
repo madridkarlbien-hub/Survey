@@ -4,7 +4,8 @@ extends CanvasLayer
 ## The end-of-run screen: victory or defeat, five stat tiles (time, foes,
 ## rooms, level, Diwa) with "New record!" ribbons, the run's build (weapons
 ## with levels and evolutions, blessings, boons, anting-anting), damage dealt
-## by source, your bests, and a big "Play again" button (keys 1 / Enter, 2).
+## by source, your bests, and a big "Return to Kaluwalhatian" button (the
+## hub, to spend Diwa and start again; keys 1 / Enter, 2).
 
 signal play_again
 signal to_title
@@ -27,6 +28,8 @@ var hero_id := ""
 var omen := ""
 var stats := {}
 var items: Array = []
+## New Talaan (codex) entries written by this run (Meta3D.finish_run).
+var codex_found := 0
 var _theme: Theme = preload("res://ui/theme.tres")
 var _canvas: Control
 var _play: Button
@@ -77,10 +80,10 @@ func _ready() -> void:
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.offset_top = -74
 	bar.offset_bottom = -20
-	bar.offset_left = -300
-	bar.offset_right = 300
+	bar.offset_left = -340
+	bar.offset_right = 340
 	root.add_child(bar)
-	_play = _button("1   Play again", 300, func() -> void: play_again.emit())
+	_play = _button("1   Return to Kaluwalhatian", 380, func() -> void: play_again.emit())
 	_title = _button("2   Title", 200, func() -> void: to_title.emit())
 	bar.add_child(_play)
 	bar.add_child(_title)
@@ -262,4 +265,7 @@ func _records_line() -> String:
 	if r.has("best_time"):
 		text += "   -   fastest win " + UI3D.clock(float(r["best_time"]))
 	var wins := int(r.get("wins", 0))
-	return text + "   -   %d %s in %d runs" % [wins, "win" if wins == 1 else "wins", int(r.get("runs", 0))]
+	text += "   -   %d %s in %d runs" % [wins, "win" if wins == 1 else "wins", int(r.get("runs", 0))]
+	if codex_found > 0:
+		text += "   -   %d new in the Talaan" % codex_found
+	return text

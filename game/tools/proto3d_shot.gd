@@ -1,7 +1,6 @@
 # Author: Karl Bien Madrid
 extends Node
-## Plays a slice of the 3D run and saves screenshots: the hero pick, the omen
-## pick, a fight with weapons and boons, a level-up, and the doors after a
+## Plays a slice of the 3D run and saves screenshots: a fight with weapons and boons, a level-up, and the doors after a
 ## room is cleared. Catches errors and lets Claude check the look.
 ## Run: xvfb-run godot --path game -s res://tools/proto3d_shot_launcher.gd
 
@@ -16,15 +15,9 @@ func _ready() -> void:
 	SaveData.save_path = "user://shot_save.json"
 	SaveData.reset()
 	SaveData.records = {"runs": 4, "wins": 1, "best_rooms": 6, "best_kills": 20, "best_time": 1500.0}
-	Run3D.end()
+	# Hero and omen are picked in the hub now (tools/hub3d_shot.gd shoots it).
+	Run3D.start("sigbin", Data3D.OMENS.keys()[0])
 	get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
-	await _frames(12)
-	room = get_tree().current_scene
-	await _shot("p3d_00_heroes")
-	room.menu._pick("sigbin")
-	await _frames(8)
-	await _shot("p3d_01_omens")
-	room.menu._pick(room.menu._cards[0][1])
 	await _frames(30)
 	room = get_tree().current_scene
 	Run3D.weapons = {"balisong": 5, "anito": 3, "bolo": 2, "sumpit": 2}

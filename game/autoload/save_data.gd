@@ -37,6 +37,17 @@ var screen_shake := true
 var show_damage_numbers := true
 ## 3D run records: runs, wins, best_rooms, best_time (fastest win, s), best_kills.
 var records := {}
+## 3D meta (Kaluwalhatian hub). Shrine levels share `levels` above.
+## hero3d / omen3d / lagim3d: the choices made at the hub, kept for next time.
+var hero3d := "tikbalang"
+var omen3d := ""
+var lagim3d: Array = []
+## 3D heroes bought at the Altar of Heroes (Tikbalang and Sigbin are free).
+var heroes3d: Array = []
+## Talaan (codex): category -> ids discovered (see Meta3D.CODEX).
+var codex := {}
+## Highest Lagim heat won with in the 3D run (-1 = none yet).
+var best_heat3d := -1
 
 
 func _ready() -> void:
@@ -45,6 +56,12 @@ func _ready() -> void:
 
 func reset() -> void:
 	records = {}
+	hero3d = "tikbalang"
+	omen3d = ""
+	lagim3d = []
+	heroes3d = []
+	codex = {}
+	best_heat3d = -1
 	diwa = 0
 	runs = 0
 	wins = 0
@@ -76,6 +93,12 @@ func load_game() -> void:
 	hints_seen = Array(parsed.get("hints_seen", []))
 	last_run_won = bool(parsed.get("last_run_won", false))
 	records = parsed.get("records", {}) if parsed.get("records", {}) is Dictionary else {}
+	hero3d = str(parsed.get("hero3d", hero3d))
+	omen3d = str(parsed.get("omen3d", omen3d))
+	lagim3d = Array(parsed.get("lagim3d", [])) if parsed.get("lagim3d", []) is Array else []
+	heroes3d = Array(parsed.get("heroes3d", [])) if parsed.get("heroes3d", []) is Array else []
+	codex = parsed.get("codex", {}) if parsed.get("codex", {}) is Dictionary else {}
+	best_heat3d = int(parsed.get("best_heat3d", -1))
 	var settings: Dictionary = parsed.get("settings", {})
 	sfx_volume = float(settings.get("sfx_volume", sfx_volume))
 	music_volume = float(settings.get("music_volume", music_volume))
@@ -97,6 +120,7 @@ func save_game() -> void:
 		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
 		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story, "hints_seen": hints_seen, "last_run_won": last_run_won,
 		"records": records,
+		"hero3d": hero3d, "omen3d": omen3d, "lagim3d": lagim3d, "heroes3d": heroes3d, "codex": codex, "best_heat3d": best_heat3d,
 		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake, "low_effects": low_effects, "show_damage_numbers": show_damage_numbers},
 	}, "\t"))
 

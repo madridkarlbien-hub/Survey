@@ -1,12 +1,14 @@
 # Author: Karl Bien Madrid
 extends Node3D
-## One room of the 3D run. Before a run it shows the hero and omen picks.
+## One room of the 3D run. Without a run it sends you to the hub
+## (Kaluwalhatian, `hub3d.gd`), where the hero, omen and Lagim are picked.
 ## In a run it builds the arena for the current act, runs the encounter
 ## (defeat all, survive, elite champions, boss), hands out the reward, opens
 ## doors to the next rooms, and holds the combat helpers every actor uses.
 
 const SCENE := "res://prototype3d/proto_room.tscn"
 const TITLE_SCENE := "res://scenes/ui/title_screen.tscn"
+const HUB_SCENE := "res://prototype3d/hub3d.tscn"
 const RING := preload("res://prototype3d/ring.gdshader")
 const MAX_ALIVE := 40
 
@@ -91,35 +93,12 @@ func _ready() -> void:
 	_start_room()
 
 
-# --- Before a run: hero and omen ---------------------------------------------
+# --- Before a run: the hub ----------------------------------------------------
 
+## No run in progress: hero, omen and Lagim are chosen in Kaluwalhatian.
 func _setup_run() -> void:
 	frozen = true
-	Fx.music("hub")
-	var cards: Array = []
-	for id in Data3D.HEROES:
-		var h: Dictionary = Data3D.HEROES[id]
-		cards.append({"id": id, "title": h["name"], "tag": "%d HP  -  stand-in: %s" % [h["hp"], h["model"].replace("_", " ")],
-			"body": h["blurb"], "icon": h["icon"], "color": h["color"]})
-	menu.open("Choose your hero", "A new run through 3 acts. Every run is shuffled: rooms, rewards, twists.", cards, _on_hero_picked)
-	menu.add_button("Back to title", _to_title)
-
-
-func _on_hero_picked(id: String) -> void:
-	Run3D.hero_id = id
-	var keys := Data3D.OMENS.keys()
-	keys.shuffle()
-	var cards: Array = []
-	for omen_id in keys.slice(0, 3):
-		var o: Dictionary = Data3D.OMENS[omen_id]
-		cards.append({"id": omen_id, "title": o["name"], "tag": "Omen", "body": o["blurb"], "icon": o["icon"], "color": o["color"], "tier": 1})
-	cards.append({"id": "", "title": "No Omen", "tag": "Plain run", "body": "No twist for the whole run.", "icon": "eye", "color": Color(0.75, 0.75, 0.8)})
-	menu.open("Choose an omen", "Omens bend the rules of the whole run. A new three every time.", cards, _on_omen_picked)
-
-
-func _on_omen_picked(id: String) -> void:
-	Run3D.start(Run3D.hero_id, id)
-	_change(SCENE)
+	_change(HUB_SCENE)
 
 
 # --- Running a room ----------------------------------------------------------
@@ -140,7 +119,7 @@ func _start_room() -> void:
 	Waves3D.reset()
 	state = "fight"
 	fighting = true
-	var base := 26 + Run3D.act * 10 + Run3D.room * 5
+	var base := int((26 + Run3D.act * 10 + Run3D.room * 5) * Meta3D.foe_count_mult())
 	match kind:
 		"fight":
 			to_spawn = base
@@ -249,7 +228,9 @@ func spawn_enemy(kind: String, elite := false, at := Vector3.INF) -> Corrupted3D
 		mult = 1.0 + 0.02 * Run3D.level
 		if Run3D.omen == "pula":
 			mult *= 1.25
-	enemy.setup(kind, elite, mult, Data3D.ACTS[Run3D.act]["dmg"])
+	mult *= Meta3D.foe_hp_mult(kind in Corrupted3D.BOSSES)
+	Run3D.seen_foes[kind] = true
+	enemy.setup(kind, elite, mult, Data3D.ACTS[Run3D.act]["dmg"] * Meta3D.foe_dmg_mult())
 	enemy.room = self
 	enemy.hero = hero
 	if at == Vector3.INF:
@@ -746,14 +727,16 @@ func _results(won: bool) -> void:
 	SaveData.diwa += diwa
 	SaveData.save_game()
 	var news := _update_records(won)
+	var found := Meta3D.finish_run(won)
 	results = Results3D.new()
 	results.setup(won, diwa, news)
+	results.codex_found = found
 	_hud.visible = false
 	_banner.visible = false
 	Run3D.end()
 	get_tree().paused = true
 	add_child(results)
-	results.play_again.connect(func() -> void: _change(SCENE))
+	results.play_again.connect(func() -> void: _change(HUB_SCENE))
 	results.to_title.connect(_to_title)
 
 
@@ -790,7 +773,18 @@ func _records_line() -> String:
 	return text + "  -  %d wins in %d runs" % [int(r.get("wins", 0)), int(r.get("runs", 0))]
 
 
+## Leave the run for Kaluwalhatian (pause menu). The run is written in the
+## Talaan but, as in Hades, an abandoned run earns no Diwa.
+func _to_hub() -> void:
+	if Run3D.active:
+		Meta3D.record_run()
+	Run3D.end()
+	_change(HUB_SCENE)
+
+
 func _to_title() -> void:
+	if Run3D.active:
+		Meta3D.record_run()
 	Run3D.end()
 	menu.close()
 	_change(TITLE_SCENE)

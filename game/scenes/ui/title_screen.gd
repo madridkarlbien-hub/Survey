@@ -3,7 +3,9 @@ extends Control
 ## The title screen: the Bakunawa's moon, the game's name, and Play, Settings,
 ## Credits and Quit. The first time you play, a short story is told first.
 
-const HUB_SCENE := "res://scenes/hub/hub.tscn"
+## Play opens Kaluwalhatian, the 3D hub; "Classic 2D" keeps the legacy game.
+const HUB_SCENE := "res://prototype3d/hub3d.tscn"
+const CLASSIC_HUB_SCENE := "res://scenes/hub/hub.tscn"
 const STORY := [
 	"Long ago, Bathala hung seven moons in the sky to light the night.",
 	"But the Bakunawa, great serpent of the sea, rose from the deep\nand swallowed them, one by one.",
@@ -64,6 +66,7 @@ func _show_story() -> void:
 
 
 func _go_to_hub() -> void:
+	Run3D.end()
 	Fx.change_scene(HUB_SCENE)
 
 
@@ -139,13 +142,14 @@ func _build() -> void:
 	_buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.add_child(_buttons)
 	_add_button("Play", play)
-	_add_button("3D Run (new)", func() -> void:
-		Run3D.end()
-		Fx.change_scene("res://prototype3d/proto_room.tscn"))
 	_add_button("Settings", func() -> void: _settings.open())
 	_add_button("Credits", _show_credits)
 	if not OS.has_feature("web"):
 		_add_button("Quit", func() -> void: get_tree().quit())
+	var classic := _add_button("Classic 2D", func() -> void: Fx.change_scene(CLASSIC_HUB_SCENE))
+	classic.custom_minimum_size = Vector2(160, 34)
+	classic.add_theme_font_size_override("font_size", 16)
+	classic.modulate = Color(1, 1, 1, 0.7)
 	_buttons.get_child(0).grab_focus()
 	_story_label = Label.new()
 	_story_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -168,7 +172,7 @@ func _build() -> void:
 	add_child(_hint)
 
 
-func _add_button(text: String, action: Callable) -> void:
+func _add_button(text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(300, 52)
@@ -176,6 +180,7 @@ func _add_button(text: String, action: Callable) -> void:
 	button.pressed.connect(action)
 	button.focus_entered.connect(func() -> void: Fx.play("click", 0.05, -12.0))
 	_buttons.add_child(button)
+	return button
 
 
 func _show_credits() -> void:
