@@ -271,7 +271,7 @@ const perf = () => typeof performance !== 'undefined' ? performance.now() : Date
 /* ================= warnings and lasting states, redrawn from the fight every frame ================= */
 const hurts = m => !m || !['heal', 'shield', 'buff'].includes(m.kind) && m.who !== 'team' && m.who !== 'ally' && m.who !== 'self';
 const BONE = rgb('#e9ddc8');
-const badges = [], winders = () => fight ? fight.units.filter(u => u.hp > 0 && u.wind > 0).sort((a, b) => b.wind - a.wind) : [];
+const badges = [], winders = () => fight && !(fight.over && fight.over()) ? fight.units.filter(u => u.hp > 0 && u.wind > 0).sort((a, b) => b.wind - a.wind) : [];
 function warn(u, place = 0) {
   brush = 0;
   const left = max(0, u.wind), k = clamp(1 - left / (u.windMax || 1.2)), f = fight, hot = hurts(u.move), p = at(u.n), beat = frame & 1, late = left < .4, col = hot ? HOT : BONE; seed = 900 + u.n;
