@@ -264,8 +264,7 @@ func _chase(delta: float, slow: float) -> void:
 			_begin_windup()
 			return
 	direction += room.separation(self) * 1.4
-	direction.y = 0.0
-	direction = direction.normalized()
+	direction = room.world.steer(global_position, direction, radius)
 	var stagger := 0.25 if _stagger > 0.0 else 1.0
 	global_position += direction * speed * stagger * slow * delta
 	face(direction if kind != "mage" else to_hero, delta, 8.0)
@@ -329,7 +328,7 @@ func _boss_think(delta: float, slow: float) -> void:
 		_begin_pattern(distance)
 		return
 	var want := 2.5 if kind != "mangkukulam" else 7.0
-	var direction := to_hero.normalized() * (1.0 if distance > want else -0.4)
+	var direction: Vector3 = room.world.steer(global_position, to_hero, radius) * (1.0 if distance > want else -0.4)
 	global_position += direction * speed * slow * delta
 	face(to_hero, delta, 5.0)
 	set_run_amount(slow if distance > want else 0.3)
