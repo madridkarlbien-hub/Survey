@@ -16,6 +16,8 @@ uniform float corrupt = 0.0;
 uniform float dissolve = 0.0;
 uniform bool burn_edge = true;
 uniform float band_soft = 0.06;
+// Moonlight catching the tops of things (canopies, rocks): off by default.
+uniform vec4 top_light : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 
 varying vec3 obj_pos;
 
@@ -51,6 +53,8 @@ void fragment() {
 	}
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 glow = rim_color.rgb * rim * rim_strength;
+	vec3 world_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	glow += top_light.rgb * color * smoothstep(0.15, 0.85, world_n.y) * 2.5;
 	// Corruption: crimson cracks that pulse through the body.
 	float cracks = smoothstep(0.48, 0.5, n) * smoothstep(0.54, 0.5, n);
 	glow += vec3(1.0, 0.08, 0.15) * corrupt * (cracks * 2.5 + rim * 0.35);

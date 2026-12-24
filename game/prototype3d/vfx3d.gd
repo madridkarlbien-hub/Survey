@@ -865,7 +865,9 @@ func _update_hero_glow(delta: float) -> void:
 
 # --- Atmosphere -----------------------------------------------------------------
 
-func build_atmosphere(act: Dictionary, radius: float) -> void:
+func build_atmosphere(act_data: Dictionary, radius: float) -> void:
+	var act := Palette3D.for_act(Run3D.act, act_data)
+	Readability3D.create(self, room, act)
 	var ambient: Color = act.get("ambient", Color(0.4, 0.4, 0.7))
 	var fog_color: Color = act.get("fog", Color(0.08, 0.1, 0.12))
 	var leaf: Color = act.get("leaf", Color(1, 1, 1))

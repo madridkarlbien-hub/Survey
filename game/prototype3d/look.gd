@@ -49,8 +49,15 @@ static func _toon_for(original: Material, tint: Color, rim: Color, outline_width
 		var outline := ShaderMaterial.new()
 		outline.shader = OUTLINE
 		outline.set_shader_parameter("width", outline_width)
+		# Models with glowing eyes are the Corrupted: a crimson-black ink line
+		# tells them apart from the hero at a glance.
+		if glow_eyes.a > 0.0:
+			outline.set_shader_parameter("color", FOE_OUTLINE)
 		mat.next_pass = outline
 	return mat
+
+
+const FOE_OUTLINE := Color(0.5, 0.03, 0.08)
 
 
 ## Like `apply`, but for small props from .gltf files (weapons, shields) that

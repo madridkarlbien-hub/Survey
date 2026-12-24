@@ -54,6 +54,8 @@ var _see: Array[ShaderMaterial] = []
 var _fade: Array = [] # [center, material, outline, fade] tall canopies thin out near the hero
 var _parts := {} # material key -> SurfaceTool
 var _mats := {}
+var _canopy_spots: Array[Vector4] = [] # x, z, radius: dappled shade on the ground
+var _marks: Array[Vector4] = [] # x, z, radius: mossy, petal-strewn ground around landmarks
 
 static var _see_shader: Shader
 static var _see_leaf_shader: Shader
@@ -73,7 +75,7 @@ static func radius_for(kind: String, rng: RandomNumberGenerator) -> float:
 
 
 func build(act_data: Dictionary, new_seed: int, radius: float, new_pillars: int, kind := "menu") -> void:
-	palette = act_data
+	palette = Palette3D.for_act(Run3D.act, act_data)
 	room_seed = new_seed
 	ARENA_RADIUS = radius
 	pillars = new_pillars
@@ -511,6 +513,7 @@ func _carved_circle(braziers: int) -> void:
 
 
 func _brazier(at: Vector3) -> void:
+	_marks.append(Vector4(at.x, at.z, 2.2, 0.0))
 	var post := CylinderMesh.new()
 	post.top_radius = 0.28
 	post.bottom_radius = 0.38
@@ -580,6 +583,7 @@ func _menhir(at: Vector3, rng: RandomNumberGenerator) -> void:
 
 
 func _pillar(at: Vector3, rng: RandomNumberGenerator, broken := false) -> void:
+	_marks.append(Vector4(at.x, at.z, 1.9, 0.0))
 	var height := rng.randf_range(0.9, 1.6) if broken else rng.randf_range(2.0, 3.2)
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.55
@@ -775,6 +779,8 @@ func _balete(at: Vector3, rng: RandomNumberGenerator, index: int) -> void:
 		var basis := Basis(Vector3(-out.z, 0, out.x), -1.1)
 		_part("bark", root, Transform3D(basis, at + out * 1.5 + Vector3(0, 0.45, 0)))
 	var key := "canopy%d" % index
+	_canopy_spots.append(Vector4(at.x, at.z, 5.2, 0.0))
+	_marks.append(Vector4(at.x, at.z, 3.4, 0.0))
 	for k in 9:
 		var blob := SphereMesh.new()
 		var r := rng.randf_range(2.0, 3.0)
@@ -802,6 +808,8 @@ func _balete(at: Vector3, rng: RandomNumberGenerator, index: int) -> void:
 
 
 func _mangrove(at: Vector3, rng: RandomNumberGenerator) -> void:
+	if _canopy_spots.size() < 8:
+		_canopy_spots.append(Vector4(at.x, at.z, 2.8, 0.0))
 	var lift := rng.randf_range(0.9, 1.3)
 	for k in 6:
 		var a := TAU * k / 6.0 + rng.randf_range(-0.3, 0.3)
@@ -867,6 +875,10 @@ func _flush_parts() -> void:
 		var node := MeshInstance3D.new()
 		node.mesh = (_parts[key] as SurfaceTool).commit()
 		node.material_override = _mat(key)
+		# Canopies don't cast the moon's hard shadow: the ground paints a
+		# soft dappled shade under them instead (see ground.gdshader).
+		if key.begins_with("canopy") or key == "mangrove_leaf":
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 	_parts.clear()
 
@@ -895,7 +907,7 @@ func _mat(key: String) -> Material:
 		"roots":
 			mat = _see_mat(Color(0.28, 0.22, 0.18), 0.0)
 		"mangrove_leaf":
-			mat = _see_mat(leaf(Color(0.12, 0.24, 0.14)), 0.05, 0.3)
+			mat = _see_mat(leaf(Color(0.16, 0.3, 0.2)), 0.05, 0.35)
 		"rock":
 			mat = _see_mat([Color(0.42, 0.42, 0.4), Color(0.38, 0.4, 0.36), Color(0.44, 0.42, 0.52)][_act], 0.04)
 		_:
@@ -914,6 +926,10 @@ func _see_mat(color: Color, outline_width := 0.03, rim := 0.2, double_sided := f
 	mat.set_shader_parameter("tint", color)
 	mat.set_shader_parameter("rim_strength", rim)
 	mat.set_shader_parameter("burn_edge", false)
+	# The world gets a cool moonlit rim and moonlight on its tops; characters
+	# keep a warm rim, so they stand out against it.
+	mat.set_shader_parameter("rim_color", palette.get("tree_rim", Color(1.0, 0.86, 0.62)))
+	mat.set_shader_parameter("top_light", palette.get("top_light", Color.BLACK))
 	_see.append(mat)
 	if outline_width > 0.0:
 		var outline := ShaderMaterial.new()
@@ -977,27 +993,38 @@ func _build_environment() -> void:
 	env.background_color = palette["sky"]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = palette["ambient"]
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = palette.get("ambient_energy", 0.42)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = palette.get("exposure", 1.05)
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.08
+	env.glow_intensity = 0.75
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 0.9
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# Depth fog: far trees fade into a lighter, cooler haze, so the forest edge
+	# reads as layers of shape instead of black blobs.
 	env.fog_enabled = true
 	env.fog_light_color = palette["fog"]
-	env.fog_density = 0.03 if layout == "bog" else 0.024
+	env.fog_light_energy = 1.0
+	env.fog_sun_scatter = 0.12
+	var density: float = palette.get("fog_density", 0.024)
+	env.fog_density = density * (1.25 if layout == "bog" else 1.0)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.0
-	env.adjustment_contrast = 1.08
+	env.adjustment_brightness = palette.get("brightness", 1.0)
+	env.adjustment_saturation = palette.get("saturation", 1.0)
+	env.adjustment_contrast = palette.get("contrast", 1.08)
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var moon := DirectionalLight3D.new()
-	moon.light_color = Color(1.0, 0.9, 0.78) if layout != "cliffs" else Color(0.85, 0.85, 1.0)
-	moon.light_energy = 1.05 if layout != "cliffs" else 1.2
+	moon.light_color = palette.get("moon", Color(1.0, 0.9, 0.78))
+	moon.light_energy = palette.get("moon_energy", 1.05)
 	moon.rotation_degrees = Vector3(-58, 38, 0)
 	moon.shadow_enabled = true
-	moon.shadow_blur = 1.5
+	moon.shadow_blur = 2.5
+	moon.shadow_opacity = 0.6
 	moon.directional_shadow_max_distance = 45.0
 	add_child(moon)
 
@@ -1014,10 +1041,15 @@ func _build_ground() -> void:
 	mat.shader = preload("res://prototype3d/ground.gdshader")
 	mat.set_shader_parameter("grass_a", palette["grass_a"])
 	mat.set_shader_parameter("grass_b", palette["grass_b"])
+	for k in ["moss", "litter", "loam", "flower", "dirt", "trail"]:
+		if palette.has(k):
+			mat.set_shader_parameter(k, palette[k])
+	_send_spots(mat, "canopies", "canopy_count", _canopy_spots)
+	_send_spots(mat, "marks", "mark_count", _marks)
 	mat.set_shader_parameter("circle_center", Vector2(circle_center.x, circle_center.z))
 	mat.set_shader_parameter("circle_radius", circle_radius)
 	mat.set_shader_parameter("arena_radius", ARENA_RADIUS)
-	mat.set_shader_parameter("water", WATER[_act])
+	mat.set_shader_parameter("water", palette.get("water", WATER[_act]))
 	mat.set_shader_parameter("rocky", 0.55 if layout == "cliffs" else 0.0)
 	mat.set_shader_parameter("muddy", 0.6 if layout == "bog" else 0.0)
 	if not path.is_empty():
@@ -1037,6 +1069,15 @@ func _build_ground() -> void:
 	mat.set_shader_parameter("pool_count", mini(pools.size(), 12))
 	ground.material_override = mat
 	add_child(ground)
+
+
+func _send_spots(mat: ShaderMaterial, array_name: String, count_name: String, spots: Array[Vector4]) -> void:
+	var data: Array[Vector4] = spots.slice(0, 8)
+	var count := data.size()
+	while data.size() < 8:
+		data.append(Vector4.ZERO)
+	mat.set_shader_parameter(array_name, data)
+	mat.set_shader_parameter(count_name, count)
 
 
 var _palm_items: Array = [] # [spot, height, yaw]
@@ -1219,7 +1260,11 @@ func _scatter(rng: RandomNumberGenerator) -> void:
 		var size: float = item[1]
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size, size) * rng.randf_range(0.9, 1.1))
 		rocks.append([Transform3D(basis, item[0] + Vector3(0, size * 0.25, 0)), rock_tint * rng.randf_range(0.88, 1.08)])
-	_multi(rock, _see_mat(Color.WHITE, 0.035), rocks)
+	# Rocks stay a step darker than the characters (moonlight on their tops
+	# would otherwise make them the brightest things on the ground).
+	var rock_mat := _see_mat(Color(0.78, 0.8, 0.82), 0.035)
+	rock_mat.set_shader_parameter("top_light", (palette.get("top_light", Color.BLACK) as Color) * 0.5)
+	_multi(rock, rock_mat, rocks)
 	_grass(rng)
 	if layout in ["bog", "stream"]:
 		_reeds(rng)
@@ -1236,10 +1281,11 @@ func _grass(rng: RandomNumberGenerator) -> void:
 	blade.material = mat
 	var spots: Array[Transform3D] = []
 	var colors: Array[Color] = []
-	var want := int(1400 * area_scale() * 0.8)
+	var want := int(1400 * area_scale() * 0.55)
 	var tries := want * 2
-	var base_a := Color(0.14, 0.27, 0.17) if layout != "cliffs" else Color(0.17, 0.2, 0.25)
-	var base_b := Color(0.26, 0.38, 0.2) if layout != "cliffs" else Color(0.28, 0.3, 0.36)
+	# Blades sit close to the ground's own colours, so they add texture, not noise.
+	var base_a: Color = (palette["grass_a"] as Color).lerp(palette["grass_b"], 0.5) * 1.15
+	var base_b: Color = (palette["grass_b"] as Color).lerp(palette.get("moss", palette["grass_b"]), 0.5) * 1.15
 	while spots.size() < want and tries > 0:
 		tries -= 1
 		var angle := rng.randf() * TAU
