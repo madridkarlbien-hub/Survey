@@ -588,7 +588,7 @@ func splat(at: Vector3, size: float, gold := false) -> void:
 # --- Damage numbers -------------------------------------------------------------
 
 func number(at: Vector3, amount: int, color: Color, big := false) -> void:
-	if amount <= 0:
+	if amount <= 0 or not SaveData.show_damage_numbers:
 		return
 	var l: Array = _labels[_label_next]
 	_label_next = (_label_next + 1) % _labels.size()

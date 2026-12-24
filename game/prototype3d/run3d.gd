@@ -60,6 +60,7 @@ static func start(new_hero: String, new_omen: String) -> void:
 	rooms_cleared = 0
 	bosses = 0
 	won = false
+	Results3D.reset()
 	rng.randomize()
 	if omen == "bathala":
 		var picks := boon_choices(random_deity(), 1)

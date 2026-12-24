@@ -17,10 +17,24 @@ var _num: Font = preload("res://fonts/AlegreyaSans-Bold.ttf")
 var _time := 0.0
 var _hurt := 0.0
 var _last_hp := 0.0
+## XP bar fill as shown (eases toward the real value) and the level-up pop.
+var _xp_shown := 0.0
+var _level_shown := -1
+var _pop := 0.0
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not Run3D.active:
+		return
+	if Run3D.level != _level_shown:
+		if _level_shown >= 0:
+			_pop = 1.0
+			_xp_shown = 0.0
+		_level_shown = Run3D.level
+	_pop = maxf(0.0, _pop - delta * 2.2)
+	var target := clampf(float(Run3D.xp) / Run3D.xp_needed(), 0.0, 1.0)
+	_xp_shown = lerpf(_xp_shown, target, minf(1.0, delta * 8.0))
 
 
 func _draw() -> void:
@@ -37,10 +51,6 @@ func _draw() -> void:
 	_draw_build(view)
 	if room.state == "doors":
 		_draw_doors()
-	var hint: float = room.hint_alpha()
-	if hint > 0.0:
-		var text := "WASD / arrows: move     Space: dash     Q: special (when the bar glows)     Esc: pause"
-		draw_string(_font, Vector2(0, view.y - 96), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(CREAM, hint))
 
 
 ## Low HP: the screen edges throb crimson with a heartbeat (lub-dub) that
@@ -112,10 +122,17 @@ func _draw_vitals(hero: Hero3D, view: Vector2) -> void:
 
 
 func _draw_progress(_view: Vector2) -> void:
-	draw_string(_font, Vector2(24, 38), "Level %d" % Run3D.level, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, CREAM)
-	var xp_bar := Rect2(24, 48, 230, 9)
+	draw_string(_font, Vector2(24, 38), "Level", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(CREAM, 0.85))
+	# The level number pops (grows, flashes gold) when you level up.
+	var pop := _pop * _pop
+	var anchor := Vector2(86, 39)
+	draw_set_transform(anchor, 0.0, Vector2.ONE * (1.0 + 0.6 * pop))
+	draw_string(_font, Vector2(0, 0), str(Run3D.level), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CREAM.lerp(Color(1.0, 0.85, 0.3), pop))
+	draw_set_transform(Vector2.ZERO)
+	var xp_bar := Rect2(24, 50, 230, 10)
 	_panel(xp_bar.grow(2))
-	draw_rect(Rect2(xp_bar.position, Vector2(xp_bar.size.x * float(Run3D.xp) / Run3D.xp_needed(), xp_bar.size.y)), Color(0.45, 0.85, 1.0))
+	draw_rect(Rect2(xp_bar.position, Vector2(xp_bar.size.x * _xp_shown, xp_bar.size.y)), Color(0.45, 0.85, 1.0).lerp(Color.WHITE, pop))
+	draw_rect(Rect2(xp_bar.position, Vector2(xp_bar.size.x * _xp_shown, 3)), Color(1, 1, 1, 0.25))
 	Icons.medallion(self, "coin", Vector2(36, 82), 11, Color(1.0, 0.82, 0.3))
 	draw_string(_num, Vector2(54, 89), str(Run3D.ginto), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.88, 0.45))
 	Icons.medallion(self, "whirl", Vector2(122, 82), 11, Color(0.7, 0.85, 1.0))
@@ -158,9 +175,15 @@ func _draw_boss(view: Vector2) -> void:
 	for i in range(1, 4):
 		var x := bar.position.x + w * i / 4.0
 		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 2.0)
+	# The phase change happens at half HP: mark it on the bar.
+	var mid := bar.position.x + w * 0.5
+	draw_line(Vector2(mid, bar.position.y - 4), Vector2(mid, bar.end.y + 4), Color(1.0, 0.85, 0.5, 0.9), 2.0)
 	Icons.medallion(self, "skull", Vector2(bar.position.x - 22, bar.position.y + 8), 14, Color(1.0, 0.3, 0.3))
 	Icons.medallion(self, "skull", Vector2(bar.end.x + 22, bar.position.y + 8), 14, Color(1.0, 0.3, 0.3))
 	draw_string(_font, Vector2(0, 62), room.boss_name().to_upper(), HORIZONTAL_ALIGNMENT_CENTER, view.x, 26, Color(1.0, 0.7, 0.6))
+	var phase := "Phase 2 of 2  -  ENRAGED" if boss._enraged else "Phase 1 of 2"
+	draw_string(_num, Vector2(bar.position.x, bar.end.y + 22), phase, HORIZONTAL_ALIGNMENT_LEFT, w, 16, Color(1.0, 0.5, 0.45) if boss._enraged else Color(CREAM, 0.8))
+	draw_string(_num, Vector2(bar.position.x, bar.end.y + 22), "%d%%" % ceili(frac * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, w, 16, Color(CREAM, 0.8))
 
 
 func _draw_badges(view: Vector2) -> void:
@@ -177,33 +200,21 @@ func _draw_badges(view: Vector2) -> void:
 
 
 func _draw_build(view: Vector2) -> void:
-	var items: Array = [] # [icon, color, level or 0]
-	for id in Run3D.weapons:
-		var w: Dictionary = Data3D.EVOLUTIONS[id] if Run3D.evolved.has(id) else Data3D.WEAPONS[id]
-		items.append([w["icon"], w["color"], Run3D.weapons[id]])
-	for id in Run3D.passives:
-		items.append([Data3D.PASSIVES[id]["icon"], Data3D.PASSIVES[id]["color"], Run3D.passives[id]])
-	for id in Run3D.boons:
-		var b: Dictionary = Data3D.BOONS[id]
-		items.append([b["icon"], Data3D.DEITIES[b["deity"]]["color"], 0])
-	for id in Run3D.relics:
-		items.append([Data3D.RELICS[id]["icon"], Color(1.0, 0.6, 0.9), 0])
+	var items := UI3D.build_items()
 	var per_row := 10
 	for i in items.size():
 		var row := i / per_row
 		var col := i % per_row
-		var c := Vector2(view.x - 30 - col * 38, view.y - 30 - row * 44)
-		var item: Array = items[i]
-		Icons.medallion(self, item[0], c, 15, item[1])
-		var lvl: int = item[2]
-		for k in lvl:
-			draw_circle(c + Vector2(-10 + k * 5, 20), 2.0, CREAM)
+		var c := Vector2(view.x - 32 - col * 40, view.y - 34 - row * 46)
+		var item: Dictionary = items[i]
+		Icons.medallion(self, item["icon"], c, 15, item["color"])
+		UI3D.pips(self, c + Vector2(0, 22), item)
 
 
 ## Where off-screen door arrows may sit: below the "slain" line (top left),
 ## clear of the minimap and badges (top right) and the build icons.
-static func door_arrow_area(view: Vector2) -> Rect2:
-	return Rect2(Vector2(60, 168), view - Vector2(60 + 210, 168 + 130))
+static func _arrow_zone(view: Vector2) -> Rect2:
+	return Rect2(Vector2(70, 168), view - Vector2(70 + 210, 168 + 150))
 
 
 func _draw_doors() -> void:
@@ -217,7 +228,7 @@ func _draw_doors() -> void:
 		var p := cam.unproject_position(spot)
 		var color: Color = room.door_color(door)
 		var view := get_viewport_rect().size
-		var inner := door_arrow_area(view)
+		var inner := _arrow_zone(view)
 		if not inner.has_point(p):
 			# Off screen: an arrow at the edge points the way.
 			var center := view / 2.0
@@ -225,6 +236,13 @@ func _draw_doors() -> void:
 			var edge := center + dir * 2000.0
 			edge.x = clampf(edge.x, inner.position.x, inner.end.x)
 			edge.y = clampf(edge.y, inner.position.y, inner.end.y)
+			# Keep clear of the minimap in the top-right corner.
+			var map_box := Rect2(view.x - 210, 0, 210, 300)
+			if map_box.has_point(edge):
+				if absf(dir.x) > absf(dir.y):
+					edge.y = map_box.end.y
+				else:
+					edge.x = map_box.position.x
 			var tip := edge + dir * 22.0
 			var side := Vector2(-dir.y, dir.x) * 14.0
 			draw_colored_polygon(PackedVector2Array([tip, edge - dir * 6.0 + side, edge - dir * 6.0 - side]), color)

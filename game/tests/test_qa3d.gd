@@ -41,7 +41,7 @@ func test_no_pause_menu_while_leaving_through_a_door() -> void:
 	var room := await _start_3d()
 	room.state = "leaving"
 	room._unhandled_input(_pause_event())
-	check(not room.menu.is_open(), "Esc while walking through a door opens no pause menu")
+	check(not room.pause_menu.is_open(), "Esc while walking through a door opens no pause menu")
 
 
 func test_esc_spam_at_the_doors_opens_one_menu() -> void:
@@ -52,11 +52,12 @@ func test_esc_spam_at_the_doors_opens_one_menu() -> void:
 	check_eq(room.state, "doors", "the doors are open")
 	for i in 5:
 		room._unhandled_input(_pause_event())
-	check(room.menu.is_open() and room.menu._title.text == "Paused", "Esc opened the pause menu")
+	check(room.pause_menu.is_open(), "Esc opened the pause menu")
+	check(not room.menu.is_open(), "and nothing else")
+	room.pause_menu.close()
 	await wait_frames(1)
-	check_eq(room.menu._buttons.get_child_count(), 3, "only one set of pause buttons")
-	room.menu.close()
 	check(not tree.paused, "closing the menu resumes")
+	check_eq(room.state, "doors", "the doors stay open")
 
 
 # --- Late harm after a room is won -------------------------------------------
@@ -110,11 +111,10 @@ func test_dying_during_the_level_up_menu() -> void:
 	check(room.hero.dead, "the hero died")
 	room.menu._pick(room.menu._cards[0][1])
 	await wait_seconds(2.0)
-	check(room.menu.is_open() and room.menu._title.text.begins_with("Defeated"), "the results screen follows")
-	check(not Run3D.active, "the run ended")
+	check(room.results != null and room.results.is_inside_tree(), "the results screen follows")
+	check(not Run3D.active and not Run3D.won, "the run ended in defeat")
 	room.gain_xp(Run3D.xp_needed() * 3)
-	check(room.menu._title.text.begins_with("Defeated"), "no level-up opens over the results")
-	room.menu.close()
+	check(not room.menu.is_open(), "no level-up opens over the results")
 
 
 func test_pause_during_boss_phase_change() -> void:
@@ -127,11 +127,11 @@ func test_pause_during_boss_phase_change() -> void:
 	boss._boss_think(0.016, 1.0)
 	check_eq(boss._state, "phase", "the boss is changing phase")
 	room._unhandled_input(_pause_event())
-	check(tree.paused, "paused")
+	check(tree.paused and room.pause_menu.is_open(), "paused")
 	var t: float = boss._timer
 	await wait_frames(30)
 	check_eq(boss._timer, t, "the phase change waits while paused")
-	room.menu.close()
+	room.pause_menu.close()
 	await wait_seconds(2.0)
 	check(boss._enraged, "the boss is enraged")
 	check(boss._state != "phase", "the phase change finished after the pause")
@@ -240,7 +240,7 @@ func test_buying_with_exact_ginto() -> void:
 func test_door_arrows_stay_clear_of_the_hud() -> void:
 	for view: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1024, 600)]:
 		# An arrow reaches about 22 px past its spot (tip and medallion).
-		var area := Hud3D.door_arrow_area(view).grow(22.0)
+		var area := Hud3D._arrow_zone(view).grow(22.0)
 		var slain := Rect2(24, 100, 140, 22)
 		var minimap := Rect2(view.x - 92 - 79, 196 - 79, 158, 158)
 		check(not area.intersects(slain), "door arrows miss the slain counter at %s" % view)
