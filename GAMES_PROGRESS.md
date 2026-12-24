@@ -71,6 +71,7 @@ The live artifact runs version 2 as of commit 547d977 (Dec 24, Manila). Contract
 - [x] stage.js, fx.js, audio.js, ui.js, icons.js, style.css, input.js, game.js
 - [x] Integrate, test at laptop and phone size, two QA agents
 - [x] Fix the phone QA list
-- [ ] Fix the laptop QA list: rolled skill keys, orders while stunned, act 1 plays itself, stops too short, readable timetable numbers, friendly fire colour, twins framing, act dressing in menus, first-fight teaching, map travel; then update the artifact again
+- [x] Fix the laptop QA list: rolled skill keys, orders while stunned, act 1 plays itself, stops too short, readable timetable numbers, friendly fire colour, twins framing, act dressing in menus, first-fight teaching, map travel; then update the artifact again
 - [x] Update the artifact (slug 0928845b-7a17-4dda-af50-230ca5c177bd), delete puppets.js
+- [ ] Ideas for later: teach-by-play for each performer, idle player still wins some Carousel and Twins fights on the first night, Bruno slightly behind, real laptop frame rate unknown (ask the user)
 - [ ] After that: use what was learned to raise the other games (Seven Moons, Tournament Arc, Monster Next Door, Share or Steal)
