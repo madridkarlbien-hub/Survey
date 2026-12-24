@@ -94,8 +94,8 @@ func recalc(fresh := false) -> void:
 	crit = 0.08 * Run3D.plv("suwerte") + (0.05 if Run3D.has("buwaya") else 0.0)
 	pickup = 3.2 * (1.0 + 0.5 * Run3D.plv("hatak")) * (1.25 if Run3D.has("bagwis") else 1.0)
 	regen = 0.5 * Run3D.plv("sigla")
-	xp_mult = (1.0 + 0.15 * Run3D.plv("talino")) * (1.5 if omen == "pula" else 1.0)
-	max_dash_charges = 2 + (1 if Run3D.boons.has("veil") else 0) + (1 if Run3D.has("habagat") else 0)
+	xp_mult = (1.0 + 0.15 * Run3D.plv("talino")) * (1.5 if omen == "pula" else 1.0) * (1.0 + Meta3D.bonus("xp") / 100.0)
+	max_dash_charges = 2 + Meta3D.bonus_int("dash") + (1 if Run3D.boons.has("veil") else 0) + (1 if Run3D.has("habagat") else 0)
 	_dash_refill_time = 0.8 if Run3D.has("habagat") else 1.1
 	if fresh:
 		dash_charges = max_dash_charges
@@ -338,6 +338,14 @@ func hurt(amount: float, from: Vector3) -> void:
 			_hurt_safe = 2.5
 			room.banner("Mutya ng Buhay: you rise again!", 2.5)
 			room.hit_area(global_position, 6.0, 60.0, Color(1.0, 0.9, 0.6), true, "relic")
+			play_action(&"Cheer", 1.4)
+			return
+		if Meta3D.level("second_life") > 0 and not Run3D.shrine_revived:
+			Run3D.shrine_revived = true
+			health = max_health * Meta3D.bonus("second_life")
+			_hurt_safe = 2.5
+			room.banner("Pangalawang Buhay: Bathala lifts you up!", 2.5)
+			room.hit_area(global_position, 6.0, 40.0, Color(1.0, 0.9, 0.6), true, "relic")
 			play_action(&"Cheer", 1.4)
 			return
 		health = 0.0

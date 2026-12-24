@@ -103,7 +103,7 @@ func test_results_screen_shows_build_and_records() -> void:
 	check(r.items[0]["evolved"], "the evolved weapon is marked")
 	check(is_equal_approx(float(Results3D.damage["Weapons"]), 120.0), "weapon damage is tracked")
 	check(Results3D.damage.has("Boons & burns"), "burns are grouped with boons")
-	check(r._play.text.contains("Play again"), "there is a Play again button")
+	check(r._play.text.contains("Kaluwalhatian"), "there is a Return to Kaluwalhatian button")
 	tree.paused = false
 
 

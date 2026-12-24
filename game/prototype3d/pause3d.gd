@@ -2,7 +2,7 @@
 class_name Pause3D
 extends CanvasLayer
 ## The pause menu of the 3D run. Three pages:
-## - Paused: Resume / Settings / How to play / Give up / Title (keys 1-5),
+## - Paused: Resume / Settings / How to play / Give up / Kaluwalhatian (keys 1-5),
 ##   with your build beside it (hover an icon for what it does).
 ## - Settings: music and effects volume, screen shake, low effects, damage
 ##   numbers. Saved at once in SaveData.
@@ -127,7 +127,7 @@ func _build_main() -> Control:
 	col.add_theme_constant_override("separation", 10)
 	row.add_child(col)
 	var actions := [["Resume", close], ["Settings", func() -> void: show_page("settings")],
-		["How to play", func() -> void: show_page("howto")], ["Give up", _on_give_up], ["Quit to title", _on_title]]
+		["How to play", func() -> void: show_page("howto")], ["Give up", _on_give_up], ["Return to Kaluwalhatian", _on_title]]
 	for i in actions.size():
 		var b := _button("%d   %s" % [i + 1, actions[i][0]], actions[i][1])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -207,9 +207,12 @@ func _on_give_up() -> void:
 		room.give_up()
 
 
+## Leave the run for the hub (no Diwa for an abandoned run; Give up pays out).
 func _on_title() -> void:
 	close()
-	if room and room.has_method("_to_title"):
+	if room and room.has_method("_to_hub"):
+		room._to_hub()
+	elif room and room.has_method("_to_title"):
 		room._to_title()
 
 
