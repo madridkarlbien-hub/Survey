@@ -11,8 +11,8 @@ const load = k => { try { return JSON.parse(localStorage.getItem('fair:' + k)); 
 const canSave = (() => { try { localStorage.setItem('fair:probe', '1'); const ok = localStorage.getItem('fair:probe') === '1'; localStorage.removeItem('fair:probe'); return ok; } catch (e) { return false; } })();
 const heroIds = Object.keys(F.HEROES), upsOf = u => { const o = {}; if (obj(u)) for (const k in F.SHOP) { const v = int(u[k], 1, F.SHOP[k][2], 0); if (v) o[k] = v; } return o; };
 function readMe(m) { m = obj(m) ? m : {}; return { tokens: int(m.tokens, 0, 1e7, 0), up: upsOf(m.up), own: Array.isArray(m.own) ? [...new Set(m.own.filter(k => heroIds.includes(k) && F.HEROES[k].cost))] : [], best: int(m.best, 0, 15, 0), wins: int(m.wins, 0, 1e6, 0), top: int(m.top, 0, 99, 0) }; }
-const BASE = { music: .6, sfx: .8, quality: 'auto', quick: true, leftMove: false, shake: true, numbers: true, slow: true };
-const LIMIT = { music: v => typeof v === 'number' ? clamp(v, 0, 1) : undefined, sfx: v => typeof v === 'number' ? clamp(v, 0, 1) : undefined, quality: v => ['auto', 0, 1, 2].includes(v) ? v : ['0', '1', '2'].includes(v) ? +v : undefined };
+const BASE = { music: .6, sfx: .8, quality: 'auto', quick: 'press', leftMove: false, shake: true, numbers: true, slow: true };
+const LIMIT = { quick: v => v === true ? 'press' : v === false ? 'normal' : ['press', 'release', 'normal'].includes(v) ? v : undefined, music: v => typeof v === 'number' ? clamp(v, 0, 1) : undefined, sfx: v => typeof v === 'number' ? clamp(v, 0, 1) : undefined, quality: v => ['auto', 0, 1, 2].includes(v) ? v : ['0', '1', '2'].includes(v) ? +v : undefined };
 const okOpt = (k, v) => k in BASE ? LIMIT[k] ? LIMIT[k](v) : typeof v === 'boolean' ? v : undefined : undefined;
 function readOpts(o) { const r = { ...BASE }; if (obj(o)) for (const k in BASE) { const v = okOpt(k, o[k]); if (v !== undefined && v === v) r[k] = v; } return r; }
 const me = readMe(load('me')), opts = readOpts(load('opts')); In.setBinds(load('binds'));
@@ -36,12 +36,12 @@ function readRun() {
 
 /* ---- the state of the night ---- */
 let mode = 'title', from = 'title', run = null, g = null, todo = [], who = 0, offers = null, ended = null, saved = readRun();
-let between = null, last_ = null, lastBlow = null, // between: the screen under the pause card when no tent runs
+let lesson = null, taught = '', between = null, last_ = null, lastBlow = null, // between: the screen under the pause card when no tent runs
    clock = 0, acc = 0, stop = 0, stopBank = .12, slow = 0, slowK = 1, slowRest = 0, last = 0, tune = '', shown = 0, speed = 1, bot = false, god = false, touring = false, tourT = 0, frames = 0, fps = 60;
 const screen = (name, data) => { data = data || {}; return call('UI', 'screen', name, data); }, sound = kind => call('Sound', 'ui', kind);
 const keep = () => { if (run && !bot) save('run', { save: SAVE, run, todo }); };
 const BETWEEN = ['pick', 'deal', 'market', 'doors', 'poster', 'result'];
-function go(m) { In.capture(null); mode = m; clock = 0; shown = 0; In.play(m === 'play', run ? run.humans : humans, g); music(); }
+function go(m) { In.capture(null); if (taught !== '') { taught = ''; call('UI', 'teach', null); } mode = m; clock = 0; shown = 0; In.play(m === 'play', run ? run.humans : humans, g); music(); }
 function music() {
   let m = 'menu', act = run && run.route ? run.route[Math.min(run.stop, run.route.length - 1)].act : 0; if (mode === 'title') m = 'title'; else if (mode === 'end') m = ended && ended.won ? 'win' : 'lose'; else if (g && !between && (mode === 'play' || mode === 'intro' || mode === 'pause' || mode === 'outro')) { act = g.S.act; m = g.hunter ? 'hunter' : g.enc ? 'encore' : g.boss ? 'boss' : 'tent'; }
   const key = m + act; if (key !== tune) { tune = key; call('Sound', 'music', m, act); }
@@ -53,7 +53,7 @@ const settings = () => { go('settings'); screen('settings', { opts, binds: In.bi
 const back = () => { if (from === 'pause' && (g || between)) return card(); title(); };
 function pick(id) { if (!heroIds.includes(id) || !has(id)) return sound('deny'); const i = party.indexOf(id); if (i === 0) return; if (i > 0) party.splice(i, 1); else party.pop(); party.unshift(id); parties(); }
 /* ---- a tour ---- */
-function begin(o) { In.alone(); between = null; run = F.newRun(o && o.seed || Math.floor(Math.random() * 1e9), party, humans, diff, { ...me.up }); todo = []; for (let n = 0; n < 1 + (run.up.practice || 0); n++) for (let i = 0; i < 4; i++) if (i < humans) todo.push(['first', i]); else { const p = F.firstPick(run, i)[n]; if (p) F.give(run.team[i], p); } step(); }
+function begin(o) { In.alone(); between = null; run = F.newRun(o && o.seed || Math.floor(Math.random() * 1e9), party, humans, diff, { ...me.up }); if (isNew()) { run.route[0].obj = 'waves'; delete run.route[0].rule; } todo = []; for (let n = 0; n < 1 + (run.up.practice || 0); n++) for (let i = 0; i < 4; i++) if (i < humans) todo.push(['first', i]); else { const p = F.firstPick(run, i)[n]; if (p) F.give(run.team[i], p); } step(); }
 // Between tents there is a list of choices. The tour is saved at each one.
 function step() {
   while (todo.length) {
@@ -67,7 +67,7 @@ function step() {
   offers = null; keep(); go('poster'); screen('poster', { run });
 }
 function enter() {
-  g = new F.Room(run, { bots: bot }); lastBlow = null; acc = stop = slow = 0; slowK = 1; stopBank = .12; call('FX', 'clear'); call('Stage', 'enter', g); call('UI', 'hudBuild', g, run, opts, In.binds, In.device); screen('play', {}); mark(g, true);
+  g = new F.Room(run, { bots: bot }); lastBlow = null; lesson = run.stop === 0 && isNew() ? { did: [false, false, false], n: -1, rest: 1, walk: 0, age: 0 } : null; acc = stop = slow = 0; slowK = 1; stopBank = .12; call('FX', 'clear'); call('Stage', 'enter', g); call('UI', 'hudBuild', g, run, opts, In.binds, In.device); screen('play', {}); mark(g, true);
   if (g.boss) { go('intro'); call('Stage', 'intro', true); call('UI', 'bossCard', g.boss.F.name, g.boss.F.line); } else play();
 }
 function play() { if (mode === 'intro') { call('Stage', 'intro', false); call('UI', 'bossCard', null); } last = performance.now(); acc = 0; go('play'); }
@@ -104,11 +104,24 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function freeze(t) { if (!opts.slow || calm.matches) return; t = Math.min(t, stopBank, .11); if (t > stop) { stopBank -= t - stop; stop = t; } }
 function slowmo(k, t, rest) { if (!opts.slow || calm.matches || slowRest > 0 && rest) return; if (slow <= 0 || k <= slowK) { slowK = k; slow = Math.min(1.5, Math.max(slow, t)); } if (rest) slowRest = rest; }
 function react(ev) {
-  const n = run.humans; for (let j = 0; j < ev.length; j++) { const e = ev[j]; switch (e[0]) {
+  const n = run.humans; for (let j = 0; j < ev.length; j++) { const e = ev[j]; if (lesson) watch(e); switch (e[0]) {
     case 'perfect': if (e[3] < n) slowmo(n > 1 ? .6 : .35, .42, 1.6); break; case 'ouch': if (e[4] < n) freeze(e[3] > 0 && g.heroes[e[4]] && e[3] > g.heroes[e[4]].max * .16 ? .08 : .035); break; case 'ult': freeze(e[3] < n ? .1 : .04); break;
     case 'boom': if (e[4] < n && e[3] > 100) freeze(.045); break; case 'dmg': if (e[5] && e[4] < n) freeze(.025); break; case 'smash': freeze(.03); break; case 'mad': freeze(.1); slowmo(.4, .6); break; case 'bossdown': freeze(.11); slowmo(.22, 1.5); break;
     case 'fall': if (e[3] < n) { lastBlow = typeof e[4] === 'string' ? e[4] : null; const h = g.heroes[e[3]]; freeze(.1); if (h && (h.out || h.t.lives <= 1)) slowmo(.28, 1.2); } break; } }
 }
+/* ---- a first night teaches three things, one at a time, by doing them ---- */
+const isNew = () => !bot && !me.best && !me.wins && !load('taught');
+const LESSONS = [
+  m => m === 'touch' ? 'Drag on the left side to move.' : m === 'pad' ? 'Move with the left stick.' : 'Right-click the ground to move.',
+  m => m === 'mouse' ? 'Right-click an enemy to attack it.' : 'Walk up to an enemy. You attack on your own.',
+  m => { const s = g.heroes[0].sk[0], aims = In.needsAim(s), k = In.label(In.binds[0]); return m === 'touch' ? 'Tap a round button to use a skill.' : m === 'pad' ? `Press ${In.PAD[0]} to use a skill.` : !aims || opts.quick === 'press' ? `${aims ? 'Point at an enemy and press' : 'Press'} ${k} to use a skill.` : opts.quick === 'release' ? `Hold ${k} to aim. Let go to use the skill.` : `Press ${k}, then left-click to use a skill.`; }];
+function teach(real, inputs) {
+  const h = g.heroes[0], I = inputs[0], o = h.order, L = lesson; if (I && (I.mx || I.my) || o && o.k === 'move') L.walk += real; if (L.walk > .35) L.did[0] = true; if (o && o.k === 'attack') L.did[1] = true;
+  if (g.open || L.did[0] && L.did[1] && L.did[2]) { lesson = null; save('taught', 1); taught = ''; call('UI', 'teach', null); return; }
+  const n = L.did.indexOf(false); if (n !== L.n) { L.n = n; L.rest = .5; if (taught !== '') { taught = ''; call('UI', 'teach', null); } } if ((L.rest -= real) > 0 || n === 1 && !g.foes.some(f => !f.gone && !f.prop)) return;
+  const t = LESSONS[n](In.mode), again = !(window.UI && UI.teach) && (L.age += real) > 6; if (t !== taught || again) { taught = t; L.age = 0; if (window.UI && UI.teach) call('UI', 'teach', t); else call('UI', 'note', 'how', t); }
+}
+function watch(e) { if (e[0] === 'cast' && e[3] === 0) lesson.did[2] = true; if (e[0] === 'dmg' && e[4] === 0 && In.mode !== 'mouse') lesson.did[1] = true; }
 /* ---- drawing between two steps keeps movement smooth on fast screens ---- */
 const LISTS = ['heroes', 'foes', 'shots', 'pets'], swapped = [];
 function mark(room, first) { for (let k = 0; k < 4; k++) { const l = room[LISTS[k]]; if (l) for (let i = 0; i < l.length; i++) { const o = l[i]; if (first || o.x_ === undefined) { o.x0 = o.x; o.y0 = o.y; } else { o.x0 = o.x_; o.y0 = o.y_; } } } }
@@ -123,7 +136,7 @@ function simulate(real) {
   if (stopBank < .12) stopBank = Math.min(.12, stopBank + real * .14); if (slowRest > 0) slowRest -= real; let k = speed; if (stop > 0) { stop -= real; k = 0; } else if (slow > 0) { slow -= real; k *= slow > .25 ? slowK : slowK + (1 - slowK) * (1 - Math.max(0, slow) / .25); }
   const dt = real * k; acc += dt; const inputs = In.read(g); lastIn = inputs[0]; let n = 0; const most = Math.ceil(6 * Math.max(1, speed));
   while (acc >= STEP && n < most && !g.over) { acc -= STEP; n++; remember(g); if (bot) { for (let i = 0; i < g.heroes.length; i++) botInputs[i] = g.brain(g.heroes[i], STEP); botInputs.length = g.heroes.length; } g.tick(STEP, bot ? botInputs : inputs); if (god) for (const h of g.heroes) { if (h.hp > 0) h.hp = h.max; h.t.lives = Math.max(h.t.lives, 3); } if (In.ticked) In.ticked(g); mark(g, false); if (g.ev.length > 340) flush(); }
-  if (acc > STEP) acc = 0; flush(); draw(dt, clamp(acc / STEP, 0, 1)); hud(dt); music(); if (g.over) { go('outro'); }
+  if (acc > STEP) acc = 0; flush(); if (lesson) teach(real, inputs); draw(dt, clamp(acc / STEP, 0, 1)); hud(dt); music(); if (g.over) { go('outro'); }
 }
 const quiet = [];
 function flush() { // Sound hears every frame, also a quiet one. Effects leave out the numbers when they are switched off
@@ -132,9 +145,9 @@ function flush() { // Sound hears every frame, also a quiet one. Effects leave o
 }
 /* ---- the loop ---- */
 let lookAt = null; const lookIds = [];
-const pickData = { ids: party, i: 0 }, endData = { won: false }, none = {};
+const pickData = { ids: party, i: 0, act: 0 }, rowData = { act: 0 }, endData = { won: false }, none = {};
 function show(dt) { // which small scene stands behind each screen
-  const s = window.Stage; if (!s || !s.show) return; let k = 'title', d = none; const at = between && from === 'pause' && (mode === 'pause' || mode === 'settings' || mode === 'how') ? between : mode; if (mode === 'party' || mode === 'confirm') { k = 'pick'; pickData.ids = party; pickData.i = 0; pickData.run = null; if (lookAt && lookAt !== party[0]) { lookIds.length = 0; lookIds.push(lookAt); for (let i = 1; i < 4; i++) lookIds.push(party[i] === lookAt ? party[0] : party[i]); pickData.ids = lookIds; } d = pickData; } else if ((at === 'pick' || at === 'deal') && run) { k = 'pick'; if (pickData.run !== run) { pickData.run = run; pickData.team = run.team.map(t => t.id); } pickData.ids = pickData.team; pickData.i = who; d = pickData; } else if (at === 'market' || at === 'doors' || at === 'poster' || at === 'result') { k = 'market'; } else if (mode === 'end') { k = 'end'; endData.won = !!(ended && ended.won); d = endData; }
+  const s = window.Stage; if (!s || !s.show) return; let k = 'title', d = none; const act = run && run.route && run.route[run.stop] ? run.route[run.stop].act : 0; const at = between && from === 'pause' && (mode === 'pause' || mode === 'settings' || mode === 'how') ? between : mode; if (mode === 'party' || mode === 'confirm') { k = 'pick'; pickData.ids = party; pickData.i = 0; pickData.act = 0; pickData.run = null; if (lookAt && lookAt !== party[0]) { lookIds.length = 0; lookIds.push(lookAt); for (let i = 1; i < 4; i++) lookIds.push(party[i] === lookAt ? party[0] : party[i]); pickData.ids = lookIds; } d = pickData; } else if ((at === 'pick' || at === 'deal') && run) { k = 'pick'; if (pickData.run !== run) { pickData.run = run; pickData.team = run.team.map(t => t.id); } pickData.ids = pickData.team; pickData.i = who; pickData.act = act; d = pickData; } else if (at === 'market' || at === 'doors' || at === 'poster' || at === 'result') { k = 'market'; rowData.act = act; d = rowData; } else if (mode === 'end') { k = 'end'; endData.won = !!(ended && ended.won); d = endData; }
   try { s.show(k, d, dt); } catch (e) { complain('Stage.show', e); }
 }
 function frame(t) {

@@ -13,7 +13,7 @@ const C = (h, k = 1) => { const c = new T.Color(h); return [c.r * k, c.g * k, c.
 /* ---- colour ---- */
 const HOT = C('#ff2408', 1), LEAD = C('#ff9a3c', 1.35), INK = C('#0b0608'), WHITE = C('#fff6e4', 1.25), GOLD = C('#ffcb52', 1.3), DUST = C('#a88f76', .8), SMOKE = C('#3a3034', .8), WOOD = C('#8a5a34'), PAPER = ['#f3e6c8', '#c8303a', '#e8a92e', '#17867c', '#f3e6c8', '#3a6fb8'].map(h => C(h)), HEALC = C('#8df0a0', 1.1), HEAL2 = C('#2fae6a');
 // main, deep, spark
-const PAL = [['#ffc766', '#a35c14', '#ffe9b4'], ['#7fe0ff', '#0d6d9c', '#dcf8ff'], ['#ffc21f', '#0c9a55', '#ffe98a'], ['#4fe8cc', '#0a756c', '#ffdf86'], ['#ffe01f', '#0f8a7c', '#fff7a0'], ['#7cc2ff', '#0f54c8', '#ffe9c0']].map(p => [C(p[0], 1.1), C(p[1]), C(p[2], 1.3)]);
+const PAL = [['#ffc766', '#a35c14', '#ffe9b4'], ['#7fe0ff', '#0d6d9c', '#dcf8ff'], ['#8deeb0', '#1b7a55', '#f2ffe2'], ['#4fe8cc', '#0a756c', '#ffdf86'], ['#ffe01f', '#0f8a7c', '#fff7a0'], ['#7cc2ff', '#0f54c8', '#ffe9c0']].map(p => [C(p[0], 1.1), C(p[1]), C(p[2], 1.3)]);
 const IDS = ['bruno', 'pilar', 'cinder', 'odessa', 'tango', 'mara'], CURSE = { split: C('#e8d9ff'), pool: C('#8fc443'), shell: C('#9fc4d8'), swift: C('#f0d060'), leech: C('#d04a78'), spark: C('#ffe9a0'), rally: C('#e8a94a') }, TOYS = ['#ff5f7e', '#ffd84a', '#4ad0a0', '#58a8ff', '#ff9ad0', '#f6f0dc'].map(h => C(h, 1.2));
 
 /* ---- how much is allowed, by level 0, 1, 2 ---- */
@@ -158,8 +158,10 @@ function glyphs() {
 function flush(s) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; s.m.uniforms.uT.value = now % 600; if (s.n) for (const n of s.names) { const a = s.o[n]; a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
 let digits, A_, B_, C_, D_, E_, F_, qLimit = 0;
 // one flat shape for this frame. mode 0 on the floor, 1 standing, 2 facing the camera
+// mute: how loud the thing being drawn may be. 1 for danger and for you, MATE for what the other performers do.
+const MATE = .5; let mute = 1, friend = false; const loud = i => cur && cur.heroes[i] && i >= cur.run.humans ? MATE : 1;
 function quad(ty, x, y, z, rot, hx, hz, c, a, c2, add, d0 = 0, d1 = 0, d2 = 0, seed = 0, mode = 0, tilt = 0, f0 = 0) {
-  if (quads.n >= qLimit || a <= .003) return; const i = quads.n++ * 4;
+  a *= mute;   if (quads.n >= qLimit || a <= .003) return; const i = quads.n++ * 4;
   A_[i] = x; A_[i + 1] = y; A_[i + 2] = z; A_[i + 3] = rot; B_[i] = hx; B_[i + 1] = hz; B_[i + 2] = tilt; B_[i + 3] = ty; C_[i] = c[0]; C_[i + 1] = c[1]; C_[i + 2] = c[2]; C_[i + 3] = a; D_[i] = d0; D_[i + 1] = d1; D_[i + 2] = d2; D_[i + 3] = seed; E_[i] = c2[0]; E_[i + 1] = c2[1]; E_[i + 2] = c2[2]; E_[i + 3] = add; F_[i] = f0; F_[i + 1] = 0; F_[i + 2] = mode; F_[i + 3] = 0;
 }
 /* ---- shapes that live for a moment ---- */
@@ -167,7 +169,7 @@ const timed = [];
 // o: {x,y(height),z, rot, s0,s1 size, asp, c,c2,a,add, T, d1,d2, mode, tilt, layer 0 floor 1 air, hold, spin, ease, wait}
 function show(ty, T_, o) {
   let q = null; for (const p of timed) if (!p.on) { q = p; break; } if (!q) { if (timed.length < CAP.timed[lv]) timed.push(q = {}); else { let m = -1; for (const p of timed) if (p.age / p.T > m && !p.keep) { m = p.age / p.T; q = p; } if (!q) return null; } }
-  q.on = 1; q.ty = ty; q.T = T_; q.age = -(o.wait || 0); q.x = o.x; q.y = o.y ?? .05; q.z = o.z; q.rot = o.rot || 0; q.s0 = o.s0 ?? 1; q.s1 = o.s1 ?? q.s0; q.asp = o.asp ?? 1; q.c = o.c || WHITE; q.c2 = o.c2 || q.c; q.a = o.a ?? 1; q.add = o.add ?? .8; q.d1 = o.d1 ?? 0; q.d2 = o.d2 ?? 0; q.mode = o.mode || 0; q.tilt = o.tilt || 0; q.layer = o.layer ?? (q.mode || q.y > .3 ? 1 : 0); q.hold = o.hold ?? .15; q.spin = o.spin || 0; q.seed = rnd() * 9; q.cool = o.cool || 0; q.own = o.own || 0; q.at = o.at || null; q.keep = o.keep || 0; return q;
+  q.on = 1; q.ty = ty; q.T = T_; q.age = -(o.wait || 0); q.x = o.x; q.y = o.y ?? .05; q.z = o.z; q.rot = o.rot || 0; q.s0 = o.s0 ?? 1; q.s1 = o.s1 ?? q.s0; q.asp = o.asp ?? 1; q.c = o.c || WHITE; q.c2 = o.c2 || q.c; q.a = (o.a ?? 1) * mute * (friend && ty >= 0 && underBoss(o.x, o.z, max(q.s0, q.s1) * .8) ? .6 : 1); q.add = o.add ?? .8; q.d1 = o.d1 ?? 0; q.d2 = o.d2 ?? 0; q.mode = o.mode || 0; q.tilt = o.tilt || 0; q.layer = o.layer ?? (q.mode || q.y > .3 ? 1 : 0); q.hold = o.hold ?? .15; q.spin = o.spin || 0; q.seed = rnd() * 9; q.cool = o.cool || 0; q.own = o.own || 0; q.at = o.at || null; q.keep = o.keep || 0; return q;
 }
 function drawTimed(layer) {
   for (const q of timed) { if (!q.on || q.layer !== layer || q.age < 0) continue; const k = q.age / q.T, e = 1 - (1 - k) ** 3, s = lerp(q.s0, q.s1, e), fade = q.own ? 1 : k < q.hold ? 1 : 1 - (k - q.hold) / (1 - q.hold); let x = q.x, z = q.z; if (q.at) { x = X(q.at.x); z = Z(q.at.y); }
@@ -200,7 +202,7 @@ void main(){ int ty=int(vD.x+.5); vec3 col=vC.rgb; float u=length(vU),cov=0.,add
   cov*=vC.w; ${END} }`;
 const ST = 22; let P = null, pn = 0; // x y z vx vy vz | life max s0 s1 | c3 c23 | a add type rot spin seed+grav drag
 function spawn(ty, x, y, z, vx, vy, vz, life, s0, s1, c, c2, a, add, grav, drag) {
-  let i; if (pn < CAP.parts[lv]) i = pn++; else if (rnd() < .5) i = floor(rnd() * pn); else return; i *= ST; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = vx; P[i + 4] = vy; P[i + 5] = vz; P[i + 6] = life; P[i + 7] = life; P[i + 8] = s0; P[i + 9] = s1; P[i + 10] = c[0]; P[i + 11] = c[1]; P[i + 12] = c[2]; P[i + 13] = c2[0]; P[i + 14] = c2[1]; P[i + 15] = c2[2]; P[i + 16] = a; P[i + 17] = add; P[i + 18] = ty; P[i + 19] = rnd() * TAU; P[i + 20] = grav; P[i + 21] = drag;
+  let i; if (pn < CAP.parts[lv]) i = pn++; else if (rnd() < .5) i = floor(rnd() * pn); else return; i *= ST; P[i] = x; P[i + 1] = y; P[i + 2] = z; P[i + 3] = vx; P[i + 4] = vy; P[i + 5] = vz; P[i + 6] = life; P[i + 7] = life; P[i + 8] = s0; P[i + 9] = s1; P[i + 10] = c[0]; P[i + 11] = c[1]; P[i + 12] = c[2]; P[i + 13] = c2[0]; P[i + 14] = c2[1]; P[i + 15] = c2[2]; P[i + 16] = mute < 1 ? a * .7 : a; P[i + 17] = add; P[i + 18] = ty; P[i + 19] = rnd() * TAU; P[i + 20] = grav; P[i + 21] = drag;
 }
 function simulate(dt) {
   for (let q = 0; q < pn; q++) { const i = q * ST; P[i + 6] -= dt; if (P[i + 6] <= 0) { pn--; if (q !== pn) P.copyWithin(i, pn * ST, pn * ST + ST); q--; continue; }
@@ -215,14 +217,14 @@ function writeParts() {
   live = 0; for (let pass = 0; pass < 2; pass++) for (let q = 0; q < pn; q++) { const i = q * ST, add = P[i + 17]; if ((add > .4) !== (pass === 1)) continue; const k = 1 - P[i + 6] / P[i + 7], ty = P[i + 18], solid = ty === 3 || ty === 5 || ty === 8 || ty === 11; const a = P[i + 16] * (solid ? min(1, (1 - k) * 5) : ty === 2 ? min(1, k * 7) * (1 - k) ** .8 : ty === 7 ? min(1, k * 9) : 1 - k * k); const e = 1 - (1 - k) * (1 - k); putPart(ty, P[i], P[i + 1], P[i + 2], P[i + 8] + (P[i + 9] - P[i + 8]) * e, P[i + 19], lerp(P[i + 10], P[i + 13], k), lerp(P[i + 11], P[i + 14], k), lerp(P[i + 12], P[i + 15], k), a, add, k, (i * .137) % 1, P[i + 3], P[i + 4], P[i + 5]); }
   for (let i = 0; i < nowN; i++) { const o = now1[i]; putPart(o[0], o[1], o[2], o[3], o[4], o[10], o[5], o[6], o[7], o[8], o[9], 0, (i * .31) % 1, 0, 0, 0); } nowN = 0; parts.n = live; flush(parts);
 }
-const N = n => max(1, Math.round(n * CAP.much[lv]));
+const N = n => max(1, Math.round(n * CAP.much[lv] * mute));
 /* ---- small recipes, all in scene units ---- */
 const sparks = (x, y, z, n, c, c2, v = 6, s = .045, a0 = 0, spread = TAU, up = .6) => { for (let i = N(n); i--;) { const a = a0 + (rnd() - .5) * spread, q = v * rr(.35, 1); spawn(PT.streak, x, y, z, cos(a) * q, rr(-.2, 1) * v * up, sin(a) * q, rr(.16, .42), s * rr(.7, 1.3), s * .3, c, c2, 1, 1, 12, 3.2); } };
 const smoke = (x, y, z, n, c, s = .5, v = 1.4, a = .5, life = .8, up = .8) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = v * rr(.4, 1); spawn(PT.smoke, x + cos(q) * s * .3, y + rnd() * .2, z + sin(q) * s * .3, cos(q) * w, up * rr(.3, 1), sin(q) * w, life * rr(.7, 1.2), s * rr(.5, .8), s * rr(1.2, 1.8), c, c, a, 0, -.2, 2.6); } };
 const dustRing = (x, z, r, n, c = DUST, a = .5) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = r * rr(2, 3.4); spawn(PT.smoke, x + cos(q) * r * .25, .15, z + sin(q) * r * .25, cos(q) * w, rr(.2, .8), sin(q) * w, rr(.5, .95), .22, rr(.6, 1), c, c, a, 0, 0, 4.4); } };
 const chunks = (x, y, z, n, c, v = 5, s = .1) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = v * rr(.3, 1); spawn(PT.chunk, x, y, z, cos(q) * w, rr(.5, 1.2) * v, sin(q) * w, rr(.7, 1.2), s * rr(.6, 1.5), s * .5, c, c, 1, 0, 17, .6); } };
 const embers = (x, y, z, n, c, c2, r = .5, up = 2, life = .9) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = r * sqrt(rnd()); spawn(PT.glow, x + cos(q) * w, y, z + sin(q) * w, rr(-.5, .5), up * rr(.5, 1.2), rr(-.5, .5), life * rr(.6, 1.2), rr(.05, .1), .015, c, c2, 1, 1, -.6, .8); } };
-const AMBER = C('#d8860c'), flames = (x, y, z, n, c, c2, r = .5, s = .45, up = 1.6, life = .5) => { if (c2 === PAL[2][1]) c2 = AMBER; for (let i = N(n); i--;) { const q = rnd() * TAU, w = r * sqrt(rnd()); spawn(PT.flame, x + cos(q) * w, y, z + sin(q) * w, 0, up * rr(.5, 1.1), 0, life * rr(.7, 1.3), s * rr(.6, 1.1), s * .4, c, c2, .8, .3, -.4, .4); } };
+const flames = (x, y, z, n, c, c2, r = .5, s = .45, up = 1.6, life = .5) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = r * sqrt(rnd()); spawn(PT.flame, x + cos(q) * w, y, z + sin(q) * w, 0, up * rr(.5, 1.1), 0, life * rr(.7, 1.3), s * rr(.6, 1.1), s * .4, c, c2, .8, .3, -.4, .4); } };
 const paper = (x, y, z, n, v = 5, up = 6, set = PAPER, life = 2.2, s = .085) => { for (let i = N(calm ? n * .4 : n); i--;) { const q = rnd() * TAU, w = v * rr(.15, 1), c = one(set); spawn(PT.paper, x, y, z, cos(q) * w, up * rr(.5, 1.15), sin(q) * w, life * rr(.6, 1.2), s * rr(.7, 1.3), s, c, c, 1, 0, 7, 1.7); } };
 const coins = (x, y, z, n, v = 2.6) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = v * rr(.3, 1); spawn(PT.coin, x, y, z, cos(q) * w, rr(3.5, 6.5), sin(q) * w, rr(.8, 1.4), .1, .09, GOLD, GOLD, 1, 0, 14, .5); } };
 const twinkle = (x, y, z, n, c, r = .6, up = 1.4, s = .16, life = .7) => { for (let i = N(n); i--;) { const q = rnd() * TAU, w = r * sqrt(rnd()); spawn(PT.star, x + cos(q) * w, y + rnd() * .5, z + sin(q) * w, 0, up * rr(.4, 1.2), 0, life * rr(.6, 1.2), s * rr(.6, 1.2), .02, c, c, 1, 1, 0, .8); } };
@@ -233,9 +235,9 @@ const scorch = (x, z, r, heat = HOT, T_ = 5, a = .85) => show(TY.scorch, T_, { x
 const crack = (x, z, r, c, T_ = 3.5) => show(TY.crack, T_, { x, y: .035, z, s0: r, s1: r, c, a: .95, add: 0, cool: 4, hold: .6, rot: rnd() * TAU, layer: -1 });
 const beam = (x, z, w, h, c, c2, T_ = .7, a = .8, wait = 0) => show(TY.beam, T_, { x, y: 0, z, s0: w * 1.2, s1: w * .5, asp: h / w, c, c2, a, add: .9, mode: 1, hold: .2, wait });
 /* ---- light ---- */
-function light(x, y, z, c, power, T_ = .3) { if (!lights.length) return; let b = lights[0]; for (const l of lights) { if (l.k <= 0) { b = l; break; } if (l.k * l.pw < b.k * b.pw) b = l; } b.pw = power * (calm ? .25 : .42); b.k = 1; b.T = T_; b.L.color.setRGB(c[0], c[1], c[2]); b.L.position.set(x, y + 1, z); }
+function light(x, y, z, c, power, T_ = .3) { if (!lights.length) return; let b = lights[0]; for (const l of lights) { if (l.k <= 0) { b = l; break; } if (l.k * l.pw < b.k * b.pw) b = l; } b.pw = power * mute * (calm ? .25 : .42); b.k = 1; b.T = T_; b.L.color.setRGB(c[0], c[1], c[2]); b.L.position.set(x, y + 1, z); }
 /* ---- later ---- */
-const cues = []; const at = (t, fn, i = 0) => { cues.push({ t, fn, i }); };
+const cues = []; const at = (t, fn, i = 0) => { cues.push({ t, fn, i, m: mute, f: friend }); };
 
 /* ================= flying objects ================= */
 const pool = {}, mats = {}; let M4, Qt, Eu, V1, V2;
@@ -246,7 +248,7 @@ const KIT = {
   candle(M, k, S, mt) { return k.p('hip', M.LA([[.34, 0], [.36, .3], [.32, 1.5], [.34, 1.62], [.2, 1.6], [0, 1.52]]), mt('#d8c39a', .5)).p('hip', M.TO(.3), mt('#d8c39a', .5), [0, .06, 0], [PI / 2, 0, 0], [.38, .38, .3]).p('hip', S(12), mt('#ffcf6a', .5, 0, 4), [0, 1.86, 0], [0, 0, 0], [.11, .24, .11]); },
   cork(M, k, S, mt) { return k.p('hip', M.CY(.8, 1), mt('#c9925a', .6, 0, .25), [0, 0, 0], [PI / 2, 0, 0], [.13, .3, .13]).p('hip', M.TO(.2), mt('#e02a32', .2, 0, .8), [0, 0, -.1], [0, 0, 0], .13); },
   bigcard(M, k, S, mt) { k.p('hip', M.BX(.1), mt('#e9d8b0', .6), [0, 0, 0], [0, 0, 0], [1.9, .07, 2.8]).p('hip', M.BX(.1), mt('#17867c', .5, 0, .3), [0, .02, 0], [0, 0, 0], [1.6, .06, 2.5]).p('hip', M.BX(.1), mt('#e9d8b0', .6), [0, .035, 0], [0, 0, 0], [1.46, .06, 2.36]).p('hip', M.BX(.02), mt('#17867c', .5, 0, .4), [0, .06, 0], [0, PI / 4, 0], [.86, .06, .86]).p('hip', M.BX(.02), mt('#ffcf4a', .4, .3, .9), [0, .08, 0], [0, PI / 4, 0], [.52, .06, .52]); for (const [a, b] of [[.52, .95], [-.52, -.95]]) k.p('hip', M.BX(.02), mt('#17867c', .5, 0, .4), [a, .06, b], [0, PI / 4, 0], [.2, .06, .2]); return k; },
-  sun(M, k, S, mt) { k.p('hip', S(20), mt('#ffd24a', .5, 0, 2.6), [0, 0, 0], [0, 0, 0], .5); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; k.p('hip', M.CO(4), mt('#ffb52e', .5, 0, 2), [cos(a) * .66, 0, sin(a) * .66], [PI / 2, 0, a - PI / 2], [.12, .3, .1]); } return k; },
+  sun(M, k, S, mt) { k.p('hip', S(20), mt('#d8ffd0', .5, 0, 1.8), [0, 0, 0], [0, 0, 0], .5); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; k.p('hip', M.CO(4), mt('#7fe0a4', .5, 0, 1.4), [cos(a) * .66, 0, sin(a) * .66], [PI / 2, 0, a - PI / 2], [.12, .3, .1]); } return k; },
 };
 const CAPS = { knife: 110, ball: 40, card: 40, shard: 90, pin: 40, cork: 60, note: 90, bag: 24, prize: 30, candle: 30, wheel: 18 };
 function geoOf(k) { const M = window.Models; if (!KIT[k]) return M.kind(k === 'wheel' ? 'bigwheel' : k).geo; const q = new M.Kit({ hip: [null, 0, 0, 0] }); return (KIT[k](M, q, M.S, M.mt) || q).make(); }
@@ -263,28 +265,37 @@ const OBJ = { bag: 'bag', hammer: 'hammer', gift: 'gift', prize: 'prize', claw: 
 const POOLS = [[C('#7fae2e'), C('#1c2c10')], [C('#d8d2c8'), C('#5a5450')], [C('#f0dcb0'), C('#8a6a44')], [C('#ff6a14', 1.1), C('#3a0c04')]];
 function mineOwner(z) { if (z.card) return 3; for (const h of cur.heroes) for (const s of h.sk || []) if (s.kind === 'blast' && s.r === z.r) return IDS.indexOf(h.id); return 0; }
 function drawZones(room, dt) {
-  for (const z of room.zones) { if (z.foe) continue; if (z.kind === 'belt') { const L = z.len / U; quad(TY.belt, X(z.x) + cos(z.a) * L / 2, .035, Z(z.y) + sin(z.a) * L / 2, z.a, L / 2, z.w / U / 2, C1.wax, min(1, z.dur * 3), C1.wax, 0, abs(z.px || 95) / U); continue; } if (z.scene || !(z.r > 0)) continue; meet(z); drawFriend(z, dt); }
+  for (const z of room.zones) { if (z.foe) continue; if (z.kind === 'belt') { const L = z.len / U; quad(TY.belt, X(z.x) + cos(z.a) * L / 2, .035, Z(z.y) + sin(z.a) * L / 2, z.a, L / 2, z.w / U / 2, C1.wax, min(1, z.dur * 3), C1.wax, 0, abs(z.px || 95) / U); continue; } if (z.scene || !(z.r > 0)) continue; const own = meet(z).own; mute = room.heroes.some(h => h.i < room.run.humans && h.id === IDS[own]) ? 1 : MATE; drawFriend(z, dt); mute = 1; }
 }
 function meet(z) { let f = z._fx; if (!f) { f = z._fx = { w: max(z.wait || 0, z.t || 0, .001), seed: rnd() * 9, own: z.kind === 'mine' ? mineOwner(z) : z.h ? IDS.indexOf(z.h.id) : 0, em: 0, r0: z.r, end: z.shape === 'ring' ? (z.r + (z.grow || 0) * (z.dur || 0)) / U : 0, f: 0, t: 0, z }; seen.push(f); } f.f = frame; f.t = z.t; f.x = z.x; f.y = z.y; return f; }
 function underBoss(x, y, R) { const b = cur && cur.boss; return !!b && !b.gone && (hyp(X(b.x) - x, Z(b.y) - y) < R + b.r / U || !!b.mate && hyp(X(b.mate.x) - x, Z(b.mate.y) - y) < R + b.r / U); } // quiet friendly ground, so a boss is never hidden in rings
+// Every fire a performer leaves on the floor is the same pale green ghost fire, whoever lit it. Red and orange always hurt.
+const FIRE = PAL[2];
 function drawFriend(z, dt) {
-  const f = z._fx, p = PAL[f.own] || PAL[0], x = X(z.x), y = Z(z.y), R = z.r / U;
+  const f = z._fx, fire = !(z.t > 0) && !z.omen, p = fire ? FIRE : PAL[f.own] || PAL[0], x = X(z.x), y = Z(z.y), R = z.r / U;
   if (z.t > 0) { const k = 1 - z.t / f.w, h = z.t; quad(TY.mine, x, .05, y, 0, R + .3, R + .3, p[0], .5, p[1], .2, k, R, 0, f.seed);
-    if (z.card) { const q = clamp(h / .22, 0, 1); put('card', 0, x, .1 + q * 5, y, .3 * q, q * 7, 0, 3.2); quad(TY.trail, x, .4 + q * 4, y, 0, .8, .22, p[0], 0, p[1], 1); }
-    else if (f.own === 2) { const q = h / f.w, s = .5 + (1 - q) * .9; put('sun', 0, x, .8 + q * q * 7, y, 0, now * 2, 0, s); quad(TY.glow, x, .8 + q * q * 7, y, 0, s * 2.6, s * 2.6, p[0], .75, p[1], 1, 0, 0, 0, 0, 2, .3); quad(TY.spiral, x, .06, y, 0, R, R, p[0], .5 * (1 - q), p[1], .8, 0, 0, 0, f.seed); if (z.pull) quad(TY.spiral, x, .07, y, now * -5, R * 1.5, R * 1.5, p[0], .5, p[1], .7, 0, 0, 0, f.seed + 3); if (rnd() < dt * 40) embers(x, .8 + q * 6, y, 2, p[0], p[1], .6, .5, .5); }
+    if (z.card) { const q = clamp(h / .22, 0, 1); put('card', 0, x, .1 + q * 5, y, .3 * q, q * 7, 0, underBoss(x, y, R * .5) ? 1.3 : 1.7); quad(TY.trail, x, .4 + q * 4, y, 0, .8, .22, p[0], 0, p[1], 1); }
+    else if (f.own === 2) { const q = h / f.w, s = .35 + (1 - q) * .6; put('sun', 0, x, .8 + q * q * 7, y, 0, now * 2, 0, s); quad(TY.glow, x, .8 + q * q * 7, y, 0, s * 2.6, s * 2.6, p[0], .75, p[1], 1, 0, 0, 0, 0, 2, .3); quad(TY.spiral, x, .06, y, 0, R, R, p[0], .5 * (1 - q), p[1], .8, 0, 0, 0, f.seed); if (z.pull) quad(TY.spiral, x, .07, y, now * -5, R * 1.5, R * 1.5, p[0], .5, p[1], .7, 0, 0, 0, f.seed + 3); if (rnd() < dt * 40) embers(x, .8 + q * 6, y, 2, p[0], p[1], .6, .5, .5); }
     else if (f.own === 0) { const q = clamp(h / .3, 0, 1); quad(TY.glow, x, .06, y, 0, R, R, p[0], (1 - q) * .3, p[1], .8); }
     else if (f.own === 4) { const q = clamp(h / f.w, 0, 1); quad(TY.glow, x, .3 + q * 4, y, 0, .5, .5, p[0], .9, p[1], .9, 0, 0, 0, 0, 2); } return; }
-  const omen = z.omen, hoop = !omen && f.own === 5, a = min(1, z.dur * 2.5, (f.age = (f.age || 0) + dt) * 5); quad(TY.field, x, .045, y, 0, R + .45, R + .45, p[0], a * (underBoss(x, y, R) ? .3 : .55), p[1], .3, 0, R, omen ? 1 : hoop ? 2 : 0, f.seed); f.em -= dt; if (f.em <= 0) { f.em = (underBoss(x, y, R) ? .13 : .05) / CAP.much[lv]; const q = rnd() * TAU, w = hoop ? R * .93 : R * sqrt(rnd()) * .92, px = x + cos(q) * w, pz = y + sin(q) * w;
+  const omen = z.omen, hoop = !omen && f.own === 5, a = min(1, z.dur * 2.5, (f.age = (f.age || 0) + dt) * 5); quad(TY.field, x, .045, y, 0, R + .45, R + .45, p[0], a * (underBoss(x, y, R) ? .26 : .46), p[1], .3, 0, R, omen ? 1 : hoop ? 2 : 0, f.seed); f.em -= dt; if (f.em <= 0) { f.em = (underBoss(x, y, R) ? .13 : .05) / CAP.much[lv]; const q = rnd() * TAU, w = hoop ? R * .93 : R * sqrt(rnd()) * .92, px = x + cos(q) * w, pz = y + sin(q) * w;
     if (omen) { if (rnd() < .45) spawn(PT.star, px, .1, pz, 0, rr(.5, 1.1), 0, .9, .1, .02, p[2], p[0], .8, 1, 0, 0); } else { spawn(PT.flame, px, .12, pz, 0, rr(.5, 1.2), 0, rr(.35, .6), hoop ? .5 : .42, .2, p[0], p[1], .85, .5, -.4, .4); if (rnd() < .3) spawn(PT.glow, px, .2, pz, rr(-.3, .3), rr(1, 2), rr(-.3, .3), .8, .05, .01, p[2], p[0], 1, 1, 0, .4); } }
 }
 function drawDanger(room, dt) {
   drawWarnings(room, dt); drawOrder(room); drawGhosts(room); for (const z of room.zones) if (z.kind === 'safe') { const x = X(z.x), y = Z(z.y), R = z.r / U, a = min(1, z.dur * 4); quad(TY.glow, x, .06, y, 0, R * 1.15, R * 1.15, HEALC, .5 * a, HEAL2, .3); quad(TY.area, x, .065, y, 0, R + .2, R + .2, HEALC, a, HEAL2, .1, 0, R); quad(TY.beam, x, 0, y, 0, R * .8, 2.6, HEALC, .4 * a, HEAL2, .9, 0, 0, 0, 1, 1); }
 }
 // The order, printed where the player will look: on the lane, level with the hero when it first shows.
+let eye = null; const taken = [];
+// where a number may sit: inside the picture, off the panels at the top, the bottom and the left
+function clearSpot(x, z) { if (!eye) return true; V1.set(x, 0, z).project(eye); return abs(V1.x) < .88 && V1.y < .6 && V1.y > (abs(V1.x) < .52 ? -.36 : -.78) && !(V1.x < -.6 && V1.y > .3); }
+function placeNumber(z, f, room) {
+  const L = z.len / U, ca = cos(z.a), sa = sin(z.a), h = room.heroes[0], b = room.boss, hx = X(h.x), hz = Z(h.y); let best = 1e9, bx = 0, bz = 0; for (let q = 1; q <= L - 1; q += .6) { const x = X(z.x) + ca * q, y = Z(z.y) + sa * q; let c = abs(hyp(x - hx, y - hz) - 3.2); if (!clearSpot(x, y)) c += 60; for (const h2 of room.heroes) if (!h2.dead && abs(X(h2.x) - x) < 1.1 && y - Z(h2.y) < .7 && y - Z(h2.y) > -2) c += 3; if (b && !b.gone && abs(X(b.x) - x) < 2.2 && y - Z(b.y) < 1.4 && y - Z(b.y) > -3.6) c += 14; for (const t of taken) { const d = max(abs(t.tx - x), abs(t.tz - y) * .85); if (d < 2) c += 30 + (2 - d) * 20; } if (c < best) { best = c; bx = x; bz = y; } }
+  f.tx = bx; f.tz = bz; if (f.nx === undefined) { f.nx = bx; f.nz = bz; }
+}
 function drawOrder(room) {
-  let next = 99; for (const z of room.zones) if (z.foe && z.n && z.t > 0 && z.t < next) next = z.t;
-  for (const z of room.zones) { if (!z.foe || !z.n || z.shape !== 'l' || !(z.t > 0) || z.n > 9) continue; const f = meet(z), L = z.len / U, ca = cos(z.a), sa = sin(z.a); if (f.nx === undefined) { const h = room.heroes[0], q = z.kind === 'ray' ? L * .5 : clamp((X(h.x) - X(z.x)) * ca + (Z(h.y) - Z(z.y)) * sa + (abs(sa) > .7 ? (h.y < 480 ? 2.6 : -2.6) : (h.x < 600 ? 1 : -1) * (3 + (z.n >> 1) % 2 * 2) * (ca < 0 ? -1 : 1)), 1.4, max(1.4, L - 1.4)); f.nx = X(z.x) + ca * q; f.nz = Z(z.y) + sa * q; }
-    const soon = z.t < next + .02; f.nk = min(1, (f.nk || 0) + (soon ? .12 : 0)); const pop = soon ? 1 + .3 * (1 - f.nk) : .84, s = (z.kind === 'ray' ? .8 : 1.05) * pop; quad(TY.numeral, f.nx, .075, f.nz, 0, s, s * 1.22, soon ? WHITE : C1.sand, min(1, (f.w - z.t) * 8) * (soon ? 1 : .62), HOT, 0, 0, z.n); }
+  let n1 = 99, n2 = 99; taken.length = 0; for (const z of room.zones) if (z.foe && z.n && z.shape === 'l' && z.t > 0) { if (z.t < n1) { n2 = n1; n1 = z.t; } else if (z.t < n2) n2 = z.t; if (z._fx && z._fx.tx !== undefined) taken.push(z._fx); }
+  for (const z of room.zones) { if (!z.foe || !z.n || z.shape !== 'l' || !(z.t > 0) || z.n > 9) continue; const f = meet(z); if (f.tx === undefined || (f.chk = (f.chk || 0) + 1) % 20 === 0 && !clearSpot(f.tx, f.tz)) { const i = taken.indexOf(f); if (i >= 0) taken.splice(i, 1); placeNumber(z, f, room); taken.push(f); } f.nx += (f.tx - f.nx) * .16; f.nz += (f.tz - f.nz) * .16;
+    const first = z.t <= n1 + .01, near = first || z.t <= n2 + .01; f.nk = min(1, (f.nk || 0) + (first ? .12 : 0)); const s = (z.kind === 'ray' ? .8 : .98) * (first ? 1.06 + .3 * (1 - f.nk) : near ? .92 : .72); quad(TY.numeral, f.nx, .075, f.nz, 0, s, s * 1.22, near ? WHITE : C1.sand, min(1, (f.w - z.t) * 8) * (first ? 1 : near ? .86 : .34), HOT, 0, 0, z.n); }
 }
 const covers = (z, x, y) => { if (z.safe) return !z.safe.some(p => hyp(x - p.x, y - p.y) < p.r); if (z.shape === 'l') { const c = cos(z.a), s = sin(z.a), u = (x - z.x) * c + (y - z.y) * s, v = abs((y - z.y) * c - (x - z.x) * s); return u > -10 && u < z.len && v < z.w / 2 + 11; } return z.shape !== 'ring' && hyp(x - z.x, y - z.y) < z.r + 9; };
 // What hits a reflection hurts its hero: both stand in the same glass ring, and yours is tied to you. The tie turns hot when the reflection stands in danger.
@@ -332,10 +343,11 @@ function drawShots(room, dt) {
       // the danger colour sits under every enemy shot at the size that really hits
       const R = r + .1; quad(TY.circle, x, .05, y, 0, R + .5, R + .5, HOT, .8, HOT, 0, 1, R, 0, seed); const L = clamp(v / 420, .45, 1.3); quad(TY.trail, x - ca * L * .8, .45, y - sa * L * .8, a, L, .15 + r * .55, LEAD, .85, HOT, .85, 0, 0, 0, seed); if (lv) quad(TY.glow, x, .45, y, 0, .42 + r, .42 + r, HOT, .55, HOT, 1, 0, 0, 0, 0, 2, -.1);
       if (k === 'spark') { dot(PT.glow, x, .45, y, .36, LEAD, 1, 1); dot(PT.star, x, .45, y, .42, WHITE, .9, 1, now * 6 + seed); } else if (k === 'hook') { const fx = s.drag ? s.drag.x : s._x, fy = s.drag ? s.drag.y : s._y, dx = s.x - fx, dy = s.y - fy, D = hyp(dx, dy) / U; quad(TY.chain, X((s.x + fx) / 2), .48, Z((s.y + fy) / 2), Math.atan2(dy, dx), D / 2, .1, C2.steel, 1, C2.iron, 0); put('hook', 1, x, .44, y, 0, ry, 0, 1.15); } else if (k === 'bigball') { s._d = (s._d || 0) + v * dt / U; put('bigball', 1, x, .44, y, s._d / .42, ry, 0, 1.05); } else if (k === 'shard') put('shard', 1, x, .45, y, 0, ry, now * 9, 1.1); else if (k === 'note') put('note', 1, x, .45 + sin(now * 7 + seed) * .12, y, 0, sin(now * 4 + seed) * .5, .1, 1.1); else if (k === 'cork') put('cork', 1, x, .45, y, 0, ry, now * 6, 1.15); else put(window.Models.names.includes(k) ? k : 'pin', 1, x, .45, y, now * 13 + seed, ry, 0, 1.15); continue; }
-    const id = s.h ? IDS.indexOf(s.h.id) : 4, p = PAL[id] || PAL[1], k = s.kind, big = s.q && s.q.big; const L = (k === 'knife' ? 1 : .7) * (.3 + .7 * far); 
+    mute = s.h ? loud(s.h.i) : 1; const id = s.h ? IDS.indexOf(s.h.id) : 4, p = PAL[id] || PAL[1], k = s.kind, big = s.q && s.q.big; const L = (k === 'knife' ? 1 : .7) * (.3 + .7 * far); 
     if (k === 'whip') { quad(TY.slash, x - ca * .5, .8, y - sa * .5, a, .85, .85, p[0], .9, p[1], .7, .45, .55, 2, seed); quad(TY.trail, x - ca * .6, .78, y - sa * .6, a, .7, .1, p[0], .7, p[1], .7); continue; }
     quad(TY.trail, x - ca * L * .85, .78, y - sa * L * .85, a, L, big ? .15 : k === 'knife' ? .13 : .16, big ? GOLD : k === 'ball' ? TOYS[floor(seed * 7) % 5] : p[0], big ? 1 : .85, p[1], .7, 0, 0, 1, seed);
     if (k === 'knife') put('knife', 0, x, .78, y, 0, ry, now * 14 + seed, big ? 1.5 : 1.2); else if (k === 'card') put('card', 0, x, .78, y, 0, now * 16 + seed, 0, 1.1); else if (k === 'ember') { dot(PT.glow, x, .78, y, .3, p[0], 1, 1); dot(PT.flame, x, .72, y, .26, p[2], 1, .8); if (rnd() < dt * 24 * much) spawn(PT.glow, x, .78, y, 0, .6, 0, .4, .07, .01, p[0], p[1], 1, 1, 0, 0); } else put('ball', 0, x, .78, y, now * 11 + seed, ry, 0, 1.1); }
+  mute = 1;
 }
 const C2 = { steel: C('#e4eef2', 1.1), iron: C('#4a3a38') };
 
@@ -348,9 +360,9 @@ function auras(room, dt) {
     if (h.rage > 0 && rnd() < dt * 14 * much) spawn(PT.streak, x + rr(-.5, .5), .2, y + rr(-.4, .4), 0, rr(3, 5), 0, .3, .035, .01, GOLD, p[0], .8, 1, 0, 0);
     if (h.stun > 0) stars(x, 2.25 * g, y, .45);
     if (h.dash > 0) { const a = h.da, d = .9; quad(TY.trail, x - cos(a) * d, .7, y - sin(a) * d, a, 1.3, .5, p[0], .55, p[1], .6, 0, 0, 1, h.i); if (rnd() < dt * 60 * much) smoke(x, .1, y, 1, DUST, .4, .5, .4, .45); }
-    if (h.spin) { const s = h.spin, n = min(s.n, 16), R = s.r / U * .88, k = min(1, s.left * 3, (s.dur0 = (s.dur0 || 0) + dt) * 4), RR = R * k, big = 1.5; quad(TY.wave, x, .72, y, 0, RR * 1.12, RR * 1.12, p[0], .28 * k, p[1], .6, .3, .2, .7, 1); const arc = TAU / n; for (let i = 0; i < n; i++) { const a = s.a * 1.35 + i * arc, cx = cos(a), sx = sin(a); put('knife', 0, x + cx * RR, .8, y + sx * RR, 0, PI / 2 - (a + PI / 2), PI / 2, big); } quad(TY.spiral, x, .78, y, s.a, RR * 1.15, RR * 1.15, p[0], .16 * k, p[1], .8, 0, 0, 0, 5); if (rnd() < dt * 18 * much) { const a = rnd() * TAU; spawn(PT.star, x + cos(a) * RR, .8, y + sin(a) * RR, 0, 0, 0, .22, .16, .02, p[2], p[0], .9, 1, 0, 0); } }
+    mute = loud(h.i); if (h.spin) { const s = h.spin, n = min(s.n, 16), R = s.r / U * .88, k = min(1, s.left * 3, (s.dur0 = (s.dur0 || 0) + dt) * 4), RR = R * k, big = 1.5; quad(TY.wave, x, .72, y, 0, RR * 1.12, RR * 1.12, p[0], .28 * k, p[1], .6, .3, .2, .7, 1); const arc = TAU / n; for (let i = 0; i < n; i++) { const a = s.a * 1.35 + i * arc, cx = cos(a), sx = sin(a); put('knife', 0, x + cx * RR, .8, y + sx * RR, 0, PI / 2 - (a + PI / 2), PI / 2, big); } quad(TY.spiral, x, .78, y, s.a, RR * 1.15, RR * 1.15, p[0], .16 * k, p[1], .8, 0, 0, 0, 5); if (rnd() < dt * 18 * much) { const a = rnd() * TAU; spawn(PT.star, x + cos(a) * RR, .8, y + sin(a) * RR, 0, 0, 0, .22, .16, .02, p[2], p[0], .9, 1, 0, 0); } }
     if (h.crit > 0) quad(TY.wave, x, .06, y, 0, .75, .75, GOLD, .4, p[1], .5, .3, .16, .2, 3);
-    if (h.hp < h.max * .25 && h.i < room.run.humans && !calm) quad(TY.wave, x, .06, y, 0, .85, .85, HUR, .25 + .2 * sin(now * 7), HUR, .4, .2, .25, 0, 1); }
+    if (h.hp < h.max * .25 && h.i < room.run.humans && !calm) quad(TY.wave, x, .06, y, 0, .85, .85, HUR, .25 + .2 * sin(now * 7), HUR, .4, .2, .25, 0, 1); mute = 1; }
   for (const f of room.foes) { if (f.gone || f.born > .2 && !f.boss) continue; const x = X(f.x), y = Z(f.y), r = (f.r || 18) / U, tall = f.prop ? .8 : max(1.5, r * 3.6);
     if (f.fuse > 0) { const R = f.F.size / U; quad(TY.circle, x, .055, y, 0, R + .7, R + .7, HOT, 1, HOT, 0, 1 - f.fuse / .55, R, 0, 1); }
     if (f.s === 2 && f.F && f.F.how === 'dive') { const a = f.a; quad(TY.trail, x - cos(a) * 1.2, .5, y - sin(a) * 1.2, a, 1.7, .55, LEAD, .8, HOT, .8, 0, 0, 0, 2); if (rnd() < dt * 40 * much) smoke(x, .1, y, 1, DUST, .5, .6, .5, .6); }
@@ -378,7 +390,7 @@ const SHOW = { // the six showstoppers
   bruno(x, z, p) { beam(x, z, 2.4, 11, p[0], p[1], 1.1, .8); flare(x, 1.4, z, 2.4, p[2], p[1], .22, .8); crack(x, z, 5.6, p[0], 6); show(TY.burst, 1.1, { x, y: .06, z, s0: 5.4, c: p[0], c2: p[1], a: .55, d1: 9, spin: .5, add: .5 }); for (let i = 0; i < 3; i++) at(i * .16, () => { wave(x, z, 4.9, p[0], p[1], .5, .95, .4, .9); dustRing(x, z, 3.2, 20); }); chunks(x, .2, z, 34, WOOD, 9, .14); embers(x, .2, z, 26, p[2], p[1], 2.4, 5, 1.3); light(x, 2.6, z, p[0], 150, .9); },
   pilar(x, z, p, h) { flare(x, 1, z, 2, p[2], p[1], .2, .8); show(TY.burst, 2.7, { at: h, x, y: .06, z, s0: 3.6, c: p[0], c2: p[1], a: .42, d1: 9, spin: 2.6, add: .4, hold: .75 }); show(-4, 2.7, { at: h, x, z, s0: 2.1, layer: 2 }); wave(x, z, 6, p[0], p[1], .5, .9, .14, .2); for (let i = 0; i < 16; i++) at(i * .16, () => { const q = h || { x: x * U + 600, y: z * U + 430, a: 0 }; show(TY.slash, .3, { at: q, x, z, y: .9 + (i % 3) * .3, rot: rnd() * TAU, tilt: rr(-.5, .5), s0: 1.2, s1: 2.6, c: p[0], c2: p[1], a: .8, d1: .72, d2: 4.6, own: 1 }); sparks(X(q.x), 1, Z(q.y), 7, p[2], p[1], 9, .04); }); light(x, 2, z, p[0], 90, .8); },
   cinder(x, z, p) { show(TY.spiral, 1.7, { x, y: .07, z, s0: 2, s1: 7, c: p[0], c2: p[1], a: .85, spin: 1.5, add: .8, hold: .6 }); beam(x, z, 1.5, 9, p[2], p[0], 1.5, .85); for (let i = 0; i < 14; i++) at(i * .1, k => { const a = k * .9, r = .7 + k * .06, y = .3 + k * .32; flames(x + cos(a) * r, y, z + sin(a) * r, 4, p[0], p[1], .3, .85, 2, .5); }, i); embers(x, .3, z, 40, p[2], p[0], 2, 6, 1.6); light(x, 2.6, z, p[0], 60, 1.5); },
-  odessa(x, z, p) { show(TY.sigil, 1.9, { x, y: .07, z, s0: 8.4, c: p[0], c2: p[1], a: .42, spin: .55, add: .55, hold: .3 }); show(-3, 1.3, { x, z, s0: 1.25, layer: 2 }); at(.55, () => { wave(x, z, 8.6, p[0], p[1], .7, .8, .3, .3); flare(x, 1.2, z, 4, p[2], p[0], .3); light(x, 3, z, p[0], 140, .9); twinkle(x, .4, z, 40, p[2], 7, 1.8, .24, 1.3); beam(x, z, 2, 10, p[2], p[0], .8, .7); }); },
+  odessa(x, z, p) { show(TY.sigil, 1.9, { x, y: .07, z, s0: 6.6, c: p[0], c2: p[1], a: .34, spin: .55, add: .55, hold: .3 }); show(-3, 1.1, { x, z, s0: mute < 1 ? .45 : .6, layer: 2 }); at(.55, () => { wave(x, z, 8.6, p[0], p[1], .7, .8, .3, .3); flare(x, 1.2, z, 4, p[2], p[0], .3); light(x, 3, z, p[0], 140, .9); twinkle(x, .4, z, 40, p[2], 7, 1.8, .24, 1.3); beam(x, z, 2, 10, p[2], p[0], .8, .7); }); },
   tango(x, z, p) { show(TY.burst, 1.5, { x, y: .06, z, s0: 7, c: p[0], c2: p[1], a: .3, d1: 10, spin: -1.3, add: .3, hold: .5 }); flare(x, 1.2, z, 2.6, WHITE, p[0], .25); for (let i = 0; i < 6; i++) at(i * .16, k => { paper(x, 1.2, z, 22, 7, 10, TOYS, 2.4, .1); wave(x, z, 2.4 + k * .7, TOYS[k], p[1], .45, .75, .22, .2); flare(x, 1.8, z, 1.5, TOYS[k], TOYS[k], .2); }, i); light(x, 2.4, z, p[0], 80, .9); },
   mara(x, z, p) { for (let i = 0; i < 4; i++) wave(x, z, 6.2, i % 2 ? p[2] : p[0], p[1], .7, .85 - i * .12, .16, .25, i * .1); for (let i = 0; i < 3; i++) show(TY.claws, .75, { x: x + (i - 1) * 2.7, y: .5, z: z - .8 + abs(i - 1) * .7, rot: 1.15 + (i - 1) * .35, s0: 1.7, s1: 2.3, asp: .8, c: p[2], c2: p[1], a: 1, wait: .1 + i * .1, add: .6, layer: 1 }); scorch(x, z, 3.2, p[0], 4, .6); dustRing(x, z, 4.6, 28); flare(x, 1.2, z, 3, p[2], p[1], .25); light(x, 2.4, z, p[0], 110, .8); },
 };
@@ -427,7 +439,8 @@ const EV = {
   bang(r, x, y) { const wx = X(x) + 1.4, wz = Z(y); flare(wx, 1.2, wz, 2.2, WHITE, GOLD, .22); smoke(wx, 1, wz, 14, DUST, .9, 3.4, .7, 1.1); sparks(wx, 1, wz, 22, WHITE, GOLD, 11, .05, 0, 1.2); light(wx, 1.6, wz, GOLD, 80, .3); }, land(r, x, y, n) { if (r.S.obj !== 'cannon') return; dustRing(X(x), Z(y), 1.4, 16); wave(X(x), Z(y), 1.8, n > 1 ? GOLD : DUST, DUST, .4); if (n > 0) paper(X(x), .6, Z(y), n * 14, 5, 7); },
 };
 C3.drum = C('#c8402a'); C3.smad = C('#4a1a14');
-function events(list, room) { cur = room; hits = 0; crowd = 0; for (const e of list) if (e[0] === 'dmg') crowd++; for (const e of list) { const f = EV[e[0]]; if (f) f(room, e[1], e[2], e[3], e[4], e[5], e[6], e[7]); } }
+const WHO = { dmg: 4, hit: 3, cast: 3, cone: 6, boom: 4, rush: 5, hop: 5, dash: 3, perfect: 3, ult: 3, up: 3 }; // where each event keeps its hero
+function events(list, room) { cur = room; hits = 0; crowd = 0; for (const e of list) if (e[0] === 'dmg') crowd++; for (const e of list) { const f = EV[e[0]]; if (!f) continue; const w = WHO[e[0]], i = w ? e[w] : -1; friend = i >= 0; mute = friend ? loud(i) : 1; f(room, e[1], e[2], e[3], e[4], e[5], e[6], e[7]); mute = 1; friend = false; } }
 
 /* ================= aiming and clicks ================= */
 let aim = null; 
@@ -488,8 +501,8 @@ function idle(dt, camera) {
   update(null, dt, camera); if (fall > 0) { fall -= dt; let n = min(dt, .1) * (calm ? 14 : 60) * CAP.much[lv] * min(1, fall); n = floor(n) + (rnd() < n % 1 ? 1 : 0); for (; n > 0; n--) { const c = one(TOYS); spawn(PT.paper, rr(-7, 7), rr(6, 8), rr(-3, 4), rr(-.6, .6), rr(-.8, 0), rr(-.3, .3), rr(4.5, 6), rr(.08, .13), .09, c, c, 1, 0, 2.6, 1.7); } }
 }
 function update(room, dt, camera) {
-  if (!root) return; if (room !== room0) { if (room0) clear(); room0 = room; if (room) { prev = room; lastStop = room.run ? room.run.stop : 0; } } cur = room; dt = min(dt, .1); now += dt; frame++;
-  for (let i = 0; i < cues.length; i++) { const c = cues[i]; c.t -= dt; if (c.t <= 0) { cues.splice(i--, 1); c.fn(c.i); } }
+  if (!root) return; if (room !== room0) { if (room0) clear(); room0 = room; if (room) { prev = room; lastStop = room.run ? room.run.stop : 0; } } cur = room; eye = camera || eye; dt = min(dt, .1); now += dt; frame++;
+  for (let i = 0; i < cues.length; i++) { const c = cues[i]; c.t -= dt; if (c.t <= 0) { cues.splice(i--, 1); mute = c.m; friend = c.f; c.fn(c.i); mute = 1; friend = false; } }
   for (const q of timed) if (q.on) { q.age += dt; if (q.age >= q.T) q.on = 0; } simulate(dt); for (const l of lights) { if (l.k > 0) l.k = max(0, l.k - dt / l.T); l.L.intensity = l.pw * l.k * l.k; }
   quads.n = 0; const full = CAP.quads[lv]; qLimit = full - RESERVE; drawTimed(-1); if (room) { drawZones(room, dt); } drawTimed(0); if (room) { drawAim(room); qLimit = full - 30; drawDanger(room, dt); qLimit = full; drawShots(room, dt); auras(room, dt); drawObjectsTimed(); }
   drawTimed(1); for (let i = seen.length; i--;) { const f = seen[i]; if (f.f !== frame) { seen[i] = seen[seen.length - 1]; seen.pop(); if (f.t < .06 && !(f.z.dur > .1)) landed(f); } } flush(quads); writeParts(); flushObjects();
