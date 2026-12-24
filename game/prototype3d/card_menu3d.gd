@@ -134,6 +134,9 @@ func add_button(text: String, action: Callable) -> Button:
 	button.add_theme_font_size_override("font_size", 22)
 	button.pressed.connect(action)
 	_buttons.add_child(button)
+	# Menus with only buttons (like the gate) still work from the keyboard.
+	if _cards.is_empty() and _buttons.get_child_count() == 1:
+		button.call_deferred("grab_focus")
 	return button
 
 
