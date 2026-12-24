@@ -142,6 +142,7 @@ func test_run_data_is_consistent() -> void:
 			check(Corrupted3D.STATS.has(kind), "enemy %s has stats" % kind)
 	# Walk a whole run's doors: never stuck, store before each boss, then a win.
 	Run3D.start("santelmo", "kaguluhan")
+	Run3D.rng.seed = 4242 # the same door rolls every time
 	var steps := 0
 	while steps < 40:
 		var doors := Run3D.make_doors()

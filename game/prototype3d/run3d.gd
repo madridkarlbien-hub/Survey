@@ -271,7 +271,7 @@ static func make_doors() -> Array:
 		elif roll < 0.68 and not used.has("chaos"):
 			door["reward"] = "chaos"
 			door["twist"] = random_twist()
-		elif roll < 0.74 and not used.has("store") and next_room < Data3D.ROOMS_PER_ACT - 2:
+		elif roll < 0.74 and not used.has("store") and room_kind != "store" and next_room < Data3D.ROOMS_PER_ACT - 2:
 			door["kind"] = "store"
 			door["reward"] = "store"
 		else:

@@ -317,3 +317,15 @@ func test_stuck_foe_and_boss_rise_near_the_hero() -> void:
 			boss.global_position = room.hero.global_position + Vector3(14, 0, 0)
 		moved += room.world.regroup([boss], room.hero.global_position, 1.0 / 60.0)
 	check_eq(moved, 1, "a boss stuck 14 m away rises near the hero")
+
+
+func test_never_two_stores_in_a_row() -> void:
+	# A store room used to roll another random store door for the next room.
+	for s in 400:
+		Run3D.start("santelmo", "")
+		Run3D.rng.seed = s
+		Run3D.room = s % (Data3D.ROOMS_PER_ACT - 1)
+		Run3D.room_kind = "store"
+		for d in Run3D.make_doors():
+			check(d["kind"] != "store", "no store right after a store (seed %d, room %d)" % [s, Run3D.room])
+	Run3D.end()
