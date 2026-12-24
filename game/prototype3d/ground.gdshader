@@ -27,6 +27,17 @@ uniform vec4 stream_a = vec4(0.0, 0.0, 2.0, 0.12); // offset, tilt, amp, freq
 uniform vec2 stream_b = vec2(0.0, 1.5); // phase, half width
 uniform vec4 pools[12];
 uniform int pool_count = 0;
+// Painterly variation: moss beds, dark loam, leaf litter and tiny flowers.
+uniform vec4 moss : source_color = vec4(0.22, 0.33, 0.14, 1.0);
+uniform vec4 litter : source_color = vec4(0.27, 0.19, 0.12, 1.0);
+uniform vec4 loam : source_color = vec4(0.07, 0.1, 0.08, 1.0);
+uniform vec4 flower : source_color = vec4(1.0, 0.82, 0.55, 1.0);
+// Tree canopies (x, z, radius): soft dappled moon-shade instead of a hard
+// shadow blob. Landmarks (x, z, radius): mossy, petal-strewn ground around them.
+uniform vec4 canopies[8];
+uniform int canopy_count = 0;
+uniform vec4 marks[8];
+uniform int mark_count = 0;
 
 varying vec3 world_pos;
 
@@ -61,13 +72,23 @@ void fragment() {
 	// Brush strokes: noise stretched along a diagonal.
 	vec2 stroke = vec2(p.x * 0.8 + p.y * 0.6, p.y * 2.2 - p.x * 0.4);
 	float big = fbm(p * 0.12);
-	float brush = fbm(stroke * 0.9);
+	float brush = fbm(stroke * 0.45) * 0.7 + fbm(stroke * 1.3) * 0.3;
+	// Big painted patches: dark loam hollows, emerald grass, sunny moss beds.
+	float patch = fbm(p * 0.06 + 31.0);
+	float patch2 = fbm(p * 0.21 - 5.0);
 	vec3 col = mix(grass_a.rgb, grass_b.rgb, smoothstep(0.35, 0.7, big * 0.7 + brush * 0.5));
-	col = mix(col, dirt.rgb, smoothstep(0.62, 0.72, fbm(p * 0.09 + 7.0)) * 0.8);
+	col = mix(col, loam.rgb, smoothstep(0.58, 0.75, patch) * 0.65);
+	col = mix(col, moss.rgb * (0.85 + brush * 0.3), smoothstep(0.55, 0.72, 1.0 - patch + (patch2 - 0.5) * 0.5) * 0.55);
+	col = mix(col, dirt.rgb, smoothstep(0.62, 0.72, fbm(p * 0.09 + 7.0)) * 0.7);
+	// Leaf litter: little warm flecks, thicker in some places.
+	vec2 cell = floor(p * 1.7);
+	float fleck = hash(cell);
+	float litter_zone = smoothstep(0.4, 0.7, fbm(p * 0.14 + 17.0));
+	vec2 lp = fract(p * 1.7) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 5.3)) - 0.5) * 0.4;
+	lp = vec2(lp.x * 0.8 + lp.y * 0.6, lp.y * 0.8 - lp.x * 0.6) * vec2(1.0, 2.0);
+	float leafy = step(1.0 - 0.55 * litter_zone * litter_zone, fleck + 0.001) * smoothstep(0.3, 0.18, length(lp));
+	col = mix(col, litter.rgb * (0.75 + hash(cell + 7.0) * 0.5), leafy * 0.6 * litter_zone);
 	col *= 0.9 + brush * 0.2;
-	// Stony ground (moonlit rocks) and mud (the bog).
-	col = mix(col, mix(stone.rgb, stone_dark.rgb, brush) * 0.8, rocky * smoothstep(0.45, 0.6, fbm(p * 0.18 + 3.0)));
-	col = mix(col, mud.rgb * (0.85 + brush * 0.3), muddy * smoothstep(0.4, 0.65, fbm(p * 0.15 + 11.0)));
 	// Past the edge of the clearing: darker forest floor.
 	float edge = length(p);
 	col *= mix(1.0, 0.6, smoothstep(arena_radius - 0.5, arena_radius + 6.0, edge + (brush - 0.5) * 2.0));
@@ -77,7 +98,34 @@ void fragment() {
 		float wob = (fbm(p * 0.7) - 0.5) * 0.9;
 		float on_path = smoothstep(1.5, 0.9, abs(p.x - px) + wob);
 		on_path *= smoothstep(path_z.x - 1.0, path_z.x + 1.0, p.y) * smoothstep(path_z.y + 1.5, path_z.y - 1.5, p.y);
-		col = mix(col, trail.rgb * (0.8 + brush * 0.35), on_path * 0.8);
+		float d_path = abs(p.x - px) + wob;
+		float rim_band = smoothstep(1.9, 1.45, d_path) * smoothstep(0.95, 1.35, d_path);
+		col = mix(col, loam.rgb, rim_band * 0.45 * smoothstep(path_z.x - 1.0, path_z.x + 1.0, p.y) * smoothstep(path_z.y + 1.5, path_z.y - 1.5, p.y));
+		vec3 tc = trail.rgb * (0.8 + brush * 0.35);
+		vec2 pc = floor(p * 2.3);
+		float pebble = step(0.9, hash(pc + 11.0)) * smoothstep(0.32, 0.18, length(fract(p * 2.3) - 0.5));
+		tc = mix(tc, trail.rgb * 1.45, pebble * 0.6);
+		col = mix(col, tc, on_path * 0.85);
+	}
+	// Around landmarks: a mossy halo with fallen petals.
+	for (int i = 0; i < mark_count; i++) {
+		float dm = length(p - marks[i].xy) / max(marks[i].z, 0.1);
+		float halo = smoothstep(1.0, 0.55, dm + (brush - 0.5) * 0.3);
+		col = mix(col, mix(moss.rgb, loam.rgb, 0.35) * (0.9 + brush * 0.25), halo * 0.4);
+		vec2 fc = floor(p * 4.0);
+		float petal = step(0.86, hash(fc + float(i) * 13.0)) * smoothstep(0.25, 0.12, length(fract(p * 4.0) - 0.5));
+		col = mix(col, flower.rgb * 0.7, petal * halo * 0.7);
+	}
+	// Canopy shade: soft, broken by moonlit gaps.
+	float shade = 0.0;
+	float wobble = (big - 0.5) * 0.7;
+	for (int i = 0; i < canopy_count; i++) {
+		float dc = length(p - canopies[i].xy) / max(canopies[i].z, 0.1);
+		shade = max(shade, smoothstep(1.0, 0.45, dc + wobble * 0.5));
+	}
+	if (shade > 0.0) {
+		float dapple = smoothstep(0.42, 0.62, fbm(p * 0.75 + vec2(TIME * 0.03, 0.0)));
+		col *= 1.0 - shade * (0.38 - dapple * 0.28);
 	}
 	vec3 glint = vec3(0.0);
 	// Water: the stream and the bog pools, with muddy banks and moon glints.
