@@ -305,15 +305,19 @@ func _open_heroes() -> void:
 		var open := Meta3D.hero_unlocked(id)
 		var tag := "%d HP" % int(h["hp"])
 		var body: String = h["blurb"]
+		if Data3D.HEROES.size() > 5: # small cards: the attack line and the special's name
+			body = "%s\nSpecial: %s." % [body.get_slice("\n", 0), h["special_name"]]
 		if id == Meta3D.chosen_hero():
 			tag += "  -  chosen"
 		if not open:
 			var price := int(Meta3D.HERO_COSTS[id])
 			tag = "Unlock: %d Diwa" % price
-			body = "Awaken with Diwa.\n" + body
+			if Data3D.HEROES.size() <= 5:
+				body = "Awaken with Diwa.\n" + body
 		cards.append({"id": id, "title": h["name"], "tag": tag, "body": body, "icon": h["icon"], "color": h["color"],
 			"tier": 1 if id == Meta3D.chosen_hero() else 0, "locked": not open and SaveData.diwa < int(Meta3D.HERO_COSTS.get(id, 0))})
 	menu.open("Altar ng mga Bayani", "Choose who descends tonight. You have %d Diwa." % SaveData.diwa, cards, _on_hero_pick, true)
+	_fit_cards(330.0)
 	menu.add_button("Done", _close_menu)
 
 
@@ -408,12 +412,12 @@ func start_run() -> void:
 
 
 ## Six cards are too wide for the screen at the menu's size: shrink them.
-func _fit_cards() -> void:
+func _fit_cards(height := 290.0) -> void:
 	if menu._cards.size() <= 5:
 		return
 	for pair in menu._cards:
 		var card: ChoiceCard = pair[0]
-		card.card_size = Vector2(178, 290)
+		card.card_size = Vector2(178, height)
 		card.custom_minimum_size = card.card_size
 		card.pivot_offset = card.card_size / 2.0
 
@@ -846,6 +850,7 @@ func _build_hero_figures() -> void:
 		add_child(figure)
 		var tint: Color = h["color"].lerp(Color.WHITE, 0.55) if open else Color(0.42, 0.4, 0.52)
 		Look3D.apply(figure, tint, h["color"] if open else Color(0.55, 0.5, 0.75), 0.035)
+		HeroKits3D.dress(id, figure, true)
 		var anims := figure.find_children("*", "AnimationPlayer", true, false)
 		if not anims.is_empty():
 			var player := anims[0] as AnimationPlayer

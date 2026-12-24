@@ -232,6 +232,14 @@ const ENDINGS := [
 
 ## Talaan lore: this game's telling of each entry (1-3 sentences).
 const CODEX_LORE := {
+	"heroes": {
+		"tikbalang": "A tall horse-headed trickster of the forest edges who leads travellers astray in many Tagalog tellings. Here he turns that wild strength against the curse.",
+		"santelmo": "The floating fire seen over fields and seas, named after Saint Elmo's fire; some say it is a wandering soul. Here it burns the dark from within.",
+		"sigbin": "A shadowy Visayan creature that walks backwards with its head between its legs, said to drink from shadows. In this game it hunts the corruption instead.",
+		"kapre": "A giant tree-dweller who smokes a huge cigar in the balete and acacia trees. Here the gentle giant rises from his branches to fight.",
+		"diwata": "Spirits of nature in many Visayan and Mindanao traditions, guardians of forests and mountains. This Diwata wakes the flowers to bind and heal.",
+		"aswang": "A feared shapeshifter of the Visayas, told in many forms. This game imagines one who turns the hunger of the curse back on itself.",
+	},
 	"weapons": {
 		"balisong": "The folding balisong is tied in popular memory to Batangas, where smiths still make it. Here, a ring of them circles you like loyal fireflies.",
 		"kidlat": "Kidlat means lightning. Tagalog tellings give the storm to Anitun Tabu; here she lends a spark to anyone brave enough to hold it.",

@@ -26,6 +26,7 @@ var special_meter := 0.0
 var special_rate := 1.0
 var damage_taken := 1.0
 var body_scale := 1.0
+var form_left := 0.0 # seconds left in a shapeshift (Aswang's Lobo), see HeroKits3D
 
 var _attack_left := 0.8
 var _attack_count := 0
@@ -45,10 +46,11 @@ func _ready() -> void:
 	data = Data3D.HEROES[Run3D.hero_id]
 	recalc(true)
 	var scene: PackedScene = load("res://prototype3d/models/%s.glb" % data["model"])
-	build_model(scene, body_scale, Color(1.0, 0.97, 0.92), Color(1.0, 0.82, 0.55))
+	build_model(scene, body_scale, data.get("tint", Color(1.0, 0.97, 0.92)), data.get("rim", Color(1.0, 0.82, 0.55)))
+	HeroKits3D.dress(Run3D.hero_id, model)
 	_attach(data.get("weapon", ""), "handslot_r")
 	_attach(data.get("offhand", ""), "handslot_l")
-	if data["attack"] == "bolt":
+	if data["attack"] in ["bolt", "petal"]:
 		set_run_animation(&"Running_B")
 	arsenal = Arsenal3D.new()
 	arsenal.hero = self
@@ -114,6 +116,10 @@ func recalc(fresh := false) -> void:
 		"cleave":
 			attack_interval = 0.95
 			attack_damage = 19.0
+		_:
+			var kit := HeroKits3D.base_attack(data["attack"])
+			attack_interval = kit.x
+			attack_damage = kit.y
 	attack_damage += SaveData.bonus("attack_damage")
 	attack_interval *= pow(0.9, Run3D.plv("bilis"))
 
@@ -138,6 +144,7 @@ func _process(delta: float) -> void:
 	if dead:
 		return
 	var push := _process_body(delta)
+	HeroKits3D.tick(self, delta)
 	_hurt_safe = maxf(0.0, _hurt_safe - delta)
 	if regen > 0.0:
 		health = minf(max_health, health + regen * delta)
@@ -155,7 +162,7 @@ func _process(delta: float) -> void:
 			dash_charges += 1
 	if Input.is_action_just_pressed("dash") and not room.frozen:
 		try_dash(wanted)
-	var velocity := _move * speed
+	var velocity := _move * speed * HeroKits3D.move_mult(self)
 	if _dash_left > 0.0:
 		_dash_left -= delta
 		velocity = _dash_dir * 17.0
@@ -184,7 +191,7 @@ func _process(delta: float) -> void:
 			return
 	_attack_left -= delta
 	if _attack_left <= 0.0:
-		_attack_left = attack_interval
+		_attack_left = attack_interval / HeroKits3D.attack_haste(self)
 		_main_attack(1.0)
 
 
@@ -219,6 +226,8 @@ func aim(max_range: float) -> Vector3:
 
 func _main_attack(power: float) -> void:
 	_attack_count += 1
+	if HeroKits3D.handles_attack(data["attack"]):
+		HeroKits3D.main_attack(self, power)
 	match data["attack"]:
 		"slam":
 			play_attack(&"2H_Melee_Attack_Chop", 1.9)
@@ -264,6 +273,8 @@ func _run_later(what: Callable) -> void:
 
 func _start_special() -> void:
 	special_meter = 0.0
+	if HeroKits3D.handles_special(data["special"]):
+		HeroKits3D.start_special(self)
 	match data["special"]:
 		"stampede":
 			_special_left = 2.4
@@ -322,7 +333,7 @@ func hurt(amount: float, from: Vector3) -> void:
 	if arsenal.block_hit():
 		_hurt_safe = 0.5
 		return
-	amount *= damage_taken
+	amount *= damage_taken * HeroKits3D.damage_taken_mult(self)
 	health -= amount
 	Fx.play("hurt", 0.1)
 	_hurt_safe = 0.6
@@ -366,7 +377,7 @@ func heal(amount: float) -> void:
 
 
 func add_special(amount: float) -> void:
-	special_meter = minf(1.0, special_meter + amount * special_rate)
+	special_meter = minf(1.0, special_meter + amount * special_rate * HeroKits3D.charge_mult(self))
 
 
 func is_safe() -> bool:

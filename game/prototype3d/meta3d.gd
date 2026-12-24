@@ -39,7 +39,7 @@ const SHRINE := {
 }
 
 ## 3D heroes bought at the Altar of Heroes. Missing = free.
-const HERO_COSTS := {"santelmo": 60, "kapre": 120}
+const HERO_COSTS := {"santelmo": 60, "diwata": 90, "kapre": 120, "aswang": 150}
 
 ## Lagim: curses picked at the Pact before a run (after the first win).
 ## Each adds its heat; every heat point gives +HEAT_DIWA Diwa.
@@ -54,7 +54,7 @@ const LAGIM := {
 }
 
 ## Talaan categories, in display order: [key, title].
-const CODEX := [["weapons", "Weapons"], ["evolutions", "Evolutions"], ["boons", "Boons"],
+const CODEX := [["heroes", "Bayani"], ["weapons", "Weapons"], ["evolutions", "Evolutions"], ["boons", "Boons"],
 	["relics", "Anting-anting"], ["foes", "Foes"], ["bosses", "Bosses"], ["deities", "Gods"], ["words", "Salita"]]
 const BOSS_LORE := {
 	"kalansay": "Lord of the bone forest. Slams, charges, and calls rains of bone.",
@@ -226,6 +226,11 @@ static func diwa_mult() -> float:
 static func codex_entries(category: String) -> Array:
 	var out: Array = []
 	match category:
+		"heroes":
+			for id in Data3D.HEROES:
+				var h: Dictionary = Data3D.HEROES[id]
+				var lore: String = h.get("lore", "")
+				out.append({"id": id, "name": h["name"], "blurb": (lore + "\n" if lore != "" else "") + str(h["blurb"]).replace("\n", "  "), "icon": h["icon"], "color": h["color"]})
 		"weapons":
 			for id in Data3D.WEAPONS:
 				var w: Dictionary = Data3D.WEAPONS[id]
@@ -294,7 +299,7 @@ static func codex_count() -> Vector2i:
 ## Write down everything this run met: weapons, evolutions, boons, relics,
 ## foes and bosses. Returns how many entries were new. Saves.
 static func record_run() -> int:
-	var fresh := 0
+	var fresh := int(discover("heroes", Run3D.hero_id))
 	for id in Run3D.weapons:
 		fresh += int(discover("weapons", id))
 	for id in Run3D.evolved:

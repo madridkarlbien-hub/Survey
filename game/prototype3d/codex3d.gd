@@ -10,7 +10,7 @@ signal closed
 
 const COLS := 8
 const CELL := Vector2(128, 104)
-const TAB_W := 150.0
+const TAB_W := 136.0
 
 var _tab := 0
 var _sel := 0
