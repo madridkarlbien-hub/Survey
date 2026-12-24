@@ -188,7 +188,7 @@ func _handle_menu(room: Node) -> void:
 ## Move like a careful player.
 func _steer(room: Node, hero: Hero3D) -> void:
 	var at := hero.global_position
-	var melee: bool = hero.data["attack"] in ["slam", "slash", "cleave"]
+	var melee: bool = hero.data["attack"] in ["slam", "slash", "cleave", "claw"]
 	var push := Vector3.ZERO
 	var danger := false
 	var nearest: Corrupted3D = null

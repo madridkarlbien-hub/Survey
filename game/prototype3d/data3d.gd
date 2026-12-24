@@ -30,6 +30,21 @@ const HEROES := {
 		"color": Color(0.55, 0.85, 0.45),
 		"blurb": "Wide sword cleaves and a sturdy body.\nSpecial: Lindol, an earthquake that stuns.",
 	},
+	# Newer kits live in hero_kits3d.gd (HeroKits3D).
+	"diwata": {
+		"name": "Diwata", "model": "Rogue", "weapon": "", "hand": "r",
+		"attack": "petal", "special": "grove", "special_name": "Halamanan", "hp": 100.0, "speed": 6.7, "icon": "flower",
+		"color": Color(1.0, 0.62, 0.86), "tint": Color(0.86, 1.0, 0.9), "rim": Color(1.0, 0.7, 0.9),
+		"blurb": "Homing petals that never miss.\nSpecial: Halamanan, a grove that roots foes and heals you inside.",
+		"lore": "A spirit of the forest. She guards the old trees and the creatures who live among them.",
+	},
+	"aswang": {
+		"name": "Aswang", "model": "Barbarian", "weapon": "", "hand": "r",
+		"attack": "claw", "special": "lobo", "special_name": "Anyong Lobo", "hp": 95.0, "speed": 7.0, "icon": "claw",
+		"color": Color(0.95, 0.3, 0.35), "tint": Color(0.98, 0.88, 0.82), "rim": Color(1.0, 0.45, 0.4),
+		"blurb": "Fast claws in close. Every foe torn heals you.\nSpecial: Anyong Lobo, a huge wolf form that hits harder.",
+		"lore": "A shapeshifter of the night, feared in every barrio. This one hunts the Corrupted instead.",
+	},
 }
 
 ## Auto weapons: picked from level-up cards, then levelled up to 5.

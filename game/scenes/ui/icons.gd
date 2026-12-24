@@ -240,6 +240,31 @@ static func draw(canvas: CanvasItem, icon: String, c: Vector2, s: float, color: 
 			arch.append(c + Vector2(s * 0.7, s * 0.9))
 			arch.append(c + Vector2(-s * 0.7, s * 0.9))
 			canvas.draw_colored_polygon(arch, color)
+		"flower":
+			# Five round petals around a pale heart (Diwata).
+			for i in 5:
+				canvas.draw_circle(c + _p(TAU * i / 5.0 - PI / 2.0, s * 0.5), s * 0.36, color)
+			canvas.draw_circle(c, s * 0.3, light)
+			canvas.draw_circle(c + Vector2(-s * 0.08, -s * 0.08), s * 0.1, HIGHLIGHT)
+		"claw":
+			# Three tapered claw slashes, slanting down to the left (Aswang).
+			for k in 3:
+				var off := Vector2((k - 1) * s * 0.42, (k - 1) * -s * 0.08)
+				var a := c + off + Vector2(s * 0.42, -s * 0.85)
+				var b := c + off + Vector2(-s * 0.42, s * 0.85)
+				var along := (b - a).normalized()
+				var side := Vector2(-along.y, along.x)
+				var left := PackedVector2Array()
+				var right := PackedVector2Array()
+				for i in 9:
+					var t := i / 8.0
+					var mid := a.lerp(b, t) + side * s * 0.18 * sin(t * PI)
+					var w := s * (0.05 + 0.16 * sin(t * PI) * (1.0 - t * 0.4))
+					left.append(mid + side * w)
+					right.append(mid - side * w)
+				right.reverse()
+				left.append_array(right)
+				canvas.draw_colored_polygon(left, light if k == 1 else color)
 		_:
 			canvas.draw_circle(c, s * 0.6, color)
 

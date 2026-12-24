@@ -114,7 +114,7 @@ func test_codex_records_a_run() -> void:
 	Run3D.boons = {"sunfire": true}
 	Run3D.relics = ["mutya"]
 	Run3D.seen_foes = {"minion": true, "tiyanak_spawn": true, "kalansay": true}
-	check_eq(Meta3D.record_run(), 7, "seven new entries")
+	check_eq(Meta3D.record_run(), 8, "eight new entries (the hero played too)")
 	check(Meta3D.discovered("weapons", "balisong"), "weapon")
 	check(Meta3D.discovered("evolutions", "balisong"), "evolution")
 	check(Meta3D.discovered("foes", "tiyanak"), "little tiyanak counts as tiyanak")
@@ -122,7 +122,7 @@ func test_codex_records_a_run() -> void:
 	check(not Meta3D.discovered("relics", "buwaya"), "unmet relic stays ???")
 	check_eq(Meta3D.record_run(), 0, "nothing new the second time")
 	var count := Meta3D.codex_count()
-	check(count.y > 60 and count.x == 7, "codex totals (%d / %d)" % [count.x, count.y])
+	check(count.y > 60 and count.x == 8, "codex totals (%d / %d)" % [count.x, count.y])
 
 
 func test_spawned_foes_are_seen() -> void:
