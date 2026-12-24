@@ -10,7 +10,7 @@ static var offered := {}
 
 ## How many cards a level-up shows.
 static func choice_count() -> int:
-	return 4 if Run3D.has("balintataw") or Run3D.omen == "tadhana" else 3
+	return (4 if Run3D.has("balintataw") or Run3D.omen == "tadhana" else 3) + Meta3D.bonus_int("choice")
 
 
 ## Card dictionaries for CardMenu3D, with a fresh rarity roll for each.

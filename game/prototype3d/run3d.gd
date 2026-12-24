@@ -32,11 +32,17 @@ static var revived := false
 static var rooms_cleared := 0
 static var bosses := 0
 static var won := false
+static var lagim: Array = [] # Lagim curse ids picked at the hub (Meta3D.LAGIM)
+static var shrine_revived := false # Pangalawang Buhay (shrine) used this run
+static var seen_foes := {} # foe kinds met this run, for the Talaan (codex)
 static var rng := RandomNumberGenerator.new()
 
 
-static func start(new_hero: String, new_omen: String) -> void:
+static func start(new_hero: String, new_omen: String, new_lagim: Array = []) -> void:
 	active = true
+	lagim = new_lagim.duplicate()
+	shrine_revived = false
+	seen_foes = {}
 	hero_id = new_hero
 	omen = new_omen
 	act = 0
@@ -60,6 +66,9 @@ static func start(new_hero: String, new_omen: String) -> void:
 	rooms_cleared = 0
 	bosses = 0
 	won = false
+	# Bathala's shrine (Meta3D): extra rerolls and starting ginto.
+	rerolls += Meta3D.bonus_int("reroll")
+	ginto = Meta3D.bonus_int("ginto")
 	rng.randomize()
 	if omen == "bathala":
 		var picks := boon_choices(random_deity(), 1)
@@ -75,6 +84,9 @@ static func start(new_hero: String, new_omen: String) -> void:
 		weapons[keys[rng.randi() % keys.size()]] = 1
 	if omen == "tadhana":
 		rerolls = 0
+	if "dukha" in lagim:
+		rerolls = 0
+		ginto = 0
 	_plan_room("fight", "power", "")
 
 
@@ -326,6 +338,8 @@ static func ginto_gain(amount: int) -> int:
 	return int(round(amount * mult))
 
 
-## Diwa (saved currency) earned by this run.
+## Diwa (saved currency) earned by this run: 5 for trying, plus kills, rooms,
+## bosses and a win, raised by Lagim heat and the Pagpapala upgrade (Meta3D).
 static func diwa_earned() -> int:
-	return int(kills / 12) + rooms_cleared * 2 + bosses * 12 + (25 if won else 0)
+	var base := 5 + int(kills / 12) + rooms_cleared * 2 + bosses * 12 + (25 if won else 0)
+	return int(round(base * Meta3D.diwa_mult()))

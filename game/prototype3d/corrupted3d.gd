@@ -151,6 +151,7 @@ func setup(new_kind: String, is_elite := false, hp_mult := 1.0, dmg_mult := 1.0)
 	_hp_mult = s[4] * (1.3 if elite else 1.0) * float(mod.get("scale", 1.0))
 	if Run3D.omen == "bagyo":
 		speed *= 1.1
+	speed *= Meta3D.foe_speed_mult()
 	if Run3D.twist == "haste":
 		speed *= 1.3
 	if elite:

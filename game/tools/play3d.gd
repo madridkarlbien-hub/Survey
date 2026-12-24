@@ -69,7 +69,7 @@ func _play_run() -> void:
 		if room.state in ["won", "dead"] or (not Run3D.active and room.state != "leaving"):
 			if room.state == "dead" or room.menu.is_open() or room.state == "won":
 				var outcome := "WON" if Run3D.won else "died act %d room %d (%s)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind]
-				results.append("%s: %s, %d:%02d, level %d, %d kills" % [Run3D.hero_id, outcome, int(Run3D.time) / 60, int(Run3D.time) % 60, Run3D.level, Run3D.kills])
+				results.append("%s: %s, %d:%02d, level %d, %d kills, %d diwa" % [Run3D.hero_id, outcome, int(Run3D.time) / 60, int(Run3D.time) % 60, Run3D.level, Run3D.kills, Run3D.diwa_earned()])
 				print("  ", results[-1])
 				_release_all()
 				if room.menu.is_open():
