@@ -6,6 +6,7 @@ extends Node
 ## Run: xvfb-run godot --path game -s res://tools/proto3d_shot_launcher.gd
 
 var room: Node
+var _elite: Node3D
 
 
 func _ready() -> void:
@@ -57,6 +58,36 @@ func _ready() -> void:
 		await get_tree().process_frame
 		if frame == 45:
 			await _shot("p3d_02_fight")
+		if frame == 100:
+			await _close_menu()
+			# Crits on everything nearby: flash, sparks, corruption splash, numbers.
+			for e in room.enemies_near(room.hero.global_position, 9.0, 6):
+				if not e.dead and e._state != "spawn":
+					room.vfx.enemy_hit(e, randf_range(20, 60), (e.global_position - room.hero.global_position).normalized() * 2.0, "main", true)
+			await _frames(2)
+			await _shot("p3d_05_hits")
+		if frame == 130:
+			_elite = room.spawn_enemy("warrior", true, room.hero.global_position + Vector3(3.0, 0, -1.5))
+		if frame == 165 and _elite and is_instance_valid(_elite):
+			await _close_menu()
+			_elite._state = "chase"
+			room.damage_enemy(_elite, 999999.0, Vector3.RIGHT, "main")
+			await _frames(3)
+			await _shot("p3d_06_elite_death")
+		if frame == 180:
+			await _close_menu()
+			room.vfx.level_up(room.hero)
+			await _frames(3)
+			await _shot("p3d_07_levelup_pillar")
+		if frame == 190:
+			await _close_menu()
+			room.hero.max_health = 200
+			room.hero.health = 30
+			room.hero.special_meter = 1.0
+			await _frames(4)
+			await _shot("p3d_08_lowhp_special")
+			room.hero.max_health = 99999
+			room.hero.health = 99999
 		if room.menu.is_open() and frame > 250:
 			room.menu._pick(room.menu._cards[0][1])
 	await _shot("p3d_04_doors")
@@ -75,6 +106,12 @@ func _set_move(dir: Vector2) -> void:
 			Input.action_press(pair[0], pair[1])
 		else:
 			Input.action_release(pair[0])
+
+
+func _close_menu() -> void:
+	while room.menu.is_open():
+		room.menu._pick(room.menu._cards[0][1])
+		await _frames(2)
 
 
 func _frames(count: int) -> void:

@@ -22,6 +22,7 @@ var to_spawn := 0
 var survive_left := 0.0
 var boss: Corrupted3D
 var menu: CardMenu3D
+var vfx: VFX3D
 var _camera: Camera3D
 var _shake := 0.0
 var _spawn_left := 1.0
@@ -69,6 +70,7 @@ func _ready() -> void:
 	world = Arena3D.new()
 	add_child(world)
 	world.build(act_data, room_seed, radius, pillars)
+	vfx = VFX3D.create(self, act_data, radius)
 	hero = Hero3D.new()
 	hero.room = self
 	add_child(hero)
@@ -671,6 +673,7 @@ func gain_xp(amount: float) -> void:
 func _level_up(count: int) -> void:
 	_pending_levels += count
 	Fx.play("levelup")
+	vfx.level_up(hero)
 	hit_area(hero.global_position, 3.0, 0.0, Color(0.5, 0.95, 1.0), true, "enemy")
 	if not menu.is_open():
 		_show_level_menu()
@@ -919,14 +922,7 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 	foe.take_hit(amount, push)
 	if source != "burn":
 		Fx.play("crit" if crit else "hit", 0.15, -9.0)
-	var color := Color(1.0, 0.92, 0.8)
-	if crit:
-		color = Color(1.0, 0.85, 0.2)
-	elif source == "burn":
-		color = Color(1.0, 0.55, 0.2)
-	elif source == "chain":
-		color = Color(1.0, 1.0, 0.6)
-	damage_number(foe.global_position + Vector3.UP * (2.0 * foe._hp_mult), int(round(amount)), color, crit)
+	vfx.enemy_hit(foe, amount, push, source, crit)
 
 
 func hit_area(at: Vector3, reach: float, damage: float, color: Color, big_ring: bool, source: String, stun := 0.0) -> void:
@@ -1153,6 +1149,7 @@ func on_enemy_died(enemy: Corrupted3D) -> void:
 	enemies.erase(enemy)
 	Run3D.kills += 1
 	Fx.play("elite_death" if enemy.elite or enemy.boss else "kill", 0.15, -4.0 if enemy.elite or enemy.boss else -8.0)
+	vfx.enemy_death(enemy)
 	hero.add_special(0.15 if enemy.big else 0.035)
 	var at := enemy.global_position
 	var orbs := 0 if enemy.boss else 5 if enemy.elite else 3 if enemy.big else 1
@@ -1194,24 +1191,7 @@ func on_enemy_died(enemy: Corrupted3D) -> void:
 
 
 func _drop(at: Vector3, coin: bool) -> void:
-	var node := MeshInstance3D.new()
-	if coin:
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.18
-		cyl.bottom_radius = 0.18
-		cyl.height = 0.05
-		node.mesh = cyl
-		node.material_override = Look3D.flat(Color(1.0, 0.78, 0.25), 0.015, 0.8)
-		node.rotation.x = PI / 2.0
-	else:
-		var sphere := SphereMesh.new()
-		sphere.radius = 0.14
-		sphere.height = 0.28
-		sphere.radial_segments = 8
-		sphere.rings = 4
-		node.mesh = sphere
-		node.material_override = _glow_mat(Color(0.5, 0.95, 1.0), 2.5)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := vfx.pickup(coin)
 	node.position = at + Vector3(randf_range(-0.6, 0.6), 0.6, randf_range(-0.6, 0.6))
 	node.set_meta("t", randf() * TAU)
 	node.set_meta("fly", false)
@@ -1230,10 +1210,13 @@ func _update_pickups(delta: float) -> void:
 			node.set_meta("t", t)
 			var to_hero: Vector3 = hero.global_position + Vector3.UP * 1.0 - node.position
 			if to_hero.length() < hero.pickup or node.get_meta("fly"):
+				if not node.get_meta("fly"):
+					vfx.pickup_fly(node)
 				node.set_meta("fly", true)
 				node.position += to_hero.normalized() * minf(to_hero.length(), delta * 16.0)
 				if to_hero.length() < 0.5:
 					list.erase(node)
+					vfx.collect(node.position, is_coin)
 					node.queue_free()
 					if is_coin:
 						Run3D.ginto += Run3D.ginto_gain(5)
@@ -1395,36 +1378,11 @@ func _slash_fx(at: Vector3, dir: Vector3, reach: float, angle_deg: float, color:
 
 
 func _dust(at: Vector3, reach: float, color: Color) -> void:
-	var dust := CPUParticles3D.new()
-	dust.one_shot = true
-	dust.emitting = true
-	dust.amount = 18
-	dust.lifetime = 0.6
-	dust.explosiveness = 1.0
-	dust.direction = Vector3.UP
-	dust.spread = 80.0
-	dust.initial_velocity_min = reach * 0.6
-	dust.initial_velocity_max = reach * 1.2
-	dust.gravity = Vector3(0, -6, 0)
-	dust.damping_min = 2.0
-	dust.damping_max = 4.0
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.09
-	mesh.height = 0.18
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color.lerp(Color(0.9, 0.85, 0.75), 0.4)
-	mesh.material = mat
-	dust.mesh = mesh
-	dust.position = at + Vector3.UP * 0.2
-	add_child(dust)
-	get_tree().create_timer(1.0, false).timeout.connect(dust.queue_free)
+	vfx.dust(at, reach, color)
 
 
 func dash_puff(at: Vector3) -> void:
-	_dust(at, 1.0, Color(0.85, 0.8, 0.7))
+	vfx.dash(at)
 
 
 func burn_puff(at: Vector3) -> void:
@@ -1458,27 +1416,7 @@ func _place_camera(delta: float) -> void:
 
 
 func damage_number(at: Vector3, amount: int, color: Color, big := false) -> void:
-	if amount <= 0 or _numbers > 45:
-		return
-	_numbers += 1
-	var label := Label3D.new()
-	label.text = str(amount)
-	label.font = _num_font
-	label.font_size = 84 if big else 60
-	label.outline_size = 14
-	label.outline_modulate = Color(0, 0, 0, 0.85)
-	label.modulate = color
-	label.pixel_size = 0.009
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.position = at + Vector3(randf_range(-0.3, 0.3), 0, 0)
-	add_child(label)
-	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", at.y + 1.0, 0.6).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.6).set_delay(0.25)
-	tween.tween_callback(func() -> void:
-		_numbers -= 1
-		label.queue_free())
+	vfx.number(at, amount, color, big)
 
 
 func banner(text: String, seconds := 2.5) -> void:
