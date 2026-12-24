@@ -21,6 +21,8 @@ var results: Array[String] = []
 var errors: Array[String] = []
 var _logger: Logger
 var _poi_time := 0.0
+var _last_kind := ""
+var _last_act := 0
 
 
 func _ready() -> void:
@@ -30,6 +32,10 @@ func _ready() -> void:
 	OS.add_logger(_logger)
 	runs = int(OS.get_environment("BOT_RUNS")) if OS.get_environment("BOT_RUNS") != "" else 4
 	mortal = OS.get_environment("BOT_MORTAL") == "1"
+	# A throwaway save with no shrine ranks, so bot numbers are a clean
+	# baseline and real progress is never touched.
+	SaveData.save_path = "user://bot_save.json"
+	SaveData.reset()
 	if OS.get_environment("BOT_SEED") != "":
 		seed(int(OS.get_environment("BOT_SEED")))
 	var heroes: Array = Data3D.HEROES.keys()
@@ -38,6 +44,7 @@ func _ready() -> void:
 	for r in runs:
 		var hero: String = heroes[r % heroes.size()]
 		var omen := _pick_omen()
+		SaveData.reset()
 		Run3D.start(hero, omen)
 		print("RUN %d: %s, omen %s (%s)" % [r + 1, hero, omen if omen != "" else "none", "mortal" if mortal else "unbeatable"])
 		get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
@@ -66,9 +73,12 @@ func _pick_omen() -> String:
 func _play_run() -> void:
 	var last_key := ""
 	var room_time := 0.0
+	var fight_time := 0.0 # seconds in the "fight" state only (for balance stats)
 	var reward_time := 0.0
 	var room_start_hp := 0.0
 	var total := 0.0
+	var last_level := 1
+	var level_times: Array[float] = []
 	while total < 2400.0:
 		await get_tree().process_frame
 		total += 1.0 / 60.0
@@ -79,15 +89,24 @@ func _play_run() -> void:
 		if room == null or not room.has_method("gain_xp") or room.hero == null:
 			continue
 		var hero: Hero3D = room.hero
+		if Run3D.level != last_level:
+			last_level = Run3D.level
+			level_times.append(Run3D.time)
 		var key := "%d-%d-%s" % [Run3D.act, Run3D.room, room.get_instance_id()]
 		if key != last_key:
 			if last_key != "":
 				print("    %.0f s, HP lost %.0f, now %d/%d" % [room_time, room_start_hp - hero.health, hero.health, hero.max_health])
+				print("STAT room %s %s %d %.1f %.0f %d %s" % [Run3D.hero_id, _last_kind, _last_act, fight_time, room_start_hp - hero.health, Run3D.level, ",".join(Run3D.evolved.keys())])
 			last_key = key
+			_last_kind = Run3D.room_kind
+			_last_act = Run3D.act + 1
 			room_time = 0.0
+			fight_time = 0.0
 			room_start_hp = hero.health
 			print("  act %d room %d: %s (%s), reward %s, twist %s, level %d, nodes %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, room.world.layout_name(), Run3D.reward, Run3D.twist, Run3D.level, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 		room_time += 1.0 / 60.0
+		if room.state == "fight":
+			fight_time += 1.0 / 60.0
 		if not mortal:
 			hero.health = hero.max_health
 		if room.state in ["won", "dead"] or (not Run3D.active and room.state != "leaving"):
@@ -95,6 +114,9 @@ func _play_run() -> void:
 				var outcome := "WON" if Run3D.won else "died act %d room %d (%s)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind]
 				results.append("%s: %s, %d:%02d, level %d, %d kills, %d diwa" % [Run3D.hero_id, outcome, int(Run3D.time) / 60, int(Run3D.time) % 60, Run3D.level, Run3D.kills, Run3D.diwa_earned()])
 				print("  ", results[-1])
+				print("STAT run %s %s %.0f %d %s" % [Run3D.hero_id, "win" if Run3D.won else "die_a%d_r%d_%s" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind], Run3D.time, Run3D.level, ",".join(level_times.map(func(t: float) -> String: return "%.0f" % t))])
+				print("STAT evo %s %s" % [Run3D.hero_id, ",".join(Run3D.evolved.keys())])
+				print("STAT room %s %s %d %.1f %.0f %d %s" % [Run3D.hero_id, _last_kind, _last_act, fight_time, room_start_hp - hero.health, Run3D.level, ",".join(Run3D.evolved.keys())])
 				_release_all()
 				if room.menu.is_open():
 					room.menu.close()
@@ -107,7 +129,7 @@ func _play_run() -> void:
 		reward_time = reward_time + 1.0 / 60.0 if room.state == "reward" else 0.0
 		if room.state == "fight":
 			_steer(room, hero)
-			if room_time > ROOM_LIMIT:
+			if fight_time > ROOM_LIMIT:
 				var far := 0.0
 				var who: Array[String] = []
 				for e: Corrupted3D in room.enemies:

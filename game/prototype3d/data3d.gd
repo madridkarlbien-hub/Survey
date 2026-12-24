@@ -14,13 +14,13 @@ const HEROES := {
 	},
 	"santelmo": {
 		"name": "Santelmo", "model": "Mage", "weapon": "staff", "hand": "r",
-		"attack": "bolt", "special": "firestorm", "special_name": "Firestorm", "hp": 105.0, "speed": 6.8, "icon": "flame",
+		"attack": "bolt", "special": "firestorm", "special_name": "Firestorm", "hp": 120.0, "speed": 6.8, "icon": "flame",
 		"color": Color(1.0, 0.5, 0.25),
 		"blurb": "Hurls fire wisps at the nearest foe.\nSpecial: Firestorm, a rain of falling flames.",
 	},
 	"sigbin": {
 		"name": "Sigbin", "model": "Rogue_Hooded", "weapon": "dagger", "hand": "r", "offhand": "dagger",
-		"attack": "slash", "special": "shadowstep", "special_name": "Shadowstep", "hp": 105.0, "speed": 7.4, "icon": "fang",
+		"attack": "slash", "special": "shadowstep", "special_name": "Shadowstep", "hp": 115.0, "speed": 7.4, "icon": "fang",
 		"color": Color(0.75, 0.55, 1.0),
 		"blurb": "Fast twin-dagger slashes in a cone.\nSpecial: Shadowstep, blinking strikes on many foes.",
 	},
@@ -218,10 +218,10 @@ const ACTS := [
 	{"name": "Latian ng Sumpa", "boss": "mangkukulam", "boss_name": "Mangkukulam",
 		"enemies": ["minion", "rogue", "mage", "tiyanak", "nuno", "liyab", "mambabarang"],
 		"ambient": Color(0.32, 0.5, 0.42), "fog": Color(0.08, 0.14, 0.09), "sky": Color(0.03, 0.06, 0.04),
-		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 2.0, "dmg": 1.4},
+		"grass_a": Color(0.12, 0.18, 0.10), "grass_b": Color(0.22, 0.26, 0.12), "leaf": Color(0.85, 1.05, 0.7), "hp": 1.8, "dmg": 1.75},
 	{"name": "Bundok ng Buwan", "boss": "hari", "boss_name": "Hari ng Sumpa",
 		"enemies": ["minion", "rogue", "mage", "warrior", "bungisngis", "kabayo", "nuno", "liyab", "mambabarang"],
 		"ambient": Color(0.42, 0.36, 0.72), "fog": Color(0.1, 0.08, 0.16), "sky": Color(0.05, 0.03, 0.08),
-		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 3.25, "dmg": 1.8},
+		"grass_a": Color(0.14, 0.15, 0.22), "grass_b": Color(0.24, 0.24, 0.32), "leaf": Color(0.85, 0.8, 1.2), "hp": 3.0, "dmg": 2.3},
 ]
 const ROOMS_PER_ACT := 4

@@ -119,12 +119,12 @@ func _start_room() -> void:
 	Waves3D.reset()
 	state = "fight"
 	fighting = true
-	var base := int((26 + Run3D.act * 10 + Run3D.room * 5) * Meta3D.foe_count_mult())
+	var base := int((70 + Run3D.act * 20 + Run3D.room * 9) * Meta3D.foe_count_mult())
 	match kind:
 		"fight":
 			to_spawn = base
 		"survive":
-			survive_left = 40.0
+			survive_left = 50.0
 			to_spawn = 99999
 		"elite":
 			to_spawn = int(base * 0.6)
@@ -191,7 +191,7 @@ func _spawn_boss() -> void:
 
 func _hp_mult() -> float:
 	var act_data: Dictionary = Data3D.ACTS[Run3D.act]
-	var m: float = act_data["hp"] * (1.0 + 0.08 * Run3D.room)
+	var m: float = act_data["hp"] * (1.0 + 0.12 * Run3D.room)
 	if Run3D.omen == "pula":
 		m *= 1.4
 	match Run3D.twist:

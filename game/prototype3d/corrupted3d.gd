@@ -36,9 +36,9 @@ const STATS := { # hp, speed, damage, radius, scale
 	"bungisngis": [120.0, 2.3, 24.0, 0.8, 1.45],
 	"mambabarang": [38.0, 2.8, 8.0, 0.45, 1.0],
 	"nuno": [32.0, 3.5, 15.0, 0.45, 0.8],
-	"kalansay": [1600.0, 2.8, 22.0, 1.5, 2.6],
-	"mangkukulam": [3100.0, 3.0, 20.0, 1.3, 2.4],
-	"hari": [4600.0, 3.0, 26.0, 1.6, 2.9],
+	"kalansay": [2200.0, 2.8, 22.0, 1.5, 2.6],
+	"mangkukulam": [3800.0, 3.0, 20.0, 1.3, 2.4],
+	"hari": [10000.0, 3.0, 26.0, 1.6, 2.9],
 }
 ## What each kind is for, and its name in the game (for codex / tooltips).
 const ROLES := {
@@ -911,7 +911,7 @@ func _boss_think(delta: float, slow: float) -> void:
 	if _attack_cooldown <= 0.0:
 		_begin_pattern(distance)
 		return
-	var want := 2.5 if kind != "mangkukulam" else 7.0
+	var want := 2.5 if kind != "mangkukulam" else 5.5
 	var direction: Vector3 = room.world.steer(global_position, to_hero, radius) * (1.0 if distance > want else -0.4)
 	global_position += direction * speed * slow * delta
 	face(to_hero, delta, 5.0)
