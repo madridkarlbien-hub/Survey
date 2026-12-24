@@ -10,6 +10,7 @@ signal closed
 
 const COLS := 8
 const CELL := Vector2(128, 104)
+const TAB_W := 150.0
 
 var _tab := 0
 var _sel := 0
@@ -72,10 +73,10 @@ func _cell_at(pos: Vector2) -> int:
 
 
 func _tab_at(pos: Vector2) -> int:
-	var x := (_page.size.x - Meta3D.CODEX.size() * 170.0) / 2.0
+	var x := (_page.size.x - Meta3D.CODEX.size() * TAB_W) / 2.0
 	if pos.y < 92 or pos.y > 128:
 		return -1
-	var i := int((pos.x - x) / 170.0)
+	var i := int((pos.x - x) / TAB_W)
 	return i if pos.x >= x and i < Meta3D.CODEX.size() else -1
 
 
@@ -137,16 +138,17 @@ func _draw_page() -> void:
 	_text(_title_font, "Talaan", Vector2(0, 58), view.x, 42, Color(1.0, 0.86, 0.55))
 	_text(_body_font, "The book of the gods: %d of %d written.   Q / R or click: change page.   Esc or E: close." % [count.x, count.y], Vector2(0, 84), view.x, 17, Color(0.85, 0.82, 0.78))
 	# Tabs.
-	var x := (view.x - Meta3D.CODEX.size() * 170.0) / 2.0
+	var x := (view.x - Meta3D.CODEX.size() * TAB_W) / 2.0
 	for i in Meta3D.CODEX.size():
 		var cat: String = Meta3D.CODEX[i][0]
 		var all := Meta3D.codex_entries(cat)
 		var found := all.filter(func(e: Dictionary) -> bool: return Meta3D.discovered(cat, e["id"])).size()
-		var rect := Rect2(x + i * 170.0 + 4, 94, 162, 32)
+		var rect := Rect2(x + i * TAB_W + 3, 94, TAB_W - 6, 32)
 		var on := i == _tab
 		_page.draw_rect(rect, Color(0.25, 0.16, 0.12, 0.95) if on else Color(0.1, 0.07, 0.12, 0.9))
 		_page.draw_rect(rect, Color(1.0, 0.8, 0.45) if on else Color(0.5, 0.42, 0.35), false, 2.0)
-		_text(_tag_font, "%s  %d/%d" % [Meta3D.CODEX[i][1], found, all.size()], rect.position + Vector2(0, 22), rect.size.x, 15, Color(1, 0.92, 0.75) if on else Color(0.75, 0.7, 0.65))
+		var tab_label: String = Meta3D.CODEX[i][1] if cat == "words" else "%s  %d/%d" % [Meta3D.CODEX[i][1], found, all.size()]
+		_text(_tag_font, tab_label, rect.position + Vector2(0, 22), rect.size.x, 14, Color(1, 0.92, 0.75) if on else Color(0.75, 0.7, 0.65))
 	# Grid of medallions.
 	var list := entries()
 	var origin := _origin()
@@ -170,12 +172,22 @@ func _draw_page() -> void:
 		var known := Meta3D.discovered(cat_id, e["id"])
 		var rows := ceili(list.size() / float(COLS))
 		var y := origin.y + rows * CELL.y + 14
-		var box := Rect2(view.x / 2.0 - 380, y, 760, 110)
+		var body: String = e["blurb"] if known else ("Not yet met. Speak to them in Kaluwalhatian." if cat_id == "deities" else "Not yet discovered. Meet it in a run to write it here.")
+		# This game's telling of the entry (Lore3D), once discovered.
+		var lore := Lore3D.codex_lore(cat_id, e["id"]) if known else ""
+		var body_lines := mini(3, UI3D.wrap_lines(_body_font, body, 720.0, 17).size())
+		var lore_lines := mini(3, UI3D.wrap_lines(_body_font, lore, 700.0, 16).size()) if lore != "" else 0
+		var box_h := 56.0 + body_lines * 22.0 + (lore_lines * 21.0 + 30.0 if lore_lines > 0 else 0.0) + 10.0
+		var box := Rect2(view.x / 2.0 - 390, y, 780, box_h)
 		_page.draw_rect(box, Color(0.08, 0.05, 0.1, 0.95))
 		_page.draw_rect(box, Color(1.0, 0.8, 0.45, 0.8), false, 2.0)
 		_text(_title_font, e["name"] if known else "???", box.position + Vector2(0, 34), box.size.x, 24, Color(1.0, 0.9, 0.7))
-		var body: String = e["blurb"] if known else "Not yet discovered. Meet it in a run to write it here."
-		_page.draw_multiline_string(_body_font, box.position + Vector2(20, 62), body, HORIZONTAL_ALIGNMENT_CENTER, box.size.x - 40, 17, 3, Color(0.88, 0.85, 0.8))
+		_page.draw_multiline_string(_body_font, box.position + Vector2(30, 62), body, HORIZONTAL_ALIGNMENT_CENTER, 720, 17, 3, Color(0.88, 0.85, 0.8))
+		if lore_lines > 0:
+			var ly := box.position.y + 56.0 + body_lines * 22.0 + 8.0
+			_page.draw_line(Vector2(box.position.x + 300, ly - 4), Vector2(box.end.x - 300, ly - 4), Color(1.0, 0.8, 0.45, 0.4), 1.0)
+			_text(_tag_font, "KUWENTO  -  this game's telling", Vector2(box.position.x, ly + 12), box.size.x, 13, Color(1.0, 0.8, 0.45, 0.75))
+			_page.draw_multiline_string(_body_font, Vector2(box.position.x + 40, ly + 32), lore, HORIZONTAL_ALIGNMENT_CENTER, 700, 16, 3, Color(0.8, 0.86, 0.95))
 	_text(_tag_font, "[ Close ]", Vector2(0, view.y - 30), view.x, 18, Color(1.0, 0.85, 0.5))
 
 

@@ -175,6 +175,8 @@ func test_hub_builds_and_walks() -> void:
 	check_eq(hub.near, "shrine", "standing at the shrine")
 	SaveData.diwa = 100
 	hub.open_station("shrine")
+	if hub.talk.is_open(): # Bathala greets you first (Lore3D); closing opens the shrine
+		hub.talk.close()
 	check(hub.menu.is_open(), "the shrine opens a card menu")
 	hub.menu._pick("max_health")
 	check_eq(Meta3D.level("max_health"), 1, "bought from the hub")

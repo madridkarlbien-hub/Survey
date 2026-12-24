@@ -135,6 +135,7 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 - XP to next level: 7, 12, 17, 22...; act enemy health x1.0 / x1.7 / x2.6, damage x1.0 / x1.35 / x1.7; Lagim adds +20% health, +10% damage, +5% speed per level
 
 ## Cultural Accuracy (before release)
+- Story layer (Dec 24, narrative pass): all text in `prototype3d/lore3d.gd` (Lore3D: ~22 reactive lines per god + Bathala at the shrine, boss name cards/taunts/phase lines, act legends, one ending per win = one moon returned, Talaan lore + Salita glossary). `dialogue3d.gd` = hub portrait box, "!" markers, ending card; `story_card3d.gd` = in-run cards (never pause; off when `Fx.hitstop_enabled` is false, i.e. bot/tests). Saved in `SaveData.story3d` (seen, beats, last, boss_meets, pending_ending). Sources and care notes: `docs/lore_sources.md`. Shots: `tools/story_shot.gd`. Tests: `tests/test_lore3d.gd`
 - Deities are mostly from Tagalog tradition; names, domains and stories vary by source and region. Verify against good sources (or a folklore expert) and depict them respectfully. Bathala (rare boon / hub) and Tala (5th deity) are saved for later.
 
 ## Open Decisions

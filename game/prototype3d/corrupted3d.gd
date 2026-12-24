@@ -930,6 +930,7 @@ func _phase_change() -> void:
 	Fx.play("boss_roar")
 	Fx.play("boss_phase")
 	room.banner("%s is enraged!" % room.boss_name(), 2.0)
+	Lore3D.boss_phase(room, kind) # the boss's line at half health
 	room.shake(0.8)
 	set_shader("corrupt", 1.8)
 	set_shader("tint", _current_tint())
