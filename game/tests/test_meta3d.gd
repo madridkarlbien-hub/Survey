@@ -205,20 +205,18 @@ func test_hub_to_run_to_hub() -> void:
 		return
 	_room = room
 	Run3D.kills = 30
+	Run3D.weapons = {"kidlat": 1}
 	room.hero.hurt(1_000_000, room.hero.global_position)
 	await wait_seconds(2.0)
-	check(room.menu.is_open(), "results show")
-	var back: Button = null
-	for b in room.menu._buttons.get_children():
-		if (b as Button).text.contains("Kaluwalhatian"):
-			back = b
-	check(back != null, "results offer the way back to the hub")
-	if back:
-		back.pressed.emit()
+	var results: Results3D = room.results
+	check(results != null and results.is_inside_tree(), "results show")
+	if results:
+		check(results._play.text.contains("Kaluwalhatian"), "results offer the way back to the hub")
+		results._play.pressed.emit()
 		await wait_frames(3)
 		check(tree.current_scene != null and tree.current_scene.scene_file_path == HUB3D, "back in Kaluwalhatian")
 		_room = tree.current_scene
-	check(Meta3D.discovered("foes", "minion") or not SaveData.codex.is_empty() or Run3D.seen_foes.is_empty(), "the run was written in the Talaan")
+	check(not SaveData.codex.is_empty(), "the run was written in the Talaan")
 
 
 func test_room_without_run_goes_to_hub() -> void:

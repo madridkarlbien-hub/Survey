@@ -48,6 +48,7 @@ var _hud: Control
 var _diwa_label: Label
 var _status_label: Label
 var _prompt: Label
+var _overlay: Control
 var _buttons_row: HBoxContainer
 var _banner: Label
 var _banner_left := 0.0
@@ -188,7 +189,8 @@ func _update_near() -> void:
 	if near == "":
 		_prompt.text = ""
 	else:
-		_prompt.text = "[E]  %s  -  %s" % [STATIONS[near]["name"], STATIONS[near]["hint"]]
+		_prompt.text = "%s  -  %s" % [STATIONS[near]["name"], STATIONS[near]["hint"]]
+	_overlay.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -214,10 +216,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_panel_opened() -> void:
 	_prompt.text = ""
 	_buttons_row.visible = false
+	_overlay.queue_redraw()
 
 
 func _on_panel_closed() -> void:
 	_buttons_row.visible = true
+	_overlay.queue_redraw()
 	_refresh_hud()
 
 
@@ -417,17 +421,12 @@ func _build_hud() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_hud)
-	var panel := Panel.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.02, 0.06, 0.62)
-	style.border_color = Color(1.0, 0.8, 0.45, 0.45)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	panel.add_theme_stylebox_override("panel", style)
-	panel.position = Vector2(12, 10)
-	panel.size = Vector2(470, 100)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(panel)
+	# Drawn with the run's UI kit (UI3D): lacquer panels and key caps.
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	_hud.add_child(_overlay)
 	var badge := HubBadge3D.new()
 	badge.position = Vector2(22, 18)
 	_hud.add_child(badge)
@@ -446,6 +445,7 @@ func _build_hud() -> void:
 	title.offset_top = 16
 	_hud.add_child(title)
 	_prompt = _label(_font, 26, Color(1.0, 0.92, 0.7))
+	_prompt.visible = false # drawn by _draw_overlay with a key cap
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.offset_left = -500
@@ -453,15 +453,6 @@ func _build_hud() -> void:
 	_prompt.offset_top = -110
 	_prompt.offset_bottom = -76
 	_hud.add_child(_prompt)
-	var keys := _label(_body, 16, Color(0.8, 0.8, 0.9, 0.75))
-	keys.text = "WASD / arrows: walk    Space: dash    E: use    Esc: menu"
-	keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	keys.offset_left = -520
-	keys.offset_right = -20
-	keys.offset_top = -34
-	keys.offset_bottom = -10
-	_hud.add_child(keys)
 	# Quick buttons (mouse and touch): every station without walking.
 	var row := HBoxContainer.new()
 	_buttons_row = row
@@ -493,6 +484,33 @@ func _build_hud() -> void:
 	_banner.offset_top = -260
 	_banner.offset_bottom = -150
 	_hud.add_child(_banner)
+
+
+func _draw_overlay() -> void:
+	var view := _overlay.size
+	UI3D.panel(_overlay, Rect2(12, 10, 470, 100), UI3D.GOLD, Color(0.05, 0.03, 0.08, 0.78))
+	# Controls, bottom right, as key caps.
+	var x := view.x - 18.0
+	var y := view.y - 18.0
+	var hints := [["Esc", "menu"], ["E", "use"], ["Space", "dash"], ["WASD", "walk"]]
+	_overlay.draw_rect(Rect2(view.x - 410, view.y - 46, 400, 38), Color(0.04, 0.02, 0.07, 0.7))
+	for h: Array in hints:
+		var tw := UI3D.BODY_FONT.get_string_size(h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		x -= tw
+		_overlay.draw_string(UI3D.BODY_FONT, Vector2(x, y), h[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI3D.MUTED)
+		var kw := maxf(UI3D.BOLD_FONT.get_string_size(h[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0, 25.0)
+		x -= kw + 6.0
+		UI3D.keycap(_overlay, Vector2(x, y), h[0], 15)
+		x -= 22.0
+	# The station prompt: a panel with the E key cap.
+	if _prompt.text != "" and _buttons_row.visible:
+		var size := 24
+		var tw := UI3D.TITLE_FONT.get_string_size(_prompt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var w := tw + 80.0
+		var rect := Rect2((view.x - w) / 2.0, view.y - 126.0, w, 46.0)
+		UI3D.panel(_overlay, rect, STATIONS[near]["color"] if near != "" else UI3D.GOLD)
+		UI3D.keycap(_overlay, rect.position + Vector2(18, 32), "E", 18, UI3D.GOLD_HI)
+		_overlay.draw_string(UI3D.TITLE_FONT, rect.position + Vector2(60, 32), _prompt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UI3D.CREAM)
 
 
 func _label(font: Font, size: int, color: Color) -> Label:

@@ -69,6 +69,7 @@ static func start(new_hero: String, new_omen: String, new_lagim: Array = []) -> 
 	# Bathala's shrine (Meta3D): extra rerolls and starting ginto.
 	rerolls += Meta3D.bonus_int("reroll")
 	ginto = Meta3D.bonus_int("ginto")
+	Results3D.reset()
 	rng.randomize()
 	if omen == "bathala":
 		var picks := boon_choices(random_deity(), 1)

@@ -21,6 +21,10 @@ var card_size := SIZE
 var locked := false
 ## Optional frame color (card rarity); transparent = use the accent color.
 var frame := Color(0, 0, 0, 0)
+## Optional key shown in the top-left corner ("1".."5").
+var hotkey := ""
+## Optional rarity ribbon on the top edge ("Rare", "Epic", "Evolution").
+var ribbon := ""
 
 var _hover := 0.0
 var _time := 0.0
@@ -111,13 +115,28 @@ func _draw() -> void:
 	draw_multiline_string(_title_font, Vector2(rect.position.x + 16, y), title, HORIZONTAL_ALIGNMENT_CENTER, width, 23, 2, Color(1, 0.95, 0.85))
 	y += 26.0 * _lines(_title_font, title, width, 23, 2) + 4.0
 	if tag != "":
-		var tag_size := 13 if tag.length() < 22 else 11
-		draw_string(_tag_font, Vector2(rect.position.x + 12, y), tag.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width + 8, tag_size, accent.lerp(Color.WHITE, 0.3))
-		y += 10.0
+		var upper := tag.to_upper()
+		var tag_size := 16
+		while tag_size > 13 and _tag_font.get_string_size(upper, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_size).x > width + 8:
+			tag_size -= 1
+		draw_string(_tag_font, Vector2(rect.position.x + 12, y + 2), upper, HORIZONTAL_ALIGNMENT_CENTER, width + 8, tag_size, accent.lerp(Color.WHITE, 0.3))
+		y += 12.0
 	var sep := rect.position.x + card_size.x / 2.0
 	draw_line(Vector2(sep - 40, y), Vector2(sep + 40, y), Color(accent, 0.5), 1.0)
 	y += 24.0
-	draw_multiline_string(_body_font, Vector2(rect.position.x + 16, y), body, HORIZONTAL_ALIGNMENT_CENTER, width, 17, 6, Color(0.9, 0.87, 0.82))
+	# Body text: numbers (+15%, x3, Lv 5) picked out in gold.
+	UI3D.rich(self, _body_font, Vector2(rect.position.x + 16, y), body, width, 17, Color(0.9, 0.87, 0.82), Color(1.0, 0.84, 0.42), HORIZONTAL_ALIGNMENT_CENTER, 6)
+	if ribbon != "":
+		var rw := _tag_font.get_string_size(ribbon.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+		var rr := Rect2(rect.position.x + (card_size.x - rw) / 2.0, rect.position.y - 12, rw, 24)
+		draw_rect(rr, edge.darkened(0.55))
+		draw_rect(rr, edge, false, 1.5)
+		draw_string(_tag_font, rr.position + Vector2(0, 18), ribbon.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, rw, 16, edge.lerp(Color.WHITE, 0.55))
+	if hotkey != "" and not disabled:
+		var kr := Rect2(rect.position + Vector2(12, 12), Vector2(28, 28))
+		draw_rect(kr, Color(0.1, 0.07, 0.1, 0.9))
+		draw_rect(kr, Color(border, 0.9), false, 1.2)
+		draw_string(_tag_font, kr.position + Vector2(0, 21), hotkey, HORIZONTAL_ALIGNMENT_CENTER, kr.size.x, 18, Color(1, 0.95, 0.85))
 	if disabled:
 		draw_polygon(shape, PackedColorArray([Color(0, 0, 0, 0.55)]))
 
