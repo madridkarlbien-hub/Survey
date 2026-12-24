@@ -31,7 +31,7 @@ const WISP := Color(0.5, 0.95, 1.0)
 const ELEMENT := {
 	"main": Color(1.0, 0.93, 0.82), "weapon": Color(0.95, 0.9, 1.0), "special": Color(1.0, 0.82, 0.45),
 	"burn": Color(1.0, 0.55, 0.2), "chain": Color(1.0, 1.0, 0.55), "blast": Color(1.0, 0.62, 0.3),
-	"riptide": Color(0.55, 0.85, 1.0), "relic": Color(1.0, 0.7, 0.95),
+	"riptide": Color(0.55, 0.85, 1.0), "relic": Color(1.0, 0.7, 0.95), "blocked": Color(0.6, 0.65, 0.75),
 }
 const MAX_LABELS := 40
 const MAX_HIT_FX_PER_FRAME := 5
