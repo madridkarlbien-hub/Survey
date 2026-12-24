@@ -4,7 +4,8 @@ extends Control
 ## The drawn HUD of the 3D run (lacquer black and gold): HP, dashes and the
 ## special meter (bottom left); level, XP, ginto and rerolls (top left); where
 ## you are and the goal or boss bar (top centre); omen and twist (top right);
-## your build as icons (bottom right); and the labels over each door.
+## your build as icons (bottom right); a minimap (top right, Minimap3D); and
+## the labels over each door.
 
 const GOLD := Color(0.86, 0.68, 0.36)
 const INK := Color(0.06, 0.04, 0.08, 0.88)
@@ -32,6 +33,7 @@ func _draw() -> void:
 	_draw_progress(view)
 	_draw_goal(view)
 	_draw_badges(view)
+	Minimap3D.draw(self, room, Vector2(view.x - 92, 196), 76.0, _time)
 	_draw_build(view)
 	if room.state == "doors":
 		_draw_doors()
@@ -124,6 +126,8 @@ func _draw_progress(_view: Vector2) -> void:
 func _draw_goal(view: Vector2) -> void:
 	var act: Dictionary = Data3D.ACTS[Run3D.act]
 	var where := "Act %d  -  %s  -  Room %d of %d" % [Run3D.act + 1, act["name"], Run3D.room + 1, Data3D.ROOMS_PER_ACT + 1]
+	if Run3D.room_kind in Arena3D.COMBAT and room.world:
+		where += "  -  " + room.world.layout_name()
 	draw_string(_font, Vector2(0, 30), where, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(GOLD, 0.9))
 	var goal := ""
 	match room.state:

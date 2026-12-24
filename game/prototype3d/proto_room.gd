@@ -59,17 +59,12 @@ func _ready() -> void:
 		room_seed = Run3D.rng.randi()
 		var r := RandomNumberGenerator.new()
 		r.seed = room_seed
-		match Run3D.room_kind:
-			"boss":
-				radius = 18.5
-			"store", "spring":
-				radius = 13.0
-			_:
-				radius = r.randf_range(15.0, 18.5)
-				pillars = [0, 0, 2, 3, 4][r.randi() % 5]
+		radius = Arena3D.radius_for(Run3D.room_kind, r)
+		if Run3D.room_kind in Arena3D.COMBAT:
+			pillars = [0, 0, 2, 3, 4][r.randi() % 5]
 	world = Arena3D.new()
 	add_child(world)
-	world.build(act_data, room_seed, radius, pillars)
+	world.build(act_data, room_seed, radius, pillars, Run3D.room_kind if Run3D.active else "menu")
 	vfx = VFX3D.create(self, act_data, radius)
 	hero = Hero3D.new()
 	hero.room = self
@@ -125,7 +120,7 @@ func _on_omen_picked(id: String) -> void:
 func _start_room() -> void:
 	frozen = false
 	var kind := Run3D.room_kind
-	hero.global_position = Vector3(0, 0, 3.0)
+	hero.global_position = world.hero_start()
 	Fx.ambience("amb_%d" % (Run3D.act + 1))
 	if kind in ["store", "spring"]:
 		Fx.music("hub")
@@ -162,9 +157,11 @@ func _start_room() -> void:
 		"cursed":
 			var r := RandomNumberGenerator.new()
 			r.seed = Run3D.rng.randi()
-			for i in 5:
+			for i in mini(16, int(5 * world.area_scale())):
 				var a := r.randf() * TAU
 				var spot := Vector3(cos(a), 0, sin(a)) * r.randf_range(3.5, world.ARENA_RADIUS - 3.0)
+				if spot.distance_to(world.hero_start()) < 4.0:
+					continue
 				_pools.append([spot, 1.8])
 				var pool := make_ring(Color(1.0, 0.1, 0.2))
 				pool.position = spot + Vector3.UP * 0.05
@@ -276,11 +273,11 @@ func _process(delta: float) -> void:
 func _run_fight(delta: float) -> void:
 	var kind := Run3D.room_kind
 	_spawn_left -= delta
-	var cap := mini(MAX_ALIVE, 13 + Run3D.act * 6 + int(time_in_room * 0.35))
+	var cap := mini(MAX_ALIVE, 13 + Run3D.act * 6 + int(time_in_room * 0.35) + (5 if world.area_scale() > 2.0 else 0))
 	if Run3D.twist == "swarm":
 		cap = MAX_ALIVE
 	if _spawn_left <= 0.0 and to_spawn > 0 and kind != "boss":
-		_spawn_left = 0.9 if kind != "survive" else 0.55
+		_spawn_left = (0.9 if kind != "survive" else 0.55) * (0.85 if world.area_scale() > 2.0 else 1.0)
 		var batch := 2 + Run3D.act + (2 if kind == "survive" else 0)
 		# Now and then a pack rises in a ring around you.
 		var ring := randf() < 0.22 and enemies.size() + 6 <= cap
@@ -305,6 +302,7 @@ func _run_fight(delta: float) -> void:
 			for e in enemies.duplicate():
 				e.take_hit(99999, Vector3.ZERO)
 	_hazards(delta)
+	world.regroup(enemies, hero.global_position, delta)
 	var done := false
 	if kind == "boss":
 		done = boss != null and boss.dead
@@ -1419,7 +1417,7 @@ func _place_camera(delta: float) -> void:
 		return
 	var offset := Vector3(0, 21.0, 14.0)
 	_look_ahead = _look_ahead.lerp(hero._move * 1.6, minf(1.0, delta * 3.0))
-	var target := hero.global_position + offset + _look_ahead
+	var target := world.clamp_focus(hero.global_position + _look_ahead) + offset
 	_camera.global_position = _camera.global_position.lerp(target, minf(1.0, delta * 6.0))
 	_shake = maxf(0.0, _shake - delta * 1.5)
 	var jitter := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.5

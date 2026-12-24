@@ -62,7 +62,7 @@ func _play_run() -> void:
 			last_key = key
 			room_time = 0.0
 			room_start_hp = hero.health
-			print("  act %d room %d: %s, reward %s, twist %s, level %d, nodes %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.reward, Run3D.twist, Run3D.level, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+			print("  act %d room %d: %s (%s), reward %s, twist %s, level %d, nodes %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, room.world.layout_name(), Run3D.reward, Run3D.twist, Run3D.level, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 		room_time += 1.0 / 60.0
 		if not mortal:
 			hero.health = hero.max_health
@@ -84,7 +84,10 @@ func _play_run() -> void:
 		if room.state == "fight":
 			_steer(room, hero)
 			if room_time > ROOM_LIMIT:
-				problems.append("act %d room %d (%s, twist %s) still fighting after %d s" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.twist, int(ROOM_LIMIT)])
+				var far := 0.0
+				for e: Corrupted3D in room.enemies:
+					far = maxf(far, e.global_position.distance_to(hero.global_position))
+				problems.append("act %d room %d (%s, %s, twist %s) still fighting after %d s (%d foes left, farthest %.0f m)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, room.world.layout_name(), Run3D.twist, int(ROOM_LIMIT), room.enemies.size() + room.to_spawn, far])
 				room.to_spawn = 0
 				room.survive_left = 0.0
 				if room.boss:
@@ -195,6 +198,8 @@ func _steer(room: Node, hero: Hero3D) -> void:
 		push += Vector3(-at.x, 0, -at.z).normalized() * (flat.length() - limit)
 	if push.length() < 0.15:
 		push = Vector3(cos(Time.get_ticks_msec() * 0.0007), 0, sin(Time.get_ticks_msec() * 0.0007)) * 0.3
+	# Walk around walls, water and rocks instead of pushing into them.
+	push = room.world.steer(at, push, hero.radius) * push.length()
 	var dir := Vector2(push.x, push.z).normalized()
 	_set_move(dir)
 	if danger and hero.dash_charges > 0:
