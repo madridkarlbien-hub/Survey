@@ -431,7 +431,7 @@ const EL = { fire: '#ff6a2a', bolt: '#ffcf3a', tide: '#4cb8ff', wind: '#46dc94',
 const EYECOL = { fire: '#d8481f', bolt: '#c98a12', tide: '#2479c9', wind: '#1e9a62', dark: '#7a4fc4', iron: '#a8602c' };
 const EYEMAP = { round: 'bright', sharp: 'sharp', sleepy: 'tired', closed: 'closed', narrow: 'stern', wide: 'round', cat: 'cat', blank: 'glow', kind: 'gentle', tired: 'hollow' }, BROWMAP = { flat: 'straight', angry: 'angry', thick: 'thick', thin: 'thin', worried: 'worried', bushy: 'bushy', cocky: 'cocky', none: 'none' };
 function resolve(look, o) {
-  const el = o.el || 'fire', id = o.id || '', form = o.form || look.form || 1, B = { ...(BUILD[look.build] || BUILD.average) }, fem = look.fem ?? FEM.has(id), kid = look.build === 'kid', small = look.build === 'small', big = B.lb > 1.35, old = look.build === 'stooped' || look.face === 'wrinkles';
+  const el = o.el || 'fire', id = o.id || '', form = o.form || look.form || 1, B = { ...(BUILD[look.build] || BUILD.average) }, fem = look.frame ? look.frame === 'slender' : look.fem ?? FEM.has(id), kid = look.build === 'kid', small = look.build === 'small', big = B.lb > 1.35, old = look.build === 'stooped' || look.face === 'wrinkles';
   B.fem = fem; if (fem) { B.bu = kid ? 0 : small ? .55 : look.build === 'stooped' ? .5 : 1; if (!kid) { B.ws *= .86; B.hp *= 1.06; B.sh *= .92; B.ch *= .93; B.mu *= .4; } }
   const rk = window.Arc && Arc.LOOKS && ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].includes(look.skin), skin = Hx(look.skin || 's2', 'skin');
   const F = { id, el, form, fem, kid, old, big, look, skin, hair: Hx(look.hairCol || 'black', 'hair'), eyes: EYEMAP[look.eyes] || 'bright', brows: BROWMAP[look.brow] || 'straight', eyeC: look.eyeC || EYECOL[el], elC: EL[el],
