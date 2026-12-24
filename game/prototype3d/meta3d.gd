@@ -55,7 +55,7 @@ const LAGIM := {
 
 ## Talaan categories, in display order: [key, title].
 const CODEX := [["weapons", "Weapons"], ["evolutions", "Evolutions"], ["boons", "Boons"],
-	["relics", "Anting-anting"], ["foes", "Foes"], ["bosses", "Bosses"]]
+	["relics", "Anting-anting"], ["foes", "Foes"], ["bosses", "Bosses"], ["deities", "Gods"], ["words", "Salita"]]
 const BOSS_LORE := {
 	"kalansay": "Lord of the bone forest. Slams, charges, and calls rains of bone.",
 	"mangkukulam": "The swamp witch. Curses the ground and blinks away.",
@@ -253,10 +253,19 @@ static func codex_entries(category: String) -> Array:
 		"bosses":
 			for act in Data3D.ACTS:
 				out.append({"id": act["boss"], "name": act["boss_name"], "blurb": "%s\nGuards %s." % [BOSS_LORE.get(act["boss"], ""), act["name"]], "icon": "crown", "color": Color(1.0, 0.3, 0.35)})
+		"deities": # met by talking to them in the hub (Lore3D)
+			for id in Lore3D.SPEAKERS:
+				var sp: Dictionary = Lore3D.SPEAKERS[id]
+				out.append({"id": id, "name": sp["name"], "blurb": sp["title"], "icon": sp["icon"], "color": sp["color"]})
+		"words": # the glossary: always open, not counted
+			for pair in Lore3D.GLOSSARY:
+				out.append({"id": pair[0], "name": pair[0], "blurb": pair[1], "icon": "star", "color": Color(0.95, 0.85, 0.6)})
 	return out
 
 
 static func discovered(category: String, id: String) -> bool:
+	if category == "words":
+		return true
 	return id in (SaveData.codex.get(category, []) as Array)
 
 
@@ -273,6 +282,8 @@ static func codex_count() -> Vector2i:
 	var found := 0
 	var total := 0
 	for c in CODEX:
+		if c[0] == "words":
+			continue
 		for e in codex_entries(c[0]):
 			total += 1
 			if discovered(c[0], e["id"]):

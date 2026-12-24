@@ -34,6 +34,7 @@ var fighting := false
 var hero: Hero3D
 var menu: CardMenu3D
 var codex: Codex3D
+var talk: Dialogue3D # the gods' lines (Lore3D)
 var near := "" # the station in reach
 var _camera: Camera3D
 var _blockers: Array = [] # [Vector3 center, radius]
@@ -68,11 +69,13 @@ func _ready() -> void:
 	add_child(menu)
 	codex = Codex3D.new()
 	add_child(codex)
+	talk = Dialogue3D.new()
+	add_child(talk)
 	_build_world()
 	_build_stations()
 	_build_statues()
 	_build_hud()
-	for panel: Object in [menu, codex]:
+	for panel: Object in [menu, codex, talk]:
 		panel.connect(&"closed", _on_panel_closed)
 	menu.opened.connect(_on_panel_opened)
 	_spawn_hero(Vector3(0, 0, 4.6))
@@ -81,6 +84,7 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.current = true
 	_place_camera(1.0)
+	talk.attach(self) # "!" over gods with new lines; the ending card after a win
 	Fx.music("hub")
 	_refresh_hud()
 	if SaveData.records.get("runs", 0) == 0:
@@ -159,7 +163,7 @@ func damage_number(_at: Vector3, _amount: int, _color: Color, _big := false) -> 
 
 func _process(delta: float) -> void:
 	_time += delta
-	frozen = menu.is_open() or codex.is_open()
+	frozen = menu.is_open() or codex.is_open() or talk.is_open()
 	_place_camera(delta)
 	_update_near()
 	if _orb:
@@ -179,6 +183,11 @@ func _update_near() -> void:
 			if d < float(STATIONS[id]["reach"]) and d < best_d:
 				best = id
 				best_d = d
+		for pair in STATUES: # deity statues: press E to talk
+			var d := Vector2(hero.global_position.x - pair[1].x, hero.global_position.z - pair[1].z).length()
+			if d < 2.7 and d < best_d:
+				best = pair[0]
+				best_d = d
 	near = best
 	for id in _station_rings:
 		var mat: ShaderMaterial = _station_rings[id]
@@ -189,12 +198,12 @@ func _update_near() -> void:
 	if near == "":
 		_prompt.text = ""
 	else:
-		_prompt.text = "%s  -  %s" % [STATIONS[near]["name"], STATIONS[near]["hint"]]
+		_prompt.text = "%s  -  %s" % [STATIONS[near]["name"], STATIONS[near]["hint"]] if STATIONS.has(near) else "%s  -  Speak" % Lore3D.speaker_name(near)
 	_overlay.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if codex.is_open():
+	if codex.is_open() or talk.is_open():
 		return
 	if menu.is_open():
 		if event.is_action_pressed("pause"):
@@ -231,7 +240,8 @@ func open_station(id: String) -> void:
 	match id:
 		"shrine":
 			_shrine_page = 0
-			_open_shrine()
+			if not talk.speak_first("bathala", _open_shrine): # Bathala greets you first when he has news
+				_open_shrine()
 		"heroes":
 			_open_heroes()
 		"pact":
@@ -241,6 +251,8 @@ func open_station(id: String) -> void:
 			codex.open()
 		"gate":
 			_open_gate()
+		_:
+			talk.speak(id)
 
 
 # --- Bathala's Shrine ------------------------------------------------------------
@@ -508,7 +520,7 @@ func _draw_overlay() -> void:
 		var tw := UI3D.TITLE_FONT.get_string_size(_prompt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var w := tw + 80.0
 		var rect := Rect2((view.x - w) / 2.0, view.y - 126.0, w, 46.0)
-		UI3D.panel(_overlay, rect, STATIONS[near]["color"] if near != "" else UI3D.GOLD)
+		UI3D.panel(_overlay, rect, STATIONS[near]["color"] if STATIONS.has(near) else Lore3D.speaker_color(near))
 		UI3D.keycap(_overlay, rect.position + Vector2(18, 32), "E", 18, UI3D.GOLD_HI)
 		_overlay.draw_string(UI3D.TITLE_FONT, rect.position + Vector2(60, 32), _prompt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UI3D.CREAM)
 

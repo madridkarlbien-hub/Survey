@@ -137,6 +137,7 @@ Doors between rooms offer: combat rewards (upgrade, heal, XP, ginto, deity boon)
 - Still open: ~20% of runs have one room past the bot's 100 s limit, mostly a boss on its last 10% HP or the Mangkukulam blinking 20+ m away (the bot does not chase); those rooms are force-cleared, so the win rate is slightly flattering. Act-3 boss time varies a lot with the build (8 s to 100 s); no single evolution stood out (non-evolved builds also hit 8 s). A winning run is still a bit short of the 12-18 min goal: more rooms per act would close that gap better than more HP
 
 ## Cultural Accuracy (before release)
+- Story layer (Dec 24, narrative pass): all text in `prototype3d/lore3d.gd` (Lore3D: ~22 reactive lines per god + Bathala at the shrine, boss name cards/taunts/phase lines, act legends, one ending per win = one moon returned, Talaan lore + Salita glossary). `dialogue3d.gd` = hub portrait box, "!" markers, ending card; `story_card3d.gd` = in-run cards (never pause; off when `Fx.hitstop_enabled` is false, i.e. bot/tests). Saved in `SaveData.story3d` (seen, beats, last, boss_meets, pending_ending). Sources and care notes: `docs/lore_sources.md`. Shots: `tools/story_shot.gd`. Tests: `tests/test_lore3d.gd`
 - Deities are mostly from Tagalog tradition; names, domains and stories vary by source and region. Verify against good sources (or a folklore expert) and depict them respectfully. Bathala (rare boon / hub) and Tala (5th deity) are saved for later.
 
 ## Open Decisions

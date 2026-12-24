@@ -163,6 +163,7 @@ func _start_room() -> void:
 	if Run3D.twist != "":
 		title += "\nTwist: %s - %s" % [Data3D.TWISTS[Run3D.twist]["name"], Data3D.TWISTS[Run3D.twist]["blurb"]]
 	banner(title, 3.5)
+	Lore3D.act_intro(self) # act card with its legend (first room of an act)
 	if Run3D.rooms_cleared > 0:
 		_hint_left = 0.0
 
@@ -185,7 +186,7 @@ func boss_name() -> String:
 func _spawn_boss() -> void:
 	boss = spawn_enemy(Data3D.ACTS[Run3D.act]["boss"], false, Vector3(0, 0, -4))
 	Fx.play("boss_roar")
-	banner(boss_name(), 2.5)
+	Lore3D.boss_intro(self, Data3D.ACTS[Run3D.act]["boss"]) # name card + taunt (or the plain banner)
 	shake(0.6)
 
 
@@ -728,6 +729,7 @@ func _results(won: bool) -> void:
 	SaveData.save_game()
 	var news := _update_records(won)
 	var found := Meta3D.finish_run(won)
+	Lore3D.record_run(won) # story beats for the gods' lines and the ending
 	results = Results3D.new()
 	results.setup(won, diwa, news)
 	results.codex_found = found
