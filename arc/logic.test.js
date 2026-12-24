@@ -1,12 +1,14 @@
-// Tournament Arc 2: rule checks and bots that play whole tournaments. Run: node arc/logic.test.js [runs per bot] [part: checks bots fighters gear leaders]
+// Tournament Arc 2: rule checks and bots that play whole tournaments. Run: node arc/logic.test.js  (quick, about 20 s: rules in full, balance as a small sample with wide limits)
+// Longer: node arc/logic.test.js bots|fighters|gear|leaders|checks [size, 1 = full]   One part per run, each under a minute.
 // Author: Karl Bien Madrid
 'use strict';
-const A = require('./logic.js'), R = +process.argv[2] || 150, part = require.main === module ? process.argv[3] || '' : 'none', want = p => !part || part === p;
+const A = require('./logic.js'), part = require.main === module ? process.argv[2] || '' : 'none', SIZE = +process.argv[3] || (part ? 1 : .17), R = Math.ceil(150 * SIZE), slack = part ? 0 : 14, want = p => !part || part === p;
 const pct = (a, b) => Math.round(a / Math.max(1, b) * 100), units = run => [...run.team, ...run.bench].filter(Boolean);
 
 /* ---- drafting ---- */
-const CURVE = [0, 6, 13, 13, 13]; // what a bonus level is worth
-const score = (t, tech) => t.reduce((s, u) => s + A.worth(u) * 2 + Object.values(u.plus || {}).reduce((a, b) => a + b, 0) * 8, 0) + Object.values(A.bonuses(t, tech)).reduce((s, b) => s + [0, 5, 10][b.lv], 0) + (t.some(u => A.byId[u.id].tr === 'guard') ? 4 : 0) + (t.some(u => u.id === 'cap') ? 2 : -50) + (t.some(u => u.id !== 'cap' && (A.build(u).move.breaks || A.build(u).move.sec)) ? 3 : 0);
+// the same count as A.bonuses, without building sets (this runs very often)
+const extra = (t, tech = []) => { const c = {}, faces = tech.includes('faces'); for (const u of t) { const f = A.byId[u.id], g = u.gear && u.gear[2] === '-' ? u.gear.slice(3) : null; c[f.el] = (c[f.el] || 0) + 1; c[f.tr] = (c[f.tr] || 0) + 1; if (g && g !== f.el && g !== f.tr && !(faces && u.id === 'cap' && A.TROPES[g])) c[g] = (c[g] || 0) + 1; } if (faces) { const me = t.find(u => u.id === 'cap'); if (me) for (const k in c) if (A.TROPES[k] && k !== A.byId.cap.tr) c[k]++; } let s = 0; for (const k in c) { const at = (A.ELEMENTS[k] || A.TROPES[k]).at; s += c[k] >= at[1] ? 10 : c[k] >= at[0] ? 5 : 0; } return s; };
+const score = (t, tech) => t.reduce((s, u) => s + A.worth(u) * 2 + Object.values(u.plus || {}).reduce((a, b) => a + b, 0) * 8, 0) + extra(t, tech) + (t.some(u => A.byId[u.id].tr === 'guard') ? 4 : 0) + (t.some(u => u.id === 'cap') ? 2 : -50) + (t.some(u => u.id !== 'cap' && (A.build(u).move.breaks || A.build(u).move.sec)) ? 3 : 0);
 function best(all, n, tech) { let top = [], s = -1e9; const k = Math.min(n, all.length), go = (i, t) => { if (t.length === k) { const v = score(t, tech); if (v > s) { s = v; top = t.slice(); } return; } for (let j = i; j < all.length; j++) { t.push(all[j]); go(j + 1, t); t.pop(); } }; go(0, []); return top; }
 function settle(run, skill, r) {
   const all = units(run), t = skill.draft ? best(all, A.teamSize(run.round), run.tech) : all.slice(0, A.teamSize(run.round)); let rest = all.filter(u => !t.includes(u));
@@ -26,7 +28,7 @@ function shopping(run, skill, r) {
 // blur: how often it buys the second best card; form .5: two fighters end up in the wrong place
 // think: seconds between actions; see: chance to notice a wind-up; react: seconds needed; plan: 0 presses anything, 1 chains, 2 saves a stop and aims
 const SKILLS = {
-  random: { draft: 0, form: 0, think: 1.6, see: .05, react: .9, plan: 0, counter: 0 }, careless: { draft: 1, form: .5, blur: .8, think: 1.45, see: .2, react: .8, plan: 0, counter: .1 },
+  random: { draft: 0, form: 0, think: 1.6, see: .05, react: .9, plan: 0, counter: 0 }, careless: { draft: 1, form: .5, blur: .8, think: 1.7, see: .15, react: .8, plan: 0, counter: .1 },
   decent: { draft: 1, form: 1, blur: .8, think: 1.2, see: .42, react: .55, plan: 1, counter: .3 }, sharp: { draft: 1, form: 1, think: .4, see: .92, react: .32, plan: 2, counter: .9 },
 };
 function hands(skill, seed) {
@@ -71,29 +73,29 @@ const fails = [], check = (name, ok, more = '') => { console.log((ok ? 'ok    ' 
 if (want('bots')) {
   const goals = { random: [0, 12], careless: [17, 28], decent: [48, 63], sharp: [80, 100] }; let t0 = Date.now();
   for (const [name, rank, hard] of [['random', 0], ['careless', 0], ['decent', 0], ['sharp', 0], ['decent', 3], ['sharp', 3], ['sharp', 7], ['decent', 0, true]]) {
-    const st = {}; let won = 0; const n = rank || hard ? Math.ceil(R / 2) : R; for (let i = 1; i <= n; i++) won += play(i * 101, name, rank, hard, st).round > A.WINS; const p = pct(won, n), tm = st.times.sort((a, b) => a - b), g = !rank && !hard && goals[name];
-    check(`${name} rank ${rank}${hard ? ' always hard' : ''}: title ${p}%`, !g || p >= g[0] && p <= g[1], `| match ${tm[tm.length >> 1].toFixed(0)} s (${tm[Math.floor(tm.length * .1)].toFixed(0)}-${tm[Math.floor(tm.length * .9)].toFixed(0)}) | per match: ${(st.counters / st.fights).toFixed(1)} counters ${(st.braces / st.fights).toFixed(1)} braces ${(st.combos / st.fights).toFixed(1)} combos | won ` + Object.entries(st.round).map(([k, [w, m, t]]) => `${k}:${pct(w, m)}%/${(t / m).toFixed(0)}s`).join(' '));
+    const st = {}; let won = 0; if (!part && (rank || hard)) continue; const n = rank || hard ? Math.ceil(R / 3) : R; for (let i = 1; i <= n; i++) won += play(i * 101, name, rank, hard, st).round > A.WINS; const p = pct(won, n), tm = st.times.sort((a, b) => a - b), g = !rank && !hard && goals[name];
+    check(`${name} rank ${rank}${hard ? ' always hard' : ''}: title ${p}%`, !g || p >= g[0] - slack && p <= g[1] + slack, `| match ${tm[tm.length >> 1].toFixed(0)} s (${tm[Math.floor(tm.length * .1)].toFixed(0)}-${tm[Math.floor(tm.length * .9)].toFixed(0)}) | per match: ${(st.counters / st.fights).toFixed(1)} counters ${(st.braces / st.fights).toFixed(1)} braces ${(st.combos / st.fights).toFixed(1)} combos | won ` + Object.entries(st.round).map(([k, [w, m, t]]) => `${k}:${pct(w, m)}%/${(t / m).toFixed(0)}s`).join(' '));
     if (name === 'decent' && !rank && !hard) console.log('      leaders beaten: ' + line(table(st.leader)));
   }
 }
 if (want('fighters')) {
-  const st = {}, ph = {}, add = (o, k, w) => { const x = o[k] ||= [0, 0]; x[0] += w; x[1]++; }; let tm = 0; const n = 5000;
+  const st = {}, ph = {}, add = (o, k, w) => { const x = o[k] ||= [0, 0]; x[0] += w; x[1]++; }; let tm = 0; const n = Math.round(9000 * SIZE);
   for (let i = 0; i < n; i++) { const f = i % 2 ? 3 : 1, a = team(12, 4, f), b = team(12, 4, f); if (f > 1) for (const u of [...a, ...b]) if (u) u.path = mix() < .5 ? 0 : 1; const r = A.simulate(a, b, 1, 'gym'); tm += r.time; [[a, r.win], [b, !r.win]].forEach(([t, w]) => t.forEach(u => { if (u) { add(st, u.id, w); if (f > 1) add(ph, u.id + ' ' + 'ab'[u.path], w); } })); }
-  const l = table(st), p = table(ph); check('48 fighters inside 40-60% at equal cost', l.length === 48 && l.every(x => x[1] >= 40 && x[1] <= 60), `average mirror match ${(tm / n).toFixed(0)} s`); console.log('      ' + line(l)); check('96 paths inside 35-65%', p.length === 96 && p.every(x => x[1] >= 35 && x[1] <= 65), `best ${line(p.slice(0, 4))} | worst ${line(p.slice(-4))}`);
+  const l = table(st), p = table(ph); check('48 fighters inside 40-60% at equal cost', l.length === 48 && l.every(x => x[1] >= 40 && x[1] <= 60), `average mirror match ${(tm / n).toFixed(0)} s`); console.log('      ' + line(l)); check('96 paths inside 35-65%', p.length === 96 && p.every(x => x[1] >= 35 - slack && x[1] <= 65 + slack), `best ${line(p.slice(0, 4))} | worst ${line(p.slice(-4))}`);
 }
 if (want('gear')) {
   const g = {}, c = {}, b = {}, add = (o, k, w) => { const x = o[k] ||= [0, 0]; x[0] += w; x[1]++; };
-  for (let i = 0; i < 6400; i++) { const x = team(12), y = team(12), id = A.GEAR[i % A.GEAR.length].id; mix.pick(x.filter(Boolean)).gear = id; add(g, id, duel(x, y)); }
-  const l = table(g); check('gear: every piece helps, none decides', l.every(x => x[1] >= 48 && x[1] <= 70), line(l));
-  for (let i = 0; i < 4000; i++) { const x = team(15, 5), y = team(15, 5), w = duel(x, y); [[x, w], [y, !w]].forEach(([t, w]) => { const o = A.bonuses(t); for (const k in o) if (o[k].lv) add(b, k + o[k].lv, w); }); } console.log('      team bonuses: ' + line(table(b)));
-  for (let i = 0; i < 5000; i++) { const s = mix.pick(Object.keys(A.STYLES)), m = mix.pick(Object.keys(A.MOVES)), q = mix.pick(Object.keys(A.MODS)), x = team(12).filter(Boolean), y = team(12), j = x.findIndex(u => A.byId[u.id].cost === 3); if (j < 0) continue; A.setCaptain({ style: s, key: m, mod: q, el: mix.pick(Object.keys(A.ELEMENTS)), tr: mix.pick(Object.keys(A.TROPES)) }); x[j] = { id: 'cap', form: 1, gear: null }; const w = duel(A.formation(x), y); for (const k of [s, m, q]) add(c, k, w); } A.setCaptain(A.CAPTAIN);
-  const t = table(c); check('captain: every style, move and modifier is playable', t.every(x => x[1] >= 38 && x[1] <= 68), line(t));
+  for (let i = 0; i < 9000 * SIZE; i++) { const x = team(12), y = team(12), id = A.GEAR[i % A.GEAR.length].id; mix.pick(x.filter(Boolean)).gear = id; add(g, id, duel(x, y)); }
+  const l = table(g); check('gear: every piece helps, none decides', l.every(x => x[1] >= 49 - slack * 2 && x[1] <= 68 + slack * 2), line(l));
+  for (let i = 0; i < 4000 * SIZE; i++) { const x = team(15, 5), y = team(15, 5), w = duel(x, y); [[x, w], [y, !w]].forEach(([t, w]) => { const o = A.bonuses(t); for (const k in o) if (o[k].lv) add(b, k + o[k].lv, w); }); } console.log('      team bonuses: ' + line(table(b)));
+  for (let i = 0; i < 5000 * SIZE; i++) { const s = mix.pick(Object.keys(A.STYLES)), m = mix.pick(Object.keys(A.MOVES)), q = mix.pick(Object.keys(A.MODS)), x = team(12).filter(Boolean), y = team(12), j = x.findIndex(u => A.byId[u.id].cost === 3); if (j < 0) continue; A.setCaptain({ style: s, key: m, mod: q, el: mix.pick(Object.keys(A.ELEMENTS)), tr: mix.pick(Object.keys(A.TROPES)) }); x[j] = { id: 'cap', form: 1, gear: null }; const w = duel(A.formation(x), y); for (const k of [s, m, q]) add(c, k, w); } A.setCaptain(A.CAPTAIN);
+  const t = table(c); check('captain: every style, move and modifier is playable', t.every(x => x[1] >= 38 - slack && x[1] <= 68 + slack), line(t));
 }
 if (want('leaders')) {
   // The same decent player meets every leader with an average round 5 team; then every camp gift is tried against no gift.
-  const rounds = {}, st = {}, n = 60; for (const l of A.LEADERS) for (let i = 1; i <= n; i++) {
+  const rounds = {}, st = {}, n = part ? 200 : 25; for (const l of A.LEADERS) for (let i = 1; i <= n; i++) {
     const mine = team(15, 5, 2).map(u => u && { ...u, path: 0 }); const j = mine.findIndex(Boolean); mine[j] = { id: 'cap', form: 2, gear: null, slot: j }; const rest = team(12, 4).filter(Boolean).slice(0, 4), foes = A.formation([{ id: l.fighter, form: 2, gear: null, path: null }, ...rest.map((u, k) => ({ ...u, form: k < 2 ? 2 : 1, path: 0 }))]);
-    const f = new A.Fight(mine, foes, 1.35, 'gym', { rule: l.rule }), h = hands(SKILLS.decent, i); let fired = 0; while (!f.over()) { h(f); fired += f.step().some(e => e[1] === 'rule' || e[1] === 'hit' && e[5] === 'floor'); } (st[l.id] ||= [0, 0])[0] += f.win(); st[l.id][1]++; rounds[l.id] = (rounds[l.id] || 0) + fired;
+    const f = new A.Fight(mine, foes, 1.35, 'gym', { rule: l.rule }), h = hands(SKILLS.decent, i); let fired = 0; const cast = f.cast; f.cast = (...a) => { const e = cast(...a); fired += e.some(x => x[1] === 'rule'); return e; }; while (!f.over()) { h(f); fired += f.step().some(e => e[1] === 'rule' || e[1] === 'hit' && e[5] === 'floor'); } (st[l.id] ||= [0, 0])[0] += f.win(); st[l.id][1]++; rounds[l.id] = (rounds[l.id] || 0) + fired;
   }
   check('every leader rule happens in a fight', A.LEADERS.every(l => ['duel', 'copy'].includes(l.rule) || rounds[l.id] > n / 3)); console.log('      a decent player beats, at the same strength: ' + line(table(st)));
 }
@@ -101,11 +103,12 @@ if (want('checks')) {
   const el = Object.keys(A.ELEMENTS), J = JSON.stringify, cp = x => JSON.parse(J(x));
   const slots = t => t.every((u, i) => !u || u.slot === i);
   check('48 fighters, 8 of every element and role, two paths each', A.FIGHTERS.length === 48 && [...el, ...Object.keys(A.TROPES)].every(k => A.FIGHTERS.filter(f => f.el === k || f.tr === k).length === 8) && A.FIGHTERS.every(f => f.paths.length === 2 && f.paths.every(p => p.text && !/undefined/.test(p.text)) && f.move.text));
-  let bad = []; for (const f of Object.values(A.byId)) { for (const k in A.LOOKS) if (!A.LOOKS[k].some(x => x[0] === f.look[k])) bad.push(f.id + ' ' + k); if (!A.SWATCH.hair.some(x => x[0] === f.look.hairCol) || ![f.look.col, f.look.col2].every(c => A.SWATCH.cloth.some(x => x[0] === c)) || ![...A.SWATCH.skin, ...A.SWATCH.odd].some(x => x[0] === f.look.skin)) bad.push(f.id + ' swatch'); }
+  let bad = []; for (const f of Object.values(A.byId)) { for (const k in A.LOOKS) if (!(k === 'frame' && f.look[k] === undefined) && !A.LOOKS[k].some(x => x[0] === f.look[k])) bad.push(f.id + ' ' + k); if (!A.SWATCH.hair.some(x => x[0] === f.look.hairCol) || ![f.look.col, f.look.col2].every(c => A.SWATCH.cloth.some(x => x[0] === c)) || ![...A.SWATCH.skin, ...A.SWATCH.odd].some(x => x[0] === f.look.skin)) bad.push(f.id + ' swatch'); }
   check('every look uses listed parts', !bad.length, bad.join(', ')); check('no two fighters share hair, outfit and build', new Set(A.FIGHTERS.map(f => f.look.hair + f.look.outfit + f.look.build)).size === 48);
   check('counts: 15 combos, 12 techniques, 10 arenas, 6 styles, 8 leaders and 2 special ones, 16+ camp events, 8 ranks', Object.keys(A.COMBOS).length === 15 && Object.keys(A.TECHS).length === 12 && A.ARENAS.length === 10 && Object.keys(A.STYLES).length === 6 && A.LEADERS.length === 10 && A.CAMP.length >= 16 && A.RANKS.length === 8, A.CAMP.length + ' events');
+  const old = { ...A.CAPTAIN.look, frame: undefined }; delete old.frame; A.setCaptain({ look: old }); const d1 = A.byId.cap.look.frame; A.setCaptain({ look: { ...old, frame: 'slender' } }); check('captain frame: kept when chosen, sturdy when missing, fighters have none', d1 === 'sturdy' && A.byId.cap.look.frame === 'slender' && A.byId.dark.look.frame === 'slender' && A.FIGHTERS.every(f => !('frame' in f.look))); A.setCaptain(A.CAPTAIN);
   let same = true, count = 0, sane = true; const names = new Set(), known = 'swing hit link move wind echo counter brace combo focus stun heal buff dodge rise fall bond shift rule rush over'.split(' ');
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < (part ? 4000 : 800); i++) {
     const g = () => mix() < .5 ? mix.pick(A.GEAR).id : null, dress = t => t.map(u => u && { ...u, gear: g(), form: 1 + Math.floor(mix() * 3), path: mix() < .5 ? 0 : 1 }), a = dress(team(15, 5)), b = dress(team(15, 5)), ar = mix.pick(A.ARENAS).id, rule = mix.pick(A.LEADERS), o = { rule: rule.rule, rank: i % 8, tech: Object.keys(A.TECHS).filter(() => mix() < .3), mods: { energy: 20, regen: .01, mark: .3, link: 1 } }; if (mix() < .7) { a[a.findIndex(Boolean)] = { id: 'cap', form: 2, gear: g(), second: mix.pick(Object.keys(A.MOVES)) }; b[b.findIndex(Boolean)] = { id: rule.fighter, form: 2, gear: null }; }
     A.setCaptain({ style: mix.pick(Object.keys(A.STYLES)), key: mix.pick(Object.keys(A.MOVES)), mod: mix.pick(Object.keys(A.MODS)), el: mix.pick(el), tr: mix.pick(Object.keys(A.TROPES)) });
     const run = () => { const f = new A.Fight(cp(a), cp(b), 1, ar, o), h = hands(SKILLS[['random', 'decent', 'sharp'][i % 3]], i), out = []; let k = 0; while (!f.over() && k++ < 2000) { h(f); for (const e of f.step()) { names.add(e[1]); if (i < 60) out.push(e); } for (const u of f.units) if (!(u.hp >= 0 && u.hp <= u.max + .01 && u.sh >= 0 && u.en >= 0 && u.slot >= 0 && u.slot < 6 && Number.isFinite(u.atk * u.pow))) sane = false; for (const s of [0, 1]) { const l = f.units.filter(u => u.side === s && u.hp > 0).map(u => u.slot); if (new Set(l).size !== l.length) sane = false; } } if (k >= 2000) sane = false; return J(out); }; const x = run(); count++; if (i < 60 && run() !== x) same = false;

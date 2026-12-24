@@ -5,7 +5,7 @@ GRID    slot 0 1 2 = front row (left, middle, right ON SCREEN, seen from behind 
         has the same x on both sides, so slot 1 faces enemy slot 1. Arc.spot(side, slot) -> [x, z]. Side 0 = you (z > 0), side 1 = enemies.
 TEAM    an array of 6 cells, index = slot, null = empty. Unit {id, form 1-3, gear id|null, slot, path 0|1|null, plus {hp,atk,spd}, second key|null}
 FIGHT   f = new Arc.Fight(mine, theirs, power, arenaId, opts)  or, from a run, f = Arc.begin(run)  (does everything: foe, arena, techniques, camp)
-        opts {tech [ids], mods {next-match camp effects}, perk {atk,hp}, rule leader rule id, rank, auto (your side fires by itself), power0}
+        opts {tech [ids], mods {next-match camp effects}, perk {atk,hp}, rule leader rule id, rank, foeEnergy, auto (your side fires by itself), power0}
   f.units    [{n, side, slot, f (fighter data), id, form, gear, path, move (final special), move2 (captain's second)|null, hp, max, sh, en, stun, wind, windMax,
               target n|-1, dodge, burn [..], pow, haste, taunt, hit (seconds since last hurt), leader bool, dmg, healed}]   Your units come first, in slot order = Q W E R T.
   f.cast(n, target n|null, second bool)  -> events. Needs f.ready(n). Target may be an enemy or, for moves with who 'ally', a teammate. null = smart default (focus first).
@@ -23,7 +23,7 @@ EVENTS  every event is [time, name, ...]; numbers a, b, n are unit numbers, -1 =
   hit a b amount kind soaked kind: hit big burn thorn combo floor; soaked = part taken by the shield. a is -1 for burn and floor
   link n count               this special continues a chain (count 2+), sent right before move
   move n name chain power target key second   a special is released. power 1 = normal, up to 1.5 and more with chains. key = MOVES style: see move.kind. second = true for the captain's second
-  wind n seconds target name an enemy starts a wind-up        halt n     its wind-up ended without a move (it was stunned by a combo, or fell)
+  wind n seconds target name an enemy starts a wind-up. If it falls during it there is only 'fall'; if it is stopped there is a 'counter'.  echo n name   the captain's Echo repeat lands
   counter a b                a broke the wind-up of b         brace n b  guard n braces against b
   combo a b name key         team attack of a and b           focus n    -1 = cleared
   stun n sec                 heal n amount (specials and combos only)
@@ -34,10 +34,10 @@ EVENTS  every event is [time, name, ...]; numbers a, b, n are unit numbers, -1 =
   rush                       40 s have passed, everyone hits harder every second   over side   the winning side (last event)
 DATA    ELEMENTS TROPES FIGHTERS (48) byId (also leaders 'l-..', 'cap', 'dark') MOVES (captain specials) MODS (captain modifiers) STYLES (6) CAPTAIN (default)
         PAS (passives used by paths) GEAR gearById ARENAS (10) arenaById COMBOS (15) TECHS (12) LEADERS (8 + rival + dark) leaderById CAMP (22) campById PRIZES RANKS (8)
-        LOOKS {key: [[id, label], ...]}  SWATCH {hair, cloth, skin, odd}: [[id, label, hex], ...]; look.hairCol uses hair, col and col2 use cloth, skin uses skin or odd (odd = not for the captain)
+        LOOKS {key: [[id, label], ...]}  SWATCH {hair, cloth, skin, odd}: [[id, label, hex], ...]; (the id 'grey' is labeled Gray) look.hairCol uses hair, col and col2 use cloth, skin uses skin or odd (odd = not for the captain)
         fighter {id, name, el, tr, cost, hp, atk, spd, reach 'melee'|'far', aim front|back|weak|strong|charged, move, paths [{name, text, pas|move}, ..], say, look, bio}
         move {name, text, kind hit|area|stun|heal|shield|buff|curse, shape one|near|column|row|all|none, who (allies) self|ally|team|front|back|none, breaks, ...numbers}
-LOOK    {hair, hairCol, eyes, brow, skin, outfit, col, col2, weapon, head, back, build, aura, face, pose}   Arc.hex(id, 'hair'|'cloth'|'skin') -> '#rrggbb'
+LOOK    {hair, hairCol, eyes, brow, skin, outfit, col, col2, weapon, head, back, build, aura, face, pose, frame (captain only, optional: sturdy | slender)}   Arc.hex(id, 'hair'|'cloth'|'skin') -> '#rrggbb'
 RUN     newRun(seed, rank)  {v, seed, rank, round 1-8, lives, gold, team[6], bench[4], bag [gear ids], shop [5 ids|null], lock, tech, second, perk, mods, hard, bet,
           offer [3 gear]|null, camp [3 event ids]|null, learn [3 technique ids]|null, seconds [3 move keys]|null, rival {met, won}, log [{round, leader, win}]}
         buy(run, k)  sell(run, 'team'|'bench', i)  roll(run)  equip(run, bagIndex, where, i)  unequip(run, where, i)  place(run, where, i, where2, j) moves or swaps, false if full
@@ -55,7 +55,7 @@ const ELEMENTS = {
   fire: { name: 'Fire', color: '#e8421f', at: [2, 4], text: ['Fire fighters burn what they hit', 'The whole team burns what it hits'], school: 'Ember' },
   bolt: { name: 'Lightning', color: '#f0b400', at: [2, 4], text: ['Lightning fighters attack 35% faster', 'The whole team attacks 35% faster'], school: 'Thunder' },
   tide: { name: 'Water', color: '#1f7fcf', at: [2, 4], text: ['The team heals 1% every second', 'The team heals 2.4% every second'], school: 'Tidal' },
-  wind: { name: 'Wind', color: '#16a06c', at: [2, 4], text: ['Wind fighters dodge the first 2 hits', 'The whole team dodges the first 3 hits'], school: 'Gale' },
+  wind: { name: 'Wind', color: '#16a06c', at: [2, 4], text: ['Wind fighters dodge the first 2 hits', 'The whole team dodges the first 4 hits'], school: 'Gale' },
   dark: { name: 'Shadow', color: '#5d4a8c', at: [2, 4], text: ['Shadow fighters heal for 20% of their damage', 'The whole team heals for 25%'], school: 'Midnight' },
   iron: { name: 'Steel', color: '#b8643a', at: [2, 4], text: ['Steel fighters take 16% less damage', 'The whole team takes 15% less'], school: 'Iron' },
 };
@@ -63,7 +63,7 @@ const TROPES = {
   hero: { name: 'Hero', at: [2, 3], text: ['When a teammate falls, heroes heal 15% and gain 25% attack', 'They heal 20% and gain 35% attack'], school: 'Academy' },
   rival: { name: 'Rival', at: [2, 3], text: ['Rivals deal 30% more to anyone stronger than them', 'Rivals deal 45% more to everyone'], school: 'League' },
   mentor: { name: 'Mentor', at: [2, 3], text: ['The team starts with 30 energy', 'The team starts with 50 energy'], school: 'Temple' },
-  guard: { name: 'Guardian', at: [2, 3], text: ['Your front row starts with a 20% shield', 'The whole team starts with a 30% shield'], school: 'Bastion' },
+  guard: { name: 'Guardian', at: [2, 3], text: ['Your front row starts with a 20% shield', 'The whole team starts with a 40% shield'], school: 'Bastion' },
   trick: { name: 'Trickster', at: [2, 3], text: ['Enemies gain energy 20% slower', 'Enemies gain energy 38% slower'], school: 'Circus' },
   beast: { name: 'Beast', at: [2, 3], text: ['Beasts speed up as they lose health, up to 80%', 'Up to 110%, and beasts hit 50% harder under half health'], school: 'Den' },
 };
@@ -81,12 +81,13 @@ const LOOKS = {
   build: list('kid,small,slim,average,tall,stout,heavy,giant,stooped:Old and stooped'),
   aura: list('flame,sparks,bubbles,leaves,smoke,embers,petals,feathers,stars,gears,rain,moths'),
   face: list('none,scar,freckles,beard,moustache,paint:War paint,bandage,wrinkles,fangs,stitches,blush,mole,stubble'),
+  frame: [['sturdy', 'Sturdy'], ['slender', 'Slender']], // captain only and optional
   pose: list('fist:Fist up,arms:Arms crossed,point:Point at the crowd,bow:Polite bow,laugh:Big laugh,back:Turn away,flex,shoulder:Weapon on shoulder,sit:Sit down,dance'),
 };
 const sw = s => s.split(',').map(x => x.trim().split(':'));
 const SWATCH = {
-  hair: sw('black:Black:#1f1b22,brown:Brown:#5b3522,chestnut:Chestnut:#8e4a26,red:Red:#c5331f,orange:Orange:#ec7a22,blond:Blond:#efc453,white:White:#f1ebdc,grey:Grey:#8d8f94,navy:Navy:#26365e,teal:Teal:#1f7d7a,pink:Pink:#e58396,plum:Plum:#6a3551'),
-  cloth: sw('ink:Ink:#25232b,cream:Cream:#f0e2c4,red:Red:#c8321f,orange:Orange:#e5792a,gold:Gold:#dfa829,green:Green:#4a8442,teal:Teal:#1e7f7c,blue:Blue:#2c6cb4,navy:Navy:#27365f,plum:Plum:#6b3650,brown:Brown:#74492c,grey:Grey:#8b8d90'),
+  hair: sw('black:Black:#1f1b22,brown:Brown:#5b3522,chestnut:Chestnut:#8e4a26,red:Red:#c5331f,orange:Orange:#ec7a22,blond:Blond:#efc453,white:White:#f1ebdc,grey:Gray:#8d8f94,navy:Navy:#26365e,teal:Teal:#1f7d7a,pink:Pink:#e58396,plum:Plum:#6a3551'),
+  cloth: sw('ink:Ink:#25232b,cream:Cream:#f0e2c4,red:Red:#c8321f,orange:Orange:#e5792a,gold:Gold:#dfa829,green:Green:#4a8442,teal:Teal:#1e7f7c,blue:Blue:#2c6cb4,navy:Navy:#27365f,plum:Plum:#6b3650,brown:Brown:#74492c,grey:Gray:#8b8d90'),
   skin: sw('s1:Porcelain:#fbe3d0,s2:Fair:#f5cfae,s3:Peach:#eebb90,s4:Honey:#dba06f,s5:Tan:#c28352,s6:Bronze:#a0653c,s7:Brown:#7a4a2c,s8:Deep:#54321f'),
   odd: sw('steel:Steel:#9aa7ae,ash:Ash:#c9ccd4,moss:Moss:#7d9a5a,clay:Clay:#c0603f'),
 };
@@ -137,7 +138,7 @@ const MODS = {
 // Passives. Paths use them, one per fighter.
 const PAS = {
   leech: 'Heals for 20% of the damage it deals', burn: 'Normal hits burn', shield: 'Starts with a 25% shield', quick: 'Attacks 20% faster', tough: '25% more health', strong: '20% more attack', dodge: 'Dodges the first 3 hits', ready: 'Starts with 60 energy', charge: 'Gains energy 25% faster', thorns: 'Returns 20% of the damage it takes',
-  splash: 'Normal hits also strike a neighbour for 70%', reaper: 'Double damage to enemies under 30% health', regen: 'Heals 1.5% every second', rise: 'Gets up once with 35% health', cheer: 'Its special gives teammates 12 energy', jump: 'Normal hits can jump to the weakest enemy in any row', cover: 'Teammates beside and behind it take 15% less damage', grudge: 'Gains 25% attack each time a teammate falls',
+  splash: 'Normal hits also strike a neighbor for 70%', reaper: 'Double damage to enemies under 30% health', regen: 'Heals 1.5% every second', rise: 'Gets up once with 35% health', cheer: 'Its special gives teammates 12 energy', jump: 'Normal hits can jump to the weakest enemy in any row', cover: 'Teammates beside and behind it take 15% less damage', grudge: 'Gains 25% attack each time a teammate falls',
 };
 /* id name element role cost hp atk spd reach aim | special | path a | path b (a passive id, or a change to the special) | line | bio | look */
 const F = (id, name, el, tr, cost, hp, atk, spd, reach, aim, mv, a, b, say, bio, look) => {
@@ -191,7 +192,7 @@ const FIGHTERS = [
   F('marlow', 'Marlow', 'dark', 'trick', 3, 750, 70, .95, 'far', 'back', ['Vanishing Act', { x: 1.7, pull: true, breaks: true, aim: 'back' }], ['Your Card', { x: 2.6 }], ['Empty Sleeve', { drain: 40 }], 'Pick a row. Any row.', 'Sawed himself in half. Both halves got paid.', 'curls black closed cocky s4 suit plum gold cards tophat cape slim stars moustache bow'),
 
   F('rivet', 'Rivet', 'iron', 'hero', 2, 670, 50, .8, 'melee', 'front', ['Wrench Justice', { x: 4 }], ['Loose Screw', { x: 3.4, breaks: true }], ['Spare Parts', 'shield'], 'I can fix this. I can fix you.', 'Fixes bicycles. And people, roughly.', 'ponytail chestnut round thick s4 overalls blue orange wrench goggles backpack small gears bandage shoulder'),
-  F('viktor', 'Viktor', 'iron', 'rival', 4, 700, 68, .8, 'melee', 'strong', ['Perfect Form', { x: 2.2, shape: 'row' }], ['Flawless', { x: 2.8 }], ['Cold Steel', 'strong'], 'Adequate. For a warm-up.', 'Practises his victory pose more than his swing.', 'slick blond narrow cocky s1 suit cream blue rapier none cape tall gears none bow'),
+  F('viktor', 'Viktor', 'iron', 'rival', 4, 700, 68, .8, 'melee', 'strong', ['Perfect Form', { x: 2.2, shape: 'row' }], ['Flawless', { x: 2.8 }], ['Cold Steel', 'strong'], 'Adequate. For a warm-up.', 'Practices his victory pose more than his swing.', 'slick blond narrow cocky s1 uniform cream blue rapier none cape tall gears none bow'),
   F('anvil', 'Mother Anvil', 'iron', 'mentor', 3, 890, 58, .7, 'melee', 'front', ['Temper', { pow: .13, who: 'team' }], ['White Hot', { burn: true, shape: 'near', x: 1 }], ['Quench', { shield: .03 }], 'You are not done. You are heated.', 'Made half the swords in this tournament. Regrets a few.', 'buns grey kind bushy s8 apron brown gold hammer headband none heavy embers none flex'),
   F('bastion', 'Bastion', 'iron', 'guard', 3, 800, 29, .55, 'melee', 'front', ['No Further', { shield: .12, who: 'team' }], ['Hold the Line', { taunt: 3, shield: .15 }], ['Old Wall', 'cover'], 'This is the line.', 'Guarded a city gate for thirty years. Misses it.', 'crop grey tired flat s2 armor grey red shield helmet banner giant gears beard arms'),
   F('tick', 'Tick', 'iron', 'trick', 3, 590, 57, .95, 'far', 'charged', ['Stop the Clock', { x: 1.5, sec: 2.4, aim: 'charged' }], ['Rewind', { drain: 40 }], ['Overtime', { shape: 'column', sec: 1.7 }], 'You are late. I made sure of it.', 'Arrived tomorrow. Left yesterday.', 'topknot pink narrow thin s5 coat brown gold clock glasses none small gears none point'),
@@ -206,7 +207,7 @@ const STYLES = {
   brawler: { name: 'Brawler', hp: 780, atk: 53, spd: .85, reach: 'melee', aim: 'front', text: 'Balanced and hard to stop' }, blade: { name: 'Blade', hp: 600, atk: 68, spd: .95, reach: 'melee', aim: 'front', text: 'Hits hard, falls fast' }, tank: { name: 'Wall', hp: 1080, atk: 42, spd: .6, reach: 'melee', aim: 'front', text: 'Stands in front and soaks up damage' },
   shadow: { name: 'Sniper', hp: 540, atk: 52, spd: 1.05, reach: 'far', aim: 'back', text: 'Shoots the back row from a safe place' }, dancer: { name: 'Dancer', hp: 590, atk: 44, spd: 1.12, reach: 'melee', aim: 'weak', text: 'Very fast, so specials come often' }, sage: { name: 'Sage', hp: 640, atk: 58, spd: .8, reach: 'far', aim: 'strong', text: 'Slow, heavy magic at the strongest enemy' },
 };
-const CAPTAIN = { name: 'Captain', el: 'fire', tr: 'hero', style: 'brawler', key: 'punch', mod: 'breaker', move: 'Final Page', say: 'This is my story.', look: L('spikes black sharp thick s4 uniform red gold gauntlets headband scarf average flame none fist') };
+const CAPTAIN = { name: 'Captain', el: 'fire', tr: 'hero', style: 'brawler', key: 'punch', mod: 'breaker', move: 'Final Page', say: 'This is my story.', look: { ...L('spikes black sharp thick s4 uniform red gold gauntlets headband scarf average flame none fist'), frame: 'sturdy' } };
 function setCaptain(c) {
   c = { ...CAPTAIN, ...c, look: { ...CAPTAIN.look, ...(c && c.look) } }; const s = STYLES[c.style] || STYLES.brawler, key = MOVES[c.key] ? c.key : 'punch';
   byId.cap = { id: 'cap', cap: true, name: c.name || 'Captain', el: c.el, tr: c.tr, cost: 3, hp: s.hp, atk: s.atk, spd: s.spd, reach: s.reach, aim: s.aim, style: c.style, mod: MODS[c.mod] ? c.mod : null, move: { ...MOVES[key], name: c.move || MOVES[key].label }, paths: [], say: c.say || CAPTAIN.say, bio: 'The hero of this story.', look: c.look };
@@ -216,9 +217,9 @@ const capForm = round => round >= 7 ? 3 : round >= 4 ? 2 : 1;
 
 const GEAR = [
   ['belt', 'Heavy belt', '+25% health'], ['wraps', 'Red wraps', '+22% attack'], ['shoes', 'Light shoes', 'Attacks 25% faster'], ['pill', 'Mystery pill', 'Starts with 60 energy'],
-  ['fangs', 'Fake fangs', 'Heals for 20% of damage dealt'], ['cloak', 'Paper cloak', 'Dodges the first 4 hits'], ['oil', 'Lamp oil', 'Every hit burns'], ['plate', 'Tin plate', 'Starts with a 30% shield'],
+  ['fangs', 'Fake fangs', 'Heals for 20% of damage dealt'], ['cloak', 'Paper cloak', 'Dodges the first 6 hits, +12% health'], ['oil', 'Lamp oil', 'Every hit burns'], ['plate', 'Tin plate', 'Starts with a 30% shield'],
   ['thorns', 'Rude shirt', 'Returns 30% of damage taken'], ['phoenix', 'Second script', 'Gets up once with 30% health'], ['scope', 'Bent scope', 'Hits can reach the weakest enemy in any row'], ['bomb', 'Loud finish', 'Specials do 25% more'],
-  ['split', 'Echo gloves', 'Normal hits also strike a neighbour for 60%'], ['axe', 'Closing line', 'Double damage to enemies under 30% health'], ['radio', 'Pocket radio', 'Gains energy 30% faster'], ['whistle', 'Coach whistle', 'A special gives teammates 12 energy'],
+  ['split', 'Echo gloves', 'Normal hits also strike a neighbor for 60%'], ['axe', 'Closing line', 'Double damage to enemies under 30% health'], ['radio', 'Pocket radio', 'Gains energy 30% faster'], ['whistle', 'Coach whistle', 'A special gives teammates 12 energy'],
   ['horn', 'Air horn', 'Specials break wind-ups, and hit 15% harder'], ['flag', 'Team flag', 'Teammates beside and behind gain 15% attack'], ['tea', 'Thermos', 'Heals 1.5% every second'], ['boots', 'Lead boots', 'Immune to stuns and shoves, +12% health'],
   ...Object.entries(ELEMENTS).map(([k, e]) => ['el-' + k, e.name + ' badge', `Also counts as ${e.name}, +8% health`]), ...Object.entries(TROPES).map(([k, e]) => ['tr-' + k, e.name + ' badge', `Also counts as ${e.name}, +8% health`]),
 ].map(([id, name, text]) => ({ id, name, text })), gearById = Object.fromEntries(GEAR.map(g => [g.id, g])), PLAIN = GEAR.filter(g => g.id[2] !== '-'), BADGE = GEAR.filter(g => g.id[2] === '-');
@@ -257,7 +258,7 @@ LF('vesper', 'Countess Vesper', 'dark', 'rival', 840, 66, .85, 'melee', 'weak', 
 LF('cass', 'Furnace Cass', 'fire', 'beast', 980, 60, .8, 'melee', 'front', ['Open the Oven', { x: 1.7, shape: 'row', burn: true }], 'Too hot in front? Stand somewhere else.', 'Lives in the boiler room. Likes it there.', 'sidecut orange cat angry s7 overalls ink red hammer goggles none heavy flame paint laugh');
 LF('tidemar', 'Old King Tidemar', 'tide', 'mentor', 960, 58, .7, 'far', 'front', ['Royal Flood', { x: 1.7, shape: 'column', drain: 25 }], 'The sea does not ask where you stood.', 'His kingdom is under the pier.', 'mane teal kind bushy s6 armor teal gold spear crown shell giant bubbles beard sit');
 LF('jinx', 'Jack Twice', 'iron', 'trick', 860, 62, .95, 'far', 'charged', ['Borrowed Trick', { x: 2.4 }], 'Nice move. Is it hard? It looks easy.', 'Never had an idea of his own. Never needed one.', 'bob red cocky-eyes cocky s2 suit gold ink cards mask none slim stars paint laugh'.replace('cocky-eyes', 'narrow'));
-LF('ulla', 'Pack Mother Ulla', 'wind', 'beast', 1020, 58, .9, 'melee', 'front', ['Call the Pack', { haste: .15, pow: .12, who: 'team' }], 'Touch one of mine. Go on.', 'Raised nineteen champions and four actual wolves.', 'braid white cat thick s4 furs cream brown axe ears tail tall feathers scar arms');
+LF('ulla', 'Pack Mother Ulla', 'wind', 'beast', 950, 56, .9, 'melee', 'front', ['Call the Pack', { haste: .15, pow: .12, who: 'team' }], 'Touch one of mine. Go on.', 'Raised nineteen champions and four actual wolves.', 'braid white cat thick s4 furs cream brown axe ears tail tall feathers scar arms');
 LF('kuro', 'Ryker', 'bolt', 'rival', 780, 60, .95, 'melee', 'strong', ['Dead Heat', { x: 3.6, aim: 'strong' }], 'You and me. Everyone else is scenery.', 'Your oldest rival. He says you started it.', 'spikes grey sharp cocky s4 coat navy red twin eyepatch swords average sparks bandage back');
 const LEADERS = [
   { id: 'brasso', rule: 'wall', title: 'The Wall Coach', text: 'Every 7 s his front row gets a new shield.', hint: 'Reach the back row, or drag it forward.', arena: 'gym' }, { id: 'mei', rule: 'swap', title: 'The Turning Stage', text: 'Every 8 s her front and back rows trade places.', hint: 'Watch who comes forward, then strike.', arena: 'lantern' },
@@ -293,15 +294,15 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   [[mine, opts.power0 || 1], [theirs, power]].forEach(([team, pw], side) => team.map((u, i) => u && { ...u, slot: u.slot == null || team.length === 6 ? i : u.slot }).filter(Boolean).sort((a, b) => a.slot - b.slot).forEach((u, i) => {
     const { f, move, pas } = build(u), G = u.gear || null, cp = u.id === 'cap' && !side, plus = u.plus || {}, m = FORM[u.form] * pw, bo = lv(side, 'bolt'), wi = lv(side, 'wind'), gu = lv(side, 'guard');
     const mem = x => f.el === x || f.tr === x || cp && T('faces') && !!TROPES[x] || isBadge(G) && G.slice(3) === x;
-    const hp = Math.round(f.hp * m * (1 + (plus.hp || 0) + (side ? 0 : PK.hp || 0)) * (f.leader ? 1.25 : 1) * (G === 'belt' ? 1.25 : isBadge(G) ? 1.08 : G === 'boots' ? 1.12 : 1) * (pas === 'tough' ? 1.25 : 1) * (arena === 'glass' ? .75 : 1));
-    let sh = (gu === 2 ? .3 : gu && u.slot < 3 ? .2 : 0) + (G === 'plate' ? .3 : 0) + (pas === 'shield' ? .25 : 0) + (!side && u.slot < 3 ? MD.shield || 0 : 0);
+    const hp = Math.round(f.hp * m * (1 + (plus.hp || 0) + (side ? 0 : PK.hp || 0)) * (f.leader ? 1.25 : 1) * (G === 'belt' ? 1.25 : isBadge(G) ? 1.08 : G === 'boots' || G === 'cloak' ? 1.12 : 1) * (pas === 'tough' ? 1.25 : 1) * (arena === 'glass' ? .75 : 1));
+    let sh = (gu === 2 ? .4 : gu && u.slot < 3 ? .2 : 0) + (G === 'plate' ? .3 : 0) + (pas === 'shield' ? .25 : 0) + (!side && u.slot < 3 ? MD.shield || 0 : 0);
     U.push({ n: U.length, side, slot: u.slot, f, id: u.id, form: u.form, gear: G, path: u.path == null ? null : u.path, pas, mem, move, move2: cp && u.second ? MOVES[u.second] : null, mod: cp ? f.mod : null, leader: !!f.leader, max: hp, hp, sh: sh * hp,
       atk: f.atk * m * (1 + (plus.atk || 0) + (side ? 0 : PK.atk || 0)) * (G === 'wraps' ? 1.22 : 1) * (pas === 'strong' ? 1.2 : 1), spd: f.spd * (1 + (plus.spd || 0)) * (bo === 2 ? 1.35 : bo && mem('bolt') ? 1.35 : 1) * (G === 'shoes' ? 1.25 : 1) * (pas === 'quick' ? 1.2 : 1) * (arena === 'neon' ? 1.25 : 1) * (side ? 1 - (MD.foeSlow || 0) : 1 + (MD.haste || 0)),
-      cd: .5 + i * .13 + side * .05, en: Math.min(100, (cp && T('opener') ? 100 : 0) + [0, 30, 50][lv(side, 'mentor')] + (G === 'pill' ? 60 : 0) + (pas === 'ready' ? 60 : 0) + (side ? opts.foeEnergy || 0 : MD.energy || 0)), dodge: (wi === 2 ? 3 : wi && mem('wind') ? 2 : 0) + (G === 'cloak' ? 4 : 0) + (pas === 'dodge' ? 3 : 0),
+      cd: .5 + i * .13 + side * .05, en: Math.min(100, (cp && T('opener') ? 100 : 0) + [0, 30, 50][lv(side, 'mentor')] + (G === 'pill' ? 60 : 0) + (pas === 'ready' ? 60 : 0) + (side ? opts.foeEnergy || 0 : MD.energy || 0)), dodge: (wi === 2 ? 4 : wi && mem('wind') ? 2 : 0) + (G === 'cloak' ? 6 : 0) + (pas === 'dodge' ? 3 : 0),
       stun: 0, wind: 0, windMax: 0, target: -1, alt: false, burn: [], pow: 1, haste: 1, taunt: 0, braced: false, hit: 9, dmg: 0, healed: 0, up: [G === 'phoenix' ? .3 : 0, pas === 'rise' ? .35 : 0, cp && T('stand') ? .5 : 0].filter(Boolean), mark: side && f.leader && MD.mark ? 1 + MD.mark : 1 });
   }));
-  const live = s => U.filter(u => u.side === s && u.hp > 0), alive = u => u && u.hp > 0, put = (...a) => log.push([+t.toFixed(2), ...a]), over_ = () => !live(0).length || !live(1).length, col = u => u.slot % 3, row = u => u.slot < 3 ? 0 : 1;
-  const boss = () => { const l = U.find(u => u.leader && u.side); return alive(l) ? l : null; }, ruleOn = k => rule === k && boss(), at = (s, slot) => U.find(u => u.side === s && u.slot === slot && u.hp > 0);
+  const live = s => U.filter(u => u.side === s && u.hp > 0), alive = u => u && u.hp > 0, put = (...a) => { a.unshift(Math.round(t * 100) / 100); log.push(a); }, over_ = () => { let a = 0, b = 0; for (let i = 0; i < U.length; i++) if (U[i].hp > 0) { if (U[i].side) b = 1; else a = 1; } return !a || !b; }, col = u => u.slot % 3, row = u => u.slot < 3 ? 0 : 1;
+  const boss = () => { for (let i = 0; i < U.length; i++) if (U[i].leader && U[i].side) return U[i].hp > 0 ? U[i] : null; return null; }, ruleOn = k => rule === k && boss(), at = (s, slot) => U.find(u => u.side === s && u.slot === slot && u.hp > 0);
   const open = e => row(e) === 0 || !at(e.side, e.slot - 3), top = u => u.id === 'cap' && !u.side && T('limit') ? 200 : OVER, cost = u => u.mod === 'quick' ? 80 : 100;
   const gain = (u, n) => { if (alive(u)) u.en = Math.max(0, Math.min(top(u), u.en + n * (u.id === 'cap' && !u.side && T('breath') ? 1.35 : 1) * [1, .8, .62][lv(1 - u.side, 'trick')] * (u.gear === 'radio' ? 1.3 : 1) * (u.pas === 'charge' ? 1.25 : 1) * (arena === 'rain' ? 1.35 : 1) * (u.en >= 100 ? .8 : 1))); };
   const flag = u => U.some(q => q !== u && q.side === u.side && q.hp > 0 && q.gear === 'flag' && near(q, u)) ? 1.15 : 1, near = (q, u) => row(q) === row(u) && Math.abs(col(q) - col(u)) === 1 || col(q) === col(u) && row(q) === 0 && row(u) === 1;
@@ -345,7 +346,7 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   const aimSpecial = (u, m) => { const e = live(1 - u.side), tn = e.find(q => q.taunt > 0), F0 = !u.side && A.focused != null ? U[A.focused] : null; return !e.length ? null : tn && u.side ? tn : alive(F0) ? F0 : u.side && ruleOn('duel') && m.shape === 'one' ? U.find(q => q.id === 'cap' && !q.side && q.hp > 0) || choose(u, e, m.aim) : m.aim === 'front' ? choose(u, e.filter(open), 'front') : choose(u, e, m.aim); };
   const touch = (m, e) => { if (!e || m.shape === 'none') return []; const l = live(e.side); return m.shape === 'all' ? l : m.shape === 'row' ? l.filter(q => row(q) === row(e)) : m.shape === 'column' ? l.filter(q => col(q) === col(e)) : m.shape === 'near' ? l.filter(q => q === e || row(q) === row(e) && Math.abs(col(q) - col(e)) === 1) : [e]; };
   const pals = (u, m, e) => { const l = live(u.side); return m.who === 'self' ? [u] : m.who === 'ally' ? [alive(e) && e.side === u.side ? e : pickBy(l, q => 1 - q.hp / q.max)] : m.who === 'front' ? l.filter(q => row(q) === 0) : m.who === 'back' ? l.filter(q => row(q) === 1) : m.who === 'team' ? l : []; };
-  const shove = (u, to) => { const o = U.find(q => q.side === u.side && q.slot === to && q.hp > 0), from = u.slot; u.slot = to; put('shift', u.n, to); if (o && o !== u) { o.slot = from; put('shift', o.n, from); } };
+  const shove = (u, to) => { const o = U.find(q => q.side === u.side && q.slot === to && q.hp > 0), from = u.slot; if (o && solid(o)) return; u.slot = to; put('shift', u.n, to); if (o && o !== u) { o.slot = from; put('shift', o.n, from); } };
   function stun(a, u, s, soft) { if (!alive(u) || solid(u)) { if (solid(u) && u.wind > 0) counter(a, u); return; } if (arena === 'snow') s *= 1.5; if (u.wind > 0) counter(a, u); u.stun = Math.max(u.stun, s); put('stun', u.n, +u.stun.toFixed(2)); }
   function counter(a, u) {
     if (!(u.wind > 0)) return; u.wind = 0; u.windMax = 0; u.en = 0; u.braced = false; put('counter', a.n, u.n); if (!solid(u)) u.stun = Math.max(u.stun, 1.2);
@@ -393,7 +394,7 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   function pulse() {
     const l = boss(); if (!l) return; if (rule === 'wall') { put('rule', l.n, 'wall'); live(1).filter(q => row(q) === 0).forEach(q => { q.sh = Math.min(q.max * .5, q.sh + q.max * .1 * big); put('buff', q.n, 'Shield'); }); }
     if (rule === 'swap') { put('rule', l.n, 'swap'); live(1).forEach(q => { q.slot = (q.slot + 3) % 6; put('shift', q.n, q.slot); }); }
-    if (rule === 'wave') { for (let i = 0; i < 3 && !live(0).some(q => col(q) === wave % 3); i++) wave++; const c = wave++ % 3; put('rule', l.n, 'wave'); live(0).filter(q => col(q) === c).forEach(q => { hurt(null, q, q.max * .07 * big, 'floor'); if (q.hp > 0 && !solid(q)) { q.slot = (q.slot + 3) % 6; put('shift', q.n, q.slot); } }); }
+    if (rule === 'wave') { for (let i = 0; i < 3 && !live(0).some(q => col(q) === wave % 3); i++) wave++; const c = wave++ % 3; put('rule', l.n, 'wave'); live(0).filter(q => col(q) === c).forEach(q => hurt(null, q, q.max * .07 * big, 'floor')); const l0 = live(0).filter(q => col(q) === c); if (!l0.some(solid)) l0.forEach(q => { q.slot = (q.slot + 3) % 6; put('shift', q.n, q.slot); }); }
   }
   function finish() { if (!ended && (over_() || t >= 90)) { ended = true; A.rule.left = null; put('over', A.win() ? 0 : 1); } }
   A.rule = { id: rule, left: every || null };
