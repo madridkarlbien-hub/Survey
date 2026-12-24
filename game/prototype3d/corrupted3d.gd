@@ -38,7 +38,7 @@ const STATS := { # hp, speed, damage, radius, scale
 	"nuno": [32.0, 3.5, 15.0, 0.45, 0.8],
 	"kalansay": [2200.0, 2.8, 22.0, 1.5, 2.6],
 	"mangkukulam": [3800.0, 3.0, 20.0, 1.3, 2.4],
-	"hari": [10000.0, 3.0, 26.0, 1.6, 2.9],
+	"hari": [11000.0, 3.0, 26.0, 1.6, 2.9],
 }
 ## What each kind is for, and its name in the game (for codex / tooltips).
 const ROLES := {
