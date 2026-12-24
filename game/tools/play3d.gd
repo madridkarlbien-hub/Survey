@@ -5,8 +5,11 @@ extends Node
 ## steps sideways from shots, dashes out of red telegraphs, grabs XP, and
 ## melee heroes step in to hit. Reads Corrupted3D.live_dangers() to step out of
 ## ground rings and charge strips. Picks cards at random (a pessimistic player).
+## Picks a random omen (or none), prefers store / spring / chaos doors now and
+## then, and walks to jars, shrines and chests when it is safe. Engine and
+## script errors count as problems.
 ## Env: BOT_RUNS (default 4), BOT_HERO (one hero id), BOT_MORTAL=1 (the hero
-## can die; otherwise unbeatable), BOT_SEED.
+## can die; otherwise unbeatable), BOT_SEED, BOT_OMEN (one omen id, or "none").
 ## Run: godot --headless --path game --fixed-fps 60 -s res://tools/play3d_launcher.gd
 
 const ROOM_LIMIT := 100.0
@@ -15,11 +18,16 @@ var runs := 4
 var mortal := false
 var problems: Array[String] = []
 var results: Array[String] = []
+var errors: Array[String] = []
+var _logger: Logger
+var _poi_time := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Fx.hitstop_enabled = false
+	_logger = load("res://tools/bot_logger.gd").new()
+	OS.add_logger(_logger)
 	runs = int(OS.get_environment("BOT_RUNS")) if OS.get_environment("BOT_RUNS") != "" else 4
 	mortal = OS.get_environment("BOT_MORTAL") == "1"
 	if OS.get_environment("BOT_SEED") != "":
@@ -29,10 +37,14 @@ func _ready() -> void:
 		heroes = [OS.get_environment("BOT_HERO")]
 	for r in runs:
 		var hero: String = heroes[r % heroes.size()]
-		Run3D.start(hero, "")
-		print("RUN %d: %s (%s)" % [r + 1, hero, "mortal" if mortal else "unbeatable"])
+		var omen := _pick_omen()
+		Run3D.start(hero, omen)
+		print("RUN %d: %s, omen %s (%s)" % [r + 1, hero, omen if omen != "" else "none", "mortal" if mortal else "unbeatable"])
 		get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
 		await _play_run()
+	OS.remove_logger(_logger)
+	for e in errors:
+		problems.append("engine error: " + e)
 	print("RESULTS")
 	for line in results:
 		print("  ", line)
@@ -40,6 +52,15 @@ func _ready() -> void:
 	for p in problems:
 		print("  - ", p)
 	get_tree().quit(1 if not problems.is_empty() else 0)
+
+
+func _pick_omen() -> String:
+	var forced := OS.get_environment("BOT_OMEN")
+	if forced != "":
+		return "" if forced == "none" else forced
+	var keys: Array = Data3D.OMENS.keys()
+	keys.append("")
+	return keys[randi() % keys.size()]
 
 
 func _play_run() -> void:
@@ -51,6 +72,9 @@ func _play_run() -> void:
 	while total < 2400.0:
 		await get_tree().process_frame
 		total += 1.0 / 60.0
+		for e in _logger.take():
+			print("    ERROR seen: ", e)
+			errors.append("act %d room %d: %s" % [Run3D.act + 1, Run3D.room + 1, e])
 		var room: Node = get_tree().current_scene
 		if room == null or not room.has_method("gain_xp") or room.hero == null:
 			continue
@@ -85,9 +109,13 @@ func _play_run() -> void:
 			_steer(room, hero)
 			if room_time > ROOM_LIMIT:
 				var far := 0.0
+				var who: Array[String] = []
 				for e: Corrupted3D in room.enemies:
-					far = maxf(far, e.global_position.distance_to(hero.global_position))
-				problems.append("act %d room %d (%s, %s, twist %s) still fighting after %d s (%d foes left, farthest %.0f m)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, room.world.layout_name(), Run3D.twist, int(ROOM_LIMIT), room.enemies.size() + room.to_spawn, far])
+					var d := e.global_position.distance_to(hero.global_position)
+					far = maxf(far, d)
+					if who.size() < 6:
+						who.append("%s %s %.0f m %d/%d hp" % [e.kind, e._state, d, e.health, e.max_health])
+				problems.append("act %d room %d (%s, %s, twist %s) still fighting after %d s (%d foes left, farthest %.0f m: %s)" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, room.world.layout_name(), Run3D.twist, int(ROOM_LIMIT), room.enemies.size() + room.to_spawn, far, ", ".join(who)])
 				room.to_spawn = 0
 				room.survive_left = 0.0
 				if room.boss:
@@ -100,9 +128,44 @@ func _play_run() -> void:
 			problems.append("act %d room %d stuck on its reward" % [Run3D.act + 1, Run3D.room + 1])
 			room._open_doors()
 		if room.state == "doors" and not room.doors.is_empty():
-			var d: Array = room.doors[randi() % room.doors.size()]
-			hero.global_position = d[1] + Vector3(0, 0, 0.6)
+			_poi_time += 1.0 / 60.0
+			var spot := _nearest_poi(room, hero)
+			if spot != Vector3.INF and _poi_time < 25.0:
+				_walk_to(room, hero, spot)
+				continue
+			_release_all()
+			_poi_time = 0.0
+			hero.global_position = _choose_door(room)[1] + Vector3(0, 0, 0.6)
 	problems.append("run did not finish in time")
+
+
+## Most of the time a random door; now and then the store, spring or chaos
+## gate on purpose, so those rooms are tested often.
+func _choose_door(room: Node) -> Array:
+	var special: Array = room.doors.filter(func(d: Array) -> bool: return d[0]["reward"] in ["store", "spring", "chaos"])
+	if not special.is_empty() and randf() < 0.6:
+		return special[randi() % special.size()]
+	return room.doors[randi() % room.doors.size()]
+
+
+## The closest unused jar, shrine or chest (INF when none).
+func _nearest_poi(room: Node, hero: Hero3D) -> Vector3:
+	var points: Poi3D = room.world.points
+	if points == null:
+		return Vector3.INF
+	var best := Vector3.INF
+	for item: Dictionary in points.markers():
+		var at: Vector3 = item["at"]
+		if best == Vector3.INF or at.distance_to(hero.global_position) < best.distance_to(hero.global_position):
+			best = at
+	return best
+
+
+func _walk_to(room: Node, hero: Hero3D, spot: Vector3) -> void:
+	var to := spot - hero.global_position
+	to.y = 0.0
+	var dir: Vector3 = room.world.steer(hero.global_position, to.normalized(), hero.radius)
+	_set_move(Vector2(dir.x, dir.z).normalized())
 
 
 func _handle_menu(room: Node) -> void:
@@ -192,6 +255,10 @@ func _steer(room: Node, hero: Hero3D) -> void:
 		if gap.length() < 7.0 and push.length() < 1.0:
 			push += gap.normalized() * 0.6
 			break
+	if push.length() < 0.4 and not danger and nearest_d > 6.0:
+		var poi := _nearest_poi(room, hero)
+		if poi != Vector3.INF and poi.distance_to(at) < 14.0:
+			push += (poi - at).normalized() * 0.7
 	var flat := Vector2(at.x, at.z)
 	var limit: float = room.world.ARENA_RADIUS - 3.0
 	if flat.length() > limit:

@@ -240,7 +240,7 @@ func _attach(item: String, slot := "handslot_r", tint := Color(0.8, 0.75, 0.75))
 	if hand:
 		var thing: Node3D = (load("res://prototype3d/models/%s.gltf" % item) as PackedScene).instantiate()
 		hand.add_child(thing)
-		Look3D.apply(thing, tint, Color(1.0, 0.2, 0.25), 0.03)
+		Look3D.apply_shared(thing, tint, Color(1.0, 0.2, 0.25), 0.03)
 
 
 ## Little extras so each kind has its own silhouette.

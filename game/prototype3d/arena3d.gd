@@ -1415,27 +1415,46 @@ func keep_inside(at: Vector3, r: float) -> Vector3:
 
 ## Foes that stay far from the hero for a while (lost behind water, walls
 ## or in a pocket of the big room) rise again from the ground near the hero,
-## so a fight never stalls. Returns how many were moved.
+## so a fight never stalls. A foe (or boss) wedged against rocks that has
+## not moved for 4 s while chasing from over 9 m (bosses 11 m) also rises
+## near the hero. Returns how many were moved.
 func regroup(foes: Array, near: Vector3, delta: float) -> int:
 	var moved := 0
 	for foe: Node3D in foes:
-		if not is_instance_valid(foe) or foe.get("boss") or foe.get("dead"):
+		if not is_instance_valid(foe) or foe.get("dead"):
 			continue
+		var is_boss: bool = foe.get("boss") == true
 		var gap := foe.global_position - near
 		gap.y = 0.0
-		if gap.length() < 16.0:
+		var lost := false
+		if gap.length() >= 16.0 and not is_boss:
+			var far: float = foe.get_meta("far", 0.0) + delta
+			foe.set_meta("far", far)
+			lost = far >= 4.0
+		else:
 			foe.set_meta("far", 0.0)
-			continue
-		var far: float = foe.get_meta("far", 0.0) + delta
-		foe.set_meta("far", far)
-		if far < 4.0:
-			continue
+		if not lost:
+			# Stuck: chasing but not getting anywhere.
+			var anchor: Vector3 = foe.get_meta("anchor", foe.global_position)
+			if gap.length() < (11.0 if is_boss else 9.0) or foe.get("_state") != "chase" or foe.global_position.distance_to(anchor) > 1.2:
+				foe.set_meta("anchor", foe.global_position)
+				foe.set_meta("stuck", 0.0)
+				continue
+			var stuck: float = foe.get_meta("stuck", 0.0) + delta
+			foe.set_meta("stuck", stuck)
+			if stuck < 4.0:
+				continue
 		for i in 10:
 			var a := randf() * TAU
 			var spot := near + Vector3(cos(a), 0, sin(a)) * randf_range(7.0, 10.0)
-			if walkable(spot, 0.6):
+			if walkable(spot, 0.6 if not is_boss else 1.2):
 				foe.global_position = spot
 				foe.set_meta("far", 0.0)
+				foe.set_meta("stuck", 0.0)
+				foe.set_meta("anchor", spot)
+				var room: Node = foe.get("room")
+				if room and room.has_method("dash_puff"):
+					room.dash_puff(spot)
 				moved += 1
 				break
 	return moved

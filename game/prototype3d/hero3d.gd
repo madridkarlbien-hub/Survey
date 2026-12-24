@@ -317,7 +317,7 @@ func _run_special(delta: float) -> void:
 
 
 func hurt(amount: float, from: Vector3) -> void:
-	if dead or _hurt_safe > 0.0 or room.frozen:
+	if dead or _hurt_safe > 0.0 or room.frozen or not room.can_hurt_hero():
 		return
 	if arsenal.block_hit():
 		_hurt_safe = 0.5

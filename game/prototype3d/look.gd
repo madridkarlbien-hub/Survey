@@ -21,30 +21,60 @@ static func apply(root: Node, tint := Color.WHITE, rim := Color(1.0, 0.86, 0.62)
 			if cache.has(key):
 				mesh_instance.set_surface_override_material(surface, cache[key])
 				continue
-			var mat := ShaderMaterial.new()
-			mat.shader = TOON
-			var texture: Texture2D = null
-			if original is BaseMaterial3D:
-				texture = (original as BaseMaterial3D).albedo_texture
-			mat.set_shader_parameter("use_texture", texture != null)
-			if texture:
-				mat.set_shader_parameter("albedo_tex", texture)
-			mat.set_shader_parameter("tint", tint)
-			mat.set_shader_parameter("rim_color", rim)
-			if original and original.resource_name == "Glow" and glow_eyes.a > 0.0:
-				mat.set_shader_parameter("use_texture", false)
-				mat.set_shader_parameter("tint", glow_eyes)
-				mat.set_shader_parameter("flash_color", glow_eyes)
-				mat.set_shader_parameter("flash", 1.0)
-			else:
-				var outline := ShaderMaterial.new()
-				outline.shader = OUTLINE
-				outline.set_shader_parameter("width", outline_width)
-				mat.next_pass = outline
+			var mat := _toon_for(original, tint, rim, outline_width, glow_eyes)
+			if mat.next_pass:
 				made.append(mat)
 			cache[key] = mat
 			mesh_instance.set_surface_override_material(surface, mat)
 	return made
+
+
+static func _toon_for(original: Material, tint: Color, rim: Color, outline_width: float, glow_eyes: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = TOON
+	var texture: Texture2D = null
+	if original is BaseMaterial3D:
+		texture = (original as BaseMaterial3D).albedo_texture
+	mat.set_shader_parameter("use_texture", texture != null)
+	if texture:
+		mat.set_shader_parameter("albedo_tex", texture)
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("rim_color", rim)
+	if original and original.resource_name == "Glow" and glow_eyes.a > 0.0:
+		mat.set_shader_parameter("use_texture", false)
+		mat.set_shader_parameter("tint", glow_eyes)
+		mat.set_shader_parameter("flash_color", glow_eyes)
+		mat.set_shader_parameter("flash", 1.0)
+	else:
+		var outline := ShaderMaterial.new()
+		outline.shader = OUTLINE
+		outline.set_shader_parameter("width", outline_width)
+		mat.next_pass = outline
+	return mat
+
+
+## Like `apply`, but for small props from .gltf files (weapons, shields) that
+## never flash: every copy shares one set of materials, kept for the whole
+## game. Freeing a prop then never frees its materials. (Godot frees a
+## MeshInstance3D's own override materials before its render instance, and
+## when the shared .gltf mesh has a pending update that prints "Parameter
+## 'material' is null". Shared materials also save work per thrown blade.)
+static func apply_shared(root: Node, tint := Color.WHITE, rim := Color(1.0, 0.86, 0.62), outline_width := 0.022) -> void:
+	for mesh_instance: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_instance.mesh
+		if mesh == null:
+			continue
+		for surface in mesh.get_surface_count():
+			var original := mesh_instance.get_active_material(surface)
+			var texture: Texture2D = (original as BaseMaterial3D).albedo_texture if original is BaseMaterial3D else null
+			var source: String = texture.resource_path if texture else (original.resource_name if original else "")
+			var key := "%s|%s|%s|%.4f" % [source, tint, rim, outline_width]
+			if not _shared.has(key):
+				_shared[key] = _toon_for(original, tint, rim, outline_width, Color(0, 0, 0, 0))
+			mesh_instance.set_surface_override_material(surface, _shared[key])
+
+
+static var _shared := {}
 
 
 ## A double-sided toon material for thin leaves (no outline).

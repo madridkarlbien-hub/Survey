@@ -382,7 +382,7 @@ func _throw_bolos(lvl: int, evo: bool, extra: int, d: float) -> void:
 	for i in count:
 		var node: Node3D = BLADE.instantiate()
 		node.scale = Vector3.ONE * (2.3 if evo else 1.4)
-		Look3D.apply(node, Color(1.0, 0.92, 0.7) if evo else Color.WHITE, Color(1.0, 0.75, 0.4), 0.02)
+		Look3D.apply_shared(node, Color(1.0, 0.92, 0.7) if evo else Color.WHITE, Color(1.0, 0.75, 0.4), 0.02)
 		room.add_child(node)
 		var a := TAU * i / count if (evo or count > 1) else 0.0
 		_bolos.append([node, dir.rotated(Vector3.UP, a), 0.0, (8.0 if evo else 6.0 + 0.3 * lvl) * hero.area,

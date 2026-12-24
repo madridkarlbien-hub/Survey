@@ -200,6 +200,12 @@ func _draw_build(view: Vector2) -> void:
 			draw_circle(c + Vector2(-10 + k * 5, 20), 2.0, CREAM)
 
 
+## Where off-screen door arrows may sit: below the "slain" line (top left),
+## clear of the minimap and badges (top right) and the build icons.
+static func door_arrow_area(view: Vector2) -> Rect2:
+	return Rect2(Vector2(60, 168), view - Vector2(60 + 210, 168 + 130))
+
+
 func _draw_doors() -> void:
 	var cam: Camera3D = room.camera()
 	for d in room.doors:
@@ -211,7 +217,7 @@ func _draw_doors() -> void:
 		var p := cam.unproject_position(spot)
 		var color: Color = room.door_color(door)
 		var view := get_viewport_rect().size
-		var inner := Rect2(Vector2(60, 140), view - Vector2(120, 260))
+		var inner := door_arrow_area(view)
 		if not inner.has_point(p):
 			# Off screen: an arrow at the edge points the way.
 			var center := view / 2.0

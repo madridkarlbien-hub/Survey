@@ -389,6 +389,33 @@ func _build_pools() -> void:
 		add_child(_trail_proto) # kept in the tree so it is freed with the room
 
 
+## Draws every effect once, out of sight under the ground while the room
+## fades in, so the browser compiles each shader now instead of stuttering
+## at the first hit, kill or pickup of the room. Gone within a moment.
+func warm_up(at: Vector3) -> void:
+	var below := at + Vector3.DOWN * 3.0
+	for pool_name: String in _pools:
+		_fire(pool_name, below)
+	_flash(below, 0.01, Color(0, 0, 0, 0), 0.05)
+	if not _splats.is_empty():
+		splat(below, 0.1)
+		var s: Array = _splats[(_splat_next - 1 + _splats.size()) % _splats.size()]
+		(s[0] as MeshInstance3D).global_position = below
+		s[3] = 0.05
+	shockwave(below, 0.1, Color(0, 0, 0, 0), 0.05)
+	pillar(below + Vector3.DOWN * 9.0, Color(0, 0, 0, 0), 0.1, 0.05)
+	for coin: bool in [false, true]:
+		var p := pickup(coin)
+		p.position = below
+		add_child(p)
+		_track(p, 0.05, func(_node: Node3D, _k: float) -> void: pass)
+	number(below, 1234567890, Color(1, 1, 1, 0))
+	number(below, 1234567890, Color(1, 1, 1, 0), true)
+	for i in 2:
+		var l: Array = _labels[(_label_next - 1 - i + _labels.size()) % _labels.size()]
+		l[2] = 0.05
+
+
 # --- Per frame ----------------------------------------------------------------
 
 func _process(delta: float) -> void:

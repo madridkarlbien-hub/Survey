@@ -35,12 +35,10 @@ var _hazard_left := 3.0
 var _pending_levels := 0
 var _stock: Array = []
 var _look_ahead := Vector3.ZERO
-var _numbers := 0
 var _hud: Hud3D
 var _banner: Label
 var _banner_left := 0.0
 var _hint_left := 10.0
-var _num_font: Font = preload("res://fonts/AlegreyaSans-Bold.ttf")
 var _font: Font = preload("res://fonts/AlegreyaSC-Bold.ttf")
 
 
@@ -121,6 +119,7 @@ func _start_room() -> void:
 	frozen = false
 	var kind := Run3D.room_kind
 	hero.global_position = world.hero_start()
+	vfx.warm_up(hero.global_position)
 	Fx.ambience("amb_%d" % (Run3D.act + 1))
 	if kind in ["store", "spring"]:
 		Fx.music("hub")
@@ -802,7 +801,8 @@ func _change(path: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and not menu.is_open() and state not in ["setup", "dead", "won"]:
+	# Not while walking out through a door: the next room is already loading.
+	if event.is_action_pressed("pause") and not menu.is_open() and state not in ["setup", "dead", "won", "leaving"]:
 		menu.open("Paused", "Act %d, room %d. Your run is kept while you rest." % [Run3D.act + 1, Run3D.room + 1], [], func(_id: String) -> void: pass, true)
 		menu.add_button("Resume", menu.close)
 		menu.add_button("Give up", func() -> void:
@@ -815,6 +815,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # --- Combat helpers used by actors -------------------------------------------
+
+## Harm only lands while the fight is on: once a room is cleared (or its boss
+## has fallen), late bombs, meteors and shots can't kill the hero.
+func can_hurt_hero() -> bool:
+	if state != "fight":
+		return false
+	return not (Run3D.room_kind == "boss" and boss != null and is_instance_valid(boss) and boss.dead)
+
 
 func keep_inside(at: Vector3, r: float) -> Vector3:
 	return world.keep_inside(at, r)
