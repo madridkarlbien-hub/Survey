@@ -14,6 +14,8 @@ var room: Node3D
 var _font: Font = preload("res://fonts/AlegreyaSC-Bold.ttf")
 var _num: Font = preload("res://fonts/AlegreyaSans-Bold.ttf")
 var _time := 0.0
+var _hurt := 0.0
+var _last_hp := 0.0
 
 
 func _process(delta: float) -> void:
@@ -25,8 +27,7 @@ func _draw() -> void:
 		return
 	var view := get_viewport_rect().size
 	var hero: Hero3D = room.hero
-	if hero.health < hero.max_health * 0.3 and not hero.dead:
-		_draw_danger(view, 0.25 + 0.2 * sin(_time * 6.0))
+	_draw_danger(view, hero)
 	_draw_vitals(hero, view)
 	_draw_progress(view)
 	_draw_goal(view)
@@ -40,20 +41,43 @@ func _draw() -> void:
 		draw_string(_font, Vector2(0, view.y - 96), text, HORIZONTAL_ALIGNMENT_CENTER, view.x, 18, Color(CREAM, hint))
 
 
-## Low HP: the screen edges pulse crimson.
-func _draw_danger(view: Vector2, strength: float) -> void:
-	var red := Color(0.8, 0.05, 0.1, strength)
-	var clear := Color(0.8, 0.05, 0.1, 0.0)
-	var band := 90.0
-	var edges := [
-		[Vector2(0, 0), Vector2(view.x, 0), Vector2(view.x, band), Vector2(0, band), true],
-		[Vector2(0, view.y - band), Vector2(view.x, view.y - band), Vector2(view.x, view.y), Vector2(0, view.y), false],
+## Low HP: the screen edges throb crimson with a heartbeat (lub-dub) that
+## quickens as HP drops; any hit also flashes the edges briefly.
+func _draw_danger(view: Vector2, hero: Hero3D) -> void:
+	if hero.health < _last_hp - 0.5:
+		_hurt = minf(1.0, _hurt + 0.35 + (_last_hp - hero.health) / hero.max_health * 3.0)
+	_last_hp = hero.health
+	_hurt = maxf(0.0, _hurt - get_process_delta_time() * 2.2)
+	var frac := clampf(hero.health / hero.max_health, 0.0, 1.0)
+	var danger := 0.0 if hero.dead else clampf(1.0 - frac / 0.35, 0.0, 1.0)
+	var beat := 0.0
+	if danger > 0.0:
+		var period := lerpf(1.15, 0.62, danger)
+		var ph := fmod(_time, period) / period
+		beat = maxf(exp(-pow((ph - 0.04) / 0.045, 2.0)), 0.65 * exp(-pow((ph - 0.2) / 0.05, 2.0)))
+	var strength := danger * (0.22 + 0.45 * beat) + _hurt * 0.45
+	if strength <= 0.01:
+		return
+	var band := 70.0 + 70.0 * danger + 40.0 * beat + 40.0 * _hurt
+	# Two layers: a soft wide crimson glow and a tight darker rim.
+	_edge_glow(view, band, Color(0.85, 0.04, 0.1, strength * 0.75))
+	_edge_glow(view, band * 0.35, Color(0.25, 0.0, 0.03, strength * 0.9))
+
+
+func _edge_glow(view: Vector2, band: float, red: Color) -> void:
+	var clear := Color(red, 0.0)
+	var w := view.x
+	var h := view.y
+	# Each edge is a trapezoid whose inner corners meet the next edge, so the
+	# corners blend without darker overlaps.
+	var quads := [
+		[Vector2(0, 0), Vector2(w, 0), Vector2(w - band, band), Vector2(band, band)],
+		[Vector2(w, h), Vector2(0, h), Vector2(band, h - band), Vector2(w - band, h - band)],
+		[Vector2(0, h), Vector2(0, 0), Vector2(band, band), Vector2(band, h - band)],
+		[Vector2(w, 0), Vector2(w, h), Vector2(w - band, h - band), Vector2(w - band, band)],
 	]
-	for e in edges:
-		var top_red: bool = e[4]
-		draw_polygon(PackedVector2Array([e[0], e[1], e[2], e[3]]), PackedColorArray([red if top_red else clear, red if top_red else clear, clear if top_red else red, clear if top_red else red]))
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(band, 0), Vector2(band, view.y), Vector2(0, view.y)]), PackedColorArray([red, clear, clear, red]))
-	draw_polygon(PackedVector2Array([Vector2(view.x - band, 0), Vector2(view.x, 0), Vector2(view.x, view.y), Vector2(view.x - band, view.y)]), PackedColorArray([clear, red, red, clear]))
+	for q: Array in quads:
+		draw_polygon(PackedVector2Array(q), PackedColorArray([red, red, clear, clear]))
 
 
 func _panel(rect: Rect2) -> void:

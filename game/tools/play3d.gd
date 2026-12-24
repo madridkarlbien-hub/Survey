@@ -61,7 +61,7 @@ func _play_run() -> void:
 			last_key = key
 			room_time = 0.0
 			room_start_hp = hero.health
-			print("  act %d room %d: %s, reward %s, twist %s, level %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.reward, Run3D.twist, Run3D.level])
+			print("  act %d room %d: %s, reward %s, twist %s, level %d, nodes %d" % [Run3D.act + 1, Run3D.room + 1, Run3D.room_kind, Run3D.reward, Run3D.twist, Run3D.level, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 		room_time += 1.0 / 60.0
 		if not mortal:
 			hero.health = hero.max_health
