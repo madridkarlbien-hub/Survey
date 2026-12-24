@@ -22,6 +22,9 @@ var to_spawn := 0
 var survive_left := 0.0
 var boss: Corrupted3D
 var menu: CardMenu3D
+var pause_menu: Pause3D
+var tips: Tips3D
+var results: Results3D
 var vfx: VFX3D
 var _camera: Camera3D
 var _shake := 0.0
@@ -51,6 +54,12 @@ func _ready() -> void:
 	add_child(menu)
 	menu.opened.connect(func() -> void: _banner.visible = false)
 	menu.closed.connect(func() -> void: _banner.visible = true)
+	pause_menu = Pause3D.new()
+	pause_menu.room = self
+	add_child(pause_menu)
+	tips = Tips3D.new()
+	tips.room = self
+	add_child(tips)
 	var act_data: Dictionary = Data3D.ACTS[clampi(Run3D.act, 0, Data3D.ACTS.size() - 1)]
 	var radius := 17.0
 	var pillars := 0
@@ -737,24 +746,16 @@ func _results(won: bool) -> void:
 	var diwa := Run3D.diwa_earned()
 	SaveData.diwa += diwa
 	SaveData.save_game()
-	var t := int(Run3D.time)
 	var news := _update_records(won)
-	var lines := "%s  -  %d:%02d  -  %d foes slain  -  %d rooms  -  Level %d\n+%d Diwa (spend it at Bathala's shrine)" % [
-		Data3D.HEROES[Run3D.hero_id]["name"], t / 60, t % 60, Run3D.kills, Run3D.rooms_cleared, Run3D.level, diwa]
-	lines += "\n" + ("New record: " + ", ".join(news) + "!" if not news.is_empty() else _records_line())
+	results = Results3D.new()
+	results.setup(won, diwa, news)
+	_hud.visible = false
+	_banner.visible = false
 	Run3D.end()
-	var cards: Array = []
-	for id in Run3D.boons.keys().slice(0, 3):
-		cards.append_array(_boon_cards([id]))
-	for id in Run3D.relics.slice(0, 2):
-		cards.append_array(_relic_cards([id]))
-	menu.open("Victory! The night is saved." if won else "Defeated in Act %d" % (Run3D.act + 1), lines, cards, func(_id: String) -> void: pass, true)
-	for c in menu._cards:
-		(c[0] as ChoiceCard).disabled = true
-	menu.add_button("New run", func() -> void:
-		menu.close()
-		_change(SCENE))
-	menu.add_button("Title", _to_title)
+	get_tree().paused = true
+	add_child(results)
+	results.play_again.connect(func() -> void: _change(SCENE))
+	results.to_title.connect(_to_title)
 
 
 ## Saves personal bests; returns what was beaten this run.
@@ -803,15 +804,16 @@ func _change(path: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not menu.is_open() and state not in ["setup", "dead", "won"]:
-		menu.open("Paused", "Act %d, room %d. Your run is kept while you rest." % [Run3D.act + 1, Run3D.room + 1], [], func(_id: String) -> void: pass, true)
-		menu.add_button("Resume", menu.close)
-		menu.add_button("Give up", func() -> void:
-			menu.close()
-			hero.dead = true
-			hero.play_solo(&"Death_A")
-			_on_hero_died())
-		menu.add_button("Title", _to_title)
+		pause_menu.open()
 		get_viewport().set_input_as_handled()
+
+
+func give_up() -> void:
+	if hero.dead or state in ["dead", "won"]:
+		return
+	hero.dead = true
+	hero.play_solo(&"Death_A")
+	_on_hero_died()
 
 
 # --- Combat helpers used by actors -------------------------------------------
@@ -928,6 +930,7 @@ func damage_enemy(foe: Corrupted3D, amount: float, push: Vector3, source: String
 	# A bungisngis blocks hits from the front (grey numbers).
 	var guard := foe.guard_mult()
 	amount *= guard
+	Results3D.track(source, minf(amount, foe.health))
 	foe.take_hit(amount, push)
 	if source != "burn":
 		Fx.play("crit" if crit else "hit", 0.15, -9.0)
@@ -1453,8 +1456,8 @@ func _build_hud() -> void:
 	_banner = Label.new()
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_banner.offset_top = 110
-	_banner.offset_left = -520
-	_banner.offset_right = 520
+	_banner.offset_left = -440
+	_banner.offset_right = 440
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner.add_theme_font_override("font", _font)

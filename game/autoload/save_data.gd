@@ -33,6 +33,8 @@ var best_lagim_won := -1
 var sfx_volume := 0.8
 var music_volume := 0.6
 var screen_shake := true
+## Floating damage numbers over foes in the 3D run.
+var show_damage_numbers := true
 ## 3D run records: runs, wins, best_rooms, best_time (fastest win, s), best_kills.
 var records := {}
 
@@ -79,6 +81,7 @@ func load_game() -> void:
 	music_volume = float(settings.get("music_volume", music_volume))
 	screen_shake = bool(settings.get("screen_shake", screen_shake))
 	low_effects = bool(settings.get("low_effects", low_effects))
+	show_damage_numbers = bool(settings.get("show_damage_numbers", show_damage_numbers))
 	var saved_levels: Dictionary = parsed.get("levels", {})
 	for effect in saved_levels:
 		levels[effect] = int(saved_levels[effect])
@@ -94,7 +97,7 @@ func save_game() -> void:
 		"selected_hero": selected_hero, "unlocked_heroes": unlocked_heroes,
 		"lagim_unlocked": lagim_unlocked, "best_lagim_won": best_lagim_won, "seen_story": seen_story, "hints_seen": hints_seen, "last_run_won": last_run_won,
 		"records": records,
-		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake, "low_effects": low_effects},
+		"settings": {"sfx_volume": sfx_volume, "music_volume": music_volume, "screen_shake": screen_shake, "low_effects": low_effects, "show_damage_numbers": show_damage_numbers},
 	}, "\t"))
 
 

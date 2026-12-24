@@ -12,6 +12,10 @@ var _elite: Node3D
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Fx.hitstop_enabled = false
+	# A separate save, so tips show fresh and real progress is untouched.
+	SaveData.save_path = "user://shot_save.json"
+	SaveData.reset()
+	SaveData.records = {"runs": 4, "wins": 1, "best_rooms": 6, "best_kills": 20, "best_time": 1500.0}
 	Run3D.end()
 	get_tree().change_scene_to_file("res://prototype3d/proto_room.tscn")
 	await _frames(12)
@@ -51,6 +55,17 @@ func _ready() -> void:
 				await _frames(2)
 			await _frames(20)
 			await _shot("p3d_05_evolved")
+		if frame == 240:
+			await _close_menu()
+			Run3D.room_kind = "boss"
+			room.boss = room.spawn_enemy(Data3D.ACTS[0]["boss"], false, room.hero.global_position + Vector3(0, 0, -6))
+			await _frames(25)
+			room.boss.health = room.boss.max_health * 0.62
+			await _frames(2)
+			await _shot("p3d_10_boss_bar")
+			room.boss.take_hit(1e9, Vector3.ZERO)
+			Run3D.room_kind = "fight"
+			room.boss = null
 		if frame == 250:
 			room.to_spawn = 0
 			for e in room.enemies.duplicate():
@@ -58,6 +73,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 		if frame == 45:
 			await _shot("p3d_02_fight")
+		if frame == 60:
+			await _shot("p3d_09_tip")
 		if frame == 100:
 			await _close_menu()
 			# Crits on everything nearby: flash, sparks, corruption splash, numbers.
@@ -91,12 +108,48 @@ func _ready() -> void:
 		if room.menu.is_open() and frame > 250:
 			room.menu._pick(room.menu._cards[0][1])
 	await _shot("p3d_04_doors")
+	await _screens()
 	get_tree().quit()
+
+
+## The pause pages and the results screen.
+func _screens() -> void:
+	await _frames(10)
+	room.pause_menu.open()
+	await _frames(4)
+	await _shot("p3d_11_pause")
+	# Hover the first build icon for its tooltip.
+	var panel: Control = room.pause_menu._build
+	panel.warp_mouse(panel._cell_center(0))
+	await _frames(4)
+	await _shot("p3d_12_pause_tooltip")
+	room.pause_menu.show_page("settings")
+	await _frames(4)
+	await _shot("p3d_13_settings")
+	room.pause_menu.show_page("howto")
+	await _frames(4)
+	await _shot("p3d_14_howto")
+	room.pause_menu.close()
+	await _frames(2)
+	room.hero.max_health = 100
+	room.hero.health = 100
+	room.give_up()
+	await _wait_real(2.6)
+	await _frames(30)
+	await _shot("p3d_15_results")
+
+
+func _wait_real(seconds: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until or room.results == null:
+		await get_tree().process_frame
 
 
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://screenshots/%s.png" % name)
+	# SHOT_DIR=/some/folder saves elsewhere (e.g. a 1080p check run).
+	var dir := OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "res://screenshots"
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, name])
 	print("saved ", name, " state=", room.state, " fps=", Engine.get_frames_per_second())
 
 

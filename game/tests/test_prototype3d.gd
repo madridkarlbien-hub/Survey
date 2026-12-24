@@ -101,12 +101,12 @@ func test_death_ends_the_run_with_diwa() -> void:
 	room.hero.hurt(1_000_000, room.hero.global_position + Vector3.FORWARD)
 	check(room.hero.dead, "hero died")
 	await wait_seconds(2.0)
-	check(room.menu.is_open(), "the results screen shows")
+	check(room.results != null and room.results.is_inside_tree(), "the results screen shows")
 	check(not Run3D.active, "the run is over")
 	check(SaveData.diwa > before, "Diwa was earned")
 	check(int(SaveData.records.get("runs", 0)) == runs_before + 1, "the run was recorded")
 	check(int(SaveData.records.get("best_kills", 0)) >= 40, "best kills were saved")
-	room.menu.close()
+	tree.paused = false
 
 
 func test_mutya_revives_once() -> void:

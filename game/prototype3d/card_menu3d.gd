@@ -40,6 +40,10 @@ func _ready() -> void:
 	_subtitle = _label(_body_font, 20, Color(0.92, 0.88, 0.8))
 	_box.add_child(_title)
 	_box.add_child(_subtitle)
+	# Room for the rarity ribbons that sit on the cards' top edges.
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	_box.add_child(gap)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", 22)
@@ -94,6 +98,8 @@ func refresh_cards(cards: Array) -> void:
 		card.setup(info.get("title", ""), info.get("tag", ""), info.get("body", ""), info.get("icon", "star"), info.get("color", Color(1, 0.85, 0.45)), info.get("tier", 0))
 		card.frame = info.get("frame", Color(0, 0, 0, 0))
 		card.locked = info.get("locked", false)
+		card.hotkey = str(i + 1) if i < 5 else ""
+		card.ribbon = info.get("ribbon", _ribbon(info))
 		card.disabled = info.get("locked", false)
 		var id: String = info["id"]
 		card.pressed.connect(func() -> void: _pick(id))
@@ -103,6 +109,21 @@ func refresh_cards(cards: Array) -> void:
 		_cards.append([card, id])
 	if not _cards.is_empty():
 		(_cards[0][0] as Control).call_deferred("grab_focus")
+
+
+## Rarity ribbon for cards with a rarity frame (level-up cards).
+static func _ribbon(info: Dictionary) -> String:
+	var frame: Color = info.get("frame", Color(0, 0, 0, 0))
+	if frame.a <= 0.0:
+		return ""
+	match int(info.get("tier", 0)):
+		1:
+			return "Rare"
+		2:
+			return "Epic"
+		3:
+			return "Evolution"
+	return ""
 
 
 func add_button(text: String, action: Callable) -> Button:
