@@ -1,7 +1,7 @@
 // Closing Night: mouse, keyboard, touch and gamepad, turned into orders for the rules. Author: Karl Bien Madrid
 (function () {
 'use strict';
-const STEER = 50, BUFFER = 300, KEPT = 18 /* steps, 300 ms of game time */, now = () => performance.now(), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const STEER = 50, BUFFER = 300, KEPT = 20 /* steps, a little over 300 ms of game time */, now = () => performance.now(), hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const Stage = () => window.Stage, FX = () => window.FX;
 /* ---- keys. Slots 0 to 2 are skills. Codes are physical keys, so every keyboard layout works the same ---- */
 const DEFAULTS = { 0: 'KeyQ', 1: 'KeyW', 2: 'KeyE', ult: 'KeyR', dash: 'Space', dash2: 'KeyF', amove: 'KeyA', stop: 'KeyS', hold: 'KeyH' };
@@ -47,7 +47,7 @@ function press(n, slot, x, y) {
 function deny(n, slot, why) { cb('deny', { slot, why, i: n }); return false; }
 const gone = (s, k) => { s.until[k] = 0; if (k < 3) s.I.at[k] = null; if (k === 4) s.I.dashAt = null; };
 function settle(s, h, ran) { // drop presses that were used or are too old. Counted in steps, so slow machines and slow motion lose no press
-  if (h) { for (let i = 0; i < 3; i++) { if (s.until[i] && (s.I.used >> i & 1 || h.cd[i] > s.cd[i] + .05)) gone(s, i); s.cd[i] = h.cd ? h.cd[i] : 0; } if (s.until[3] && (s.I.used & 8 || h.show < s.show - 30)) gone(s, 3); if (s.until[4] && (s.I.used & 16 || h.dt !== s.dt && s.dt !== null || h.dc < s.dc)) gone(s, 4); s.show = h.show || 0; s.dc = h.dc || 0; s.dt = h.dt ?? null; }
+  if (h) { for (let i = 0; i < 3; i++) { if (ran && s.until[i] && (s.I.used >> i & 1 || h.cd[i] > s.cd[i] + .05)) gone(s, i); s.cd[i] = h.cd ? h.cd[i] : 0; } if (ran && s.until[3] && (s.I.used & 8 || h.show < s.show - 30)) gone(s, 3); if (ran && s.until[4] && (s.I.used & 16 || h.dt !== s.dt && s.dt !== null || h.dc < s.dc)) gone(s, 4); s.show = h.show || 0; s.dc = h.dc || 0; s.dt = h.dt ?? null; }
   s.I.used = 0; if (ran) for (let k = 0; k < 6; k++) if (s.until[k] && --s.until[k] <= 0) gone(s, k);
   for (let i = 0; i < 3; i++) s.I.cast[i] = s.until[i] > 0; s.I.ult = s.until[3] > 0; s.I.dash = s.until[4] > 0; s.I.press = s.until[5] > 0 ? 1 : 0;
 }

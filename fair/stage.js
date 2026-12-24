@@ -408,8 +408,8 @@ function frameBoss(g, tx, tz, d0, dMax, asp, port, x0, x1, z0, z1) {
   for (const f of g.foes) { if (!f.boss || f.gone) continue; const a = byRef.get(f), fx = LX(a ? a.x : f.x), fz = LZ(a ? a.y : f.y), sc = a && a.sc > .5 ? a.sc : BS[f.boss] || 1, hh = (TALL[a ? a.k : f.boss] || 2.6) * sc + .15, w = (f.r / 50 + .5) * (port ? .9 : 1.15); if (h * c - bz * s < hh * c - fz * s || top > 1e8) { h = hh; bz = fz; top = 0; } bl = min(bl, fx - w); br = max(br, fx + w); bn = max(bn, fz + .4); }
   if (top > 1e8) return false; const pz = z1; let d = d0; for (;; d += .5) { z1 = d >= dMax ? pz : max(pz, bn); // two bodies: the near one must clear the panel too
    
-    const lb = (T1 * t * (d - h * s - bz * c) - h * c + bz * s) / (s - T1 * t * c), lp = (B1 * t * (d - z1 * c) + z1 * s) / (s - B1 * t * c), up = (.92 * t * (d - 2.3 * s - z0 * c) - 2.3 * c + z0 * s) / (s - .92 * t * c), end = d >= dMax, wb = t * asp * (d - h * .5 * s - (bz - tz) * c), wp = t * asp * (d - (z1 - tz) * c) - (port ? 1.9 : 1.4), l0 = br - wb, l1 = bl + wb, q0 = x1 - wp, q1 = x0 + wp, okX = max(l0, q0) <= min(l1, q1);
-    if ((lp > lb || !okX) && !end) continue; fit.d = min(d, dMax); fit.z = lp <= lb ? clamp(tz, lp, lb) : min(lp, up); const x = l0 <= l1 ? clamp(tx, l0, l1) : (bl + br) / 2; fit.x = q0 <= q1 ? clamp(x, q0, q1) : (x0 + x1) / 2; return true;
+    const lb = (T1 * t * (d - h * s - bz * c) - h * c + bz * s) / (s - T1 * t * c), lp = (B1 * t * (d - z1 * c) + z1 * s) / (s - B1 * t * c), up = (.92 * t * (d - 2.3 * s - z0 * c) - 2.3 * c + z0 * s) / (s - .92 * t * c), end = d >= dMax, zf = lp <= lb ? clamp(tz, lp, lb) : min(lp, up), wb = t * asp * (d - h * .5 * s - (max(bz, bn - .4) - zf) * c), wp = t * asp * (d - (pz - zf) * c) - (port ? 1.9 : 1.4), l0 = br - wb, l1 = bl + wb, q0 = x1 - wp, q1 = x0 + wp, okX = max(l0, q0) <= min(l1, q1);
+    if ((lp > lb || !okX) && !end) continue; fit.d = min(d, dMax); fit.z = zf; const x = l0 <= l1 ? clamp(tx, l0, l1) : (bl + br) / 2; fit.x = q0 <= q1 ? clamp(x, q0, q1) : (x0 + x1) / 2; return true;
   }
 }
 function rig(g, dt, aimAt) {

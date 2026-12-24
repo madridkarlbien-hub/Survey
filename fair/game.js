@@ -53,7 +53,7 @@ const settings = () => { go('settings'); screen('settings', { opts, binds: In.bi
 const back = () => { if (from === 'pause' && (g || between)) return card(); title(); };
 function pick(id) { if (!heroIds.includes(id) || !has(id)) return sound('deny'); const i = party.indexOf(id); if (i === 0) return; if (i > 0) party.splice(i, 1); else party.pop(); party.unshift(id); parties(); }
 /* ---- a tour ---- */
-function begin(o) { In.alone(); between = null; run = F.newRun(o && o.seed || Math.floor(Math.random() * 1e9), party, humans, diff, { ...me.up }); if (isNew()) { run.route[0].obj = 'waves'; delete run.route[0].rule; } todo = []; for (let n = 0; n < 1 + (run.up.practice || 0); n++) for (let i = 0; i < 4; i++) if (i < humans) todo.push(['first', i]); else { const p = F.firstPick(run, i)[n]; if (p) F.give(run.team[i], p); } step(); }
+function begin(o) { In.alone(); between = null; run = F.newRun(o && o.seed || Math.floor(Math.random() * 1e9), party, humans, diff, { ...me.up }, { first: isNew() }); todo = []; for (let n = 0; n < 1 + (run.up.practice || 0); n++) for (let i = 0; i < 4; i++) if (i < humans) todo.push(['first', i]); else { const p = F.firstPick(run, i)[n]; if (p) F.give(run.team[i], p); } step(); }
 // Between tents there is a list of choices. The tour is saved at each one.
 function step() {
   while (todo.length) {
@@ -115,10 +115,11 @@ const LESSONS = [
   m => m === 'touch' ? 'Drag on the left side to move.' : m === 'pad' ? 'Move with the left stick.' : 'Right-click the ground to move.',
   m => m === 'mouse' ? 'Right-click an enemy to attack it.' : 'Walk up to an enemy. You attack on your own.',
   m => { const s = g.heroes[0].sk[0], aims = In.needsAim(s), k = In.label(In.binds[0]); return m === 'touch' ? 'Tap a round button to use a skill.' : m === 'pad' ? `Press ${In.PAD[0]} to use a skill.` : !aims || opts.quick === 'press' ? `${aims ? 'Point at an enemy and press' : 'Press'} ${k} to use a skill.` : opts.quick === 'release' ? `Hold ${k} to aim. Let go to use the skill.` : `Press ${k}, then left-click to use a skill.`; }];
+function inView(f) { if (f.gone || f.prop) return false; const q = call('Stage', 'project', f.x, f.y, .8); return !q || q[0] > 40 && q[0] < innerWidth - 40 && q[1] > 60 && q[1] < innerHeight * .8; }
 function teach(real, inputs) {
   const h = g.heroes[0], I = inputs[0], o = h.order, L = lesson; if (I && (I.mx || I.my) || o && o.k === 'move') L.walk += real; if (L.walk > .35) L.did[0] = true; if (o && o.k === 'attack') L.did[1] = true;
   if (g.open || L.did[0] && L.did[1] && L.did[2]) { lesson = null; save('taught', 1); taught = ''; call('UI', 'teach', null); return; }
-  const n = L.did.indexOf(false); if (n !== L.n) { L.n = n; L.rest = .5; if (taught !== '') { taught = ''; call('UI', 'teach', null); } } if ((L.rest -= real) > 0 || n === 1 && !g.foes.some(f => !f.gone && !f.prop)) return;
+  const n = L.did.indexOf(false); if (n !== L.n) { L.n = n; L.rest = .5; if (taught !== '') { taught = ''; call('UI', 'teach', null); } } if ((L.rest -= real) > 0 || n === 1 && !g.foes.some(inView)) return;
   const t = LESSONS[n](In.mode), again = !(window.UI && UI.teach) && (L.age += real) > 6; if (t !== taught || again) { taught = t; L.age = 0; if (window.UI && UI.teach) call('UI', 'teach', t); else call('UI', 'note', 'how', t); }
 }
 function watch(e) { if (e[0] === 'cast' && e[3] === 0) lesson.did[2] = true; if (e[0] === 'dmg' && e[4] === 0 && In.mode !== 'mouse') lesson.did[1] = true; }
