@@ -160,7 +160,15 @@ func _build() -> void:
 	_story_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_story_label.add_theme_constant_override("outline_size", 10)
 	_story_label.hide()
+	# A dark veil behind story and credits text, so it never mixes with the logo.
+	var veil := ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.color = Color(0.03, 0.02, 0.06, 0.88)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.hide()
+	add_child(veil)
 	add_child(_story_label)
+	_story_label.visibility_changed.connect(func() -> void: veil.visible = _story_label.visible)
 	_hint = Label.new()
 	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.position = Vector2(-400, -44)
