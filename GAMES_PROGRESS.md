@@ -94,7 +94,7 @@ Contract: `barrio/TEAM.md`. Version 1 stays in `aswang/` and stays live until th
 - [x] logic.js: 24 people, 8 creatures, solvable cases, balance by bots
 - [ ] people.js: 3D townsfolk and creatures
 - [x] stage.js: engraving shader, door, house, weather
-- [ ] ui.js, icons.js, style.css, index.html
+- [x] ui.js, icons.js, style.css, index.html
 - [x] audio.js
 - [ ] game.js, input.js
 - [ ] Integrate, QA at laptop and phone size, fix

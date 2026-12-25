@@ -33,11 +33,15 @@ function readBook(b) { // the progress that Town.unlock keeps between runs, fiel
 const PEN = ['maybe', 'no', 'yes'], readPencil = o => { const r = {}; if (obj(o)) for (const k of Object.keys(o).slice(0, 600)) if (PEN.includes(o[k]) && k.length < 60 && known(k.split('|')[0])) r[k] = o[k]; return r; };
 const line = t => typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 200) : '', readTexts = o => { const r = {}; if (obj(o)) for (const k in o) if (known(k) && line(o[k])) r[k] = line(o[k]); return r; };
 const PHASES = ['dusk', 'door', 'rooms', 'night', 'morning', 'end'];
+function fitBeds(r) { // beds may have changed since the save. Whoever no longer fits gets a free bed, or waits for one when rooms are being given out
+  const n = {}, free = () => Town.ROOMS.find(q => (n[q.id] || 0) < q.beds), l = Object.values(r.guests), over = []; for (const g of l) { if (g.room === null || g.room === undefined) continue; const q = Town.ROOMS.find(q => q.id === g.room); if (!q || (n[g.room] || 0) >= q.beds) over.push(g); else n[g.room] = (n[g.room] || 0) + 1; }
+  for (const g of over) { const q = r.phase === 'rooms' ? null : free(); g.room = q ? q.id : null; if (q) n[q.id] = (n[q.id] || 0) + 1; }
+}
 function runOk(r) { // the shape first, then tried out on a copy
   try {
     if (!obj(r) || !has(Town.LEVELS, r.level) || !PHASES.includes(r.phase) || !int(r.night, 1, 7)) return false; const fresh = Town.newRun({ seed: 1, level: r.level }); if (r.v !== fresh.v) return false;
     for (const k in fresh) { const a = fresh[k], b = r[k]; if (a === null) { if (b === undefined) return false; } else if (Array.isArray(a) ? !Array.isArray(b) : typeof a !== typeof b || typeof a === 'object' && !obj(b)) { if (b !== null || typeof a !== 'object') return false; } }
-    const t = copy(r), v = Town.view(t); if (v.phase === 'door' && !v.visitor || v.phase === 'night' && !v.scene && !v.siege || v.phase === 'end' && !has(Town.ENDINGS, t.ending)) return false; JSON.stringify(Town.score(t)); Town.lesson(t); return true;
+    if (!Object.keys(r.guests).every(known) || !Object.values(r.guests).every(obj)) return false; fitBeds(r); const t = copy(r), v = Town.view(t); if (v.phase === 'door' && !v.visitor || v.phase === 'night' && !v.scene && !v.siege || v.phase === 'end' && !has(Town.ENDINGS, t.ending)) return false; JSON.stringify(Town.score(t)); Town.lesson(t); Town.solve(t); if (v.siege) for (const w of v.siege.options) if (!known(w)) return false; return true;
   } catch (e) { return false; }
 }
 function readRun(k = 'run') { // the text carries its own sum, so a half written or damaged save is seen at once. The one before it is still there
@@ -90,7 +94,7 @@ const SHOW = {
   knock(e) { // the rain thins, nothing happens for a breath, and then
     refresh(); vis = Town.visitor(run); hold = null; shown = true; if (V.visitor) V.visitor = vis; const s = share(e); call('Stage', 'show', 'door', { visitor: vis, tool: null }); draw(); wait(Math.max(1.7, Math.min(s, 3.4))); settle(3); keep();
   },
-  say(e) { const [, who, text, kind] = e; if (kind === 'morning' && saidTonight.has(text)) return; saidTonight.add(text); share(e); speak(who, text, kind, { wall: mode === 'night' }); },
+  say(e) { const [, who, text, kind] = e; if (kind === 'morning' && saidTonight.has(text)) return; saidTonight.add(text); share(e); if (kind === 'word') { call('Sound', 'voice', who, text); return; } speak(who, text, kind, { wall: mode === 'night' }); },
   tell(e) { if (mode === 'dusk' && V.board && e[1] === V.board.text) return; share(e); speak(null, e[1], 'tell'); }, answer(e) { share(e); },
   react(e) { share(e); if (e[4]) { wait(.55); speak(null, e[4], 'react'); } const id = e[1]; lowerAt = id === 'mirror' ? 0 : 1.9; wait(1); },
   enter(e) { const s = share(e); vis2(null); wait(Math.max(1.3, Math.min(s, 2.4))); }, refused(e) { const s = share(e); vis2(null); wait(Math.max(2.2, Math.min(s, 3))); }, leftbundle(e) { share(e); wait(.8); },
@@ -98,15 +102,15 @@ const SHOW = {
   accused(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); settle(); if (!e[2]) Q.unshift(['_card', { head: 'You were wrong', text: `${nick(e[1])} walks out into the rain.` }]); }, bundleout(e) { share(e); wait(1); speak(null, e[2] ? `What ${nick(e[1])} carried was never a child.` : 'It was only what it looked like.', 'tell'); },
   leaves(e) { share(e); speak(null, e[2] === 'grief' ? `${nick(e[1])} will not stay in the house that did this.` : `${nick(e[1])} no longer trusts your lamp, and goes.`, 'tell'); },
   reveal(e) { // softer when asked: Stage and Sound know the setting
-    call('UI', 'say', null, null); if (!rush) { call('UI', 'screen', null); exhibit = { kind: 'reveal', data: { person: e[1], creature: e[2] }, t: 4.7 / (turbo > 1 ? turbo : 1) }; stage(); } const s = share(e); wait(Math.max(4.7, Math.min(s, 6))); Q.unshift(['_after', e[1], e[2]]);
+    call('UI', 'say', null, null); if (!rush) { call('UI', 'screen', null); exhibit = { kind: 'reveal', data: { person: e[1], creature: e[2] }, t: 4.7 / (turbo > 1 ? turbo : 1) }; stage(); } const s = share(e); wait(Math.max(4.7, Math.min(s, 6))); settle(14); Q.unshift(['_after', e[1], e[2]]);
   },
-  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
+  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (mode === 'dusk') refresh(); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
   prep(e) { const s = share(e); draw(); speak(null, e[2], 'prep'); wait(Math.min(s, 1)); }, omen(e) { const s = share(e); draw(); wait(Math.min(s, 1.5)); },
   night(e) { const s = share(e); go('night'); wait(Math.min(s, 1.5)); heavy = false; }, chose(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(1.2, Math.min(s, 3))); }, sound(e) { const s = share(e); wait(mode === 'night' ? Math.max(1.8, Math.min(s, 3.6)) : .6); },
   blocked(e) { const s = share(e); wait(Math.max(1.2, Math.min(s, 2.6))); }, hurt(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); }, you(e) { const s = share(e); refreshLight(); wait(Math.min(s, 1.4)); }, healed(e) { share(e); refreshLight(); }, trust(e) { share(e); refreshLight(); }, evidence() {},
   wave(e) { const s = share(e); refresh(); go('last'); wait(Math.max(1.2, Math.min(s, 2))); settle(3); }, held(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(1.8, Math.min(s, 3))); }, broke(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(2, Math.min(s, 3.4))); },
   end(e) { share(e); refresh(); call('UI', 'screen', null); mode = 'end'; call('Stage', 'show', 'end', endData()); tune(); In.play('point'); wait(5); Q.push(['_screen', 'end']); },
-  found(e) { share(e); refresh(); draw(); wait(.3); if (!Q.some(q => q[0] === 'say')) speak(null, e[2], 'found', { free: true }); },
+  found(e) { share(e); refresh(); draw(); wait(.3); }, // the note with what it says is on the page: nobody reads it out
 };
 SHOW.lost = SHOW.astray = SHOW.hurt;
 const vis2 = v => { vis = v; lowerAt = 0; hold = null; if (mode === 'door' && !rush) draw(); }, refreshLight = () => { if (!V || !run || sub || !(mode === 'dusk' || mode === 'door' && !busy())) return; refresh(); if (vis && V.visitor) vis = V.visitor; draw(); };
@@ -178,7 +182,7 @@ const ACT = {
   admit() { if (IN('door') && vis) order('admit', {}); }, refuse() { if (IN('door') && vis) order('refuse', {}); }, bundle() { if (IN('door') && vis) order('bundle', {}); },
   place(d) { if (IN('rooms') && obj(d)) { over = null; if (order('place', { who: d.who, room: d.room })) sfx('go'); else draw(); } }, auto() { if (IN('rooms')) order('auto', {}); }, sleep() { if (IN('rooms')) order('sleep', {}); }, over(d) { over = d && d.room || null; },
   choose(d) { if (IN('night') && obj(d)) order('choose', { id: d.id }); }, ward(d) { if (IN('last') && obj(d)) order('ward', { id: d.id }); },
-  look(d) { if (IN('morning') && d && Town.ROOMS.some(r => r.id === d.room) && d.room !== room) { room = d.room; keep(); draw(); tune(); } }, find(d) { if (run && ['morning', 'dusk'].includes(run.phase) && !sub && obj(d)) { const e = V.evidence.find(x => x.id === d.id); if (e && !e.found) order('find', { id: d.id }); else if (e && !busy()) { flush(); speak(null, e.text, 'found', { free: true }); } } }, rest() { if (IN('morning')) order('rest', {}); },
+  look(d) { if (IN('morning') && d && Town.ROOMS.some(r => r.id === d.room) && d.room !== room) { room = d.room; keep(); draw(); tune(); } }, find(d) { if (run && ['morning', 'dusk'].includes(run.phase) && !sub && obj(d)) { const e = V.evidence.find(x => x.id === d.id); if (e && !e.found) order('find', { id: d.id });  } }, rest() { if (IN('morning')) order('rest', {}); },
   show(d) { if (!IN('end') || !obj(d) || !known(d.person) || !known(d.sign)) return; const s = Town.find(d.sign), t = s.needs; clearShow(); call('UI', 'screen', null); exhibit = { kind: 'door', still: true, data: { visitor: { person: d.person, signs: [d.sign], strength: { [d.sign]: 1 }, index: 'l' + d.sign, face: 'calm', bundle: s.where === 'bundle' ? 'foundling' : null, creature: d.creature }, tool: t && t !== 'lamp' ? t : null, still: true }, t: 0 }; Q.push(['_wait', .8], ['_run', () => { if (s.where === 'sound') call('Sound', 'sign', s.id); }], ['tell', s.how], ['_wait', 1.6], ['_run', () => { exhibit = null; go('end'); }]); In.play('lamp'); },
 };
 function leave() { drop(); clearShow(); run = null; V = null; trial = false; }
@@ -212,7 +216,7 @@ In.on = (what, v) => {
 
 /* ================= the first night teaches by doing: five short lines, each once ================= */
 const LINES = [ // bit, who must be at the door, text
-  ['lamp', () => In.mode === 'touch' ? 'Drag to move the lamp. Look at every part of them.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. The notebook knows if the answer is true.'],
+  ['lamp', () => In.mode === 'touch' ? 'Drag the lamp to look closely. Drag it to an edge to see more.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. The notebook knows if the answer is true.'],
   ['tool', () => `Take a tool, then ${In.mode === 'touch' ? 'tap' : 'click'} them to try it.`], ['answer', () => 'Now decide. Let them in, or turn them away.'],
 ];
 let at = -1, swept = 0, lx = 0, ly = 0, teachT = 0;
