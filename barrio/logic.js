@@ -27,6 +27,7 @@ FUNCTIONS
   Town.dailySeed('YYYY-MM-DD') -> number.   Town.rng(seed) -> random function with .int .pick .range .shuffle .chance
   Town.find(id)             -> the PEOPLE, SIGNS, TOOLS, ROOMS, PREPS, CREATURES, WARDS or NIGHTS row with that id
   Town.isLie(run, personId, claim), Town.fits(signId, personId) -> the notebook checks, for a hint button or the end screen
+  Town.shows(signId, personId) -> can this mark be seen on this person at all (beard over the lip, skirt over the knees ...)
   Town.speak(run, person, kind) -> a line of speech. kind: 'bad'|'knock'|'plead'|'thanks'|'away'|'again'|'accused'|'hurt'|'morning'|'tie'|'last'|'secret'
 
 PHASES (run.phase) AND ACTS
@@ -36,7 +37,7 @@ PHASES (run.phase) AND ACTS
             refuse {} · after the last visitor the phase becomes 'rooms'
   'rooms'   place {who, room} any guest, new or old · auto {} places every guest still waiting · sleep {} (everyone must have a room)
   'night'   choose {id} one of view.scene.options (nights 1 to 6) · ward {id} one of view.siege.options (night 7, once per wave)
-  'morning' find {id} pick up evidence · note {who, sign, v:0|1|2} the player's own grid: 0 empty, 1 mark, 2 cleared · rest {} on to the next dusk
+  'morning' settle {id} decide the matter of the day, one of view.matter.options (optional: resting without it counts as the last option) · find {id} pick up evidence · note {who, sign, v:0|1|2} the player's own grid: 0 empty, 1 mark, 2 cleared · rest {} on to the next dusk
   'end'     nothing. run.ending is an ENDINGS id.
   note works in every phase.
   LAST NIGHT: each wave needs the right ward AND a guest without a wound in that room. Right ward, no such guest: you hold it yourself and may lose a heart. Wrong ward: saved once by each
@@ -61,6 +62,10 @@ EVENTS returned by act (names and arguments)
   ['leaves', personId, why]            why: 'grief'|'trust'
   ['prep', prepId, text]
   ['omen', [sign ids], text]           nights 2 to 6, at dusk: a creature was seen outside. One of the three preparations stops it (PREPS.stops).
+  ['matter', matterId, text]           a morning after a quiet night: something in the house needs a decision, see view.matter · ['settled', optionId, text]
+  ['tested', personId, toolId, react, signId|null, text]  a guest was tested in the house (react as in 'react')
+  ['there', what, roomId|null, personId|null, text]  comes right after 'chose' when you went to look. what: 'nobody' (draw an empty place) | 'guest' (personId sits there) |
+                                       'creature' (a back turning a corner: never show who) | 'prowler' (something from outside). text is true to the scene shown: print it.
   ['night', nightEventId, text]        a night scene begins · ['chose', optionId, text]
   ['sound', kind, roomId]              kind: 'steps'|'flap'|'cry'|'hoof'|'smoke'|'cold'|'mutter'|'scratch'|'door'|'quiet'  heard at night
   ['blocked', by]                      something was kept out. by: a PREPS id, ABILITIES id or ROOMS id
@@ -73,9 +78,11 @@ EVENTS returned by act (names and arguments)
 
 VISITOR {index, count, person, signs:[sign ids to draw or play], strength:{sign: .35 to 1}, face:'calm'|'afraid'|'sad'|'angry'|'sick'|'proud', prop, bundle:null|BUNDLES id,
   ask:[question ids], left: questions left, asked:[...], twin:true when this same person is already in the house, again:true when you turned them away before,
-  marked:[sign ids noted by the player], tests:{toolId: react}, answers:[{q, sign, text, claim}], heard:[sound signs a guest pointed out], growl, dark}
-VIEW {phase, night, last, level, twist, hearts, heartsMax, trust, oil, oilMax, board:{closed road id, text}, tools:[{id, uses}], visitor,
-  guests:[{id, room|null, since, hurt, bundle, ability, locked, marks:[sign ids you noted], answers, tests}], rooms:[{id, guests}], preps:[ids], prep, omen:null|{tells:[sign ids], text}, accused,
+  marked:[sign ids noted by the player], tests:{toolId: react}, answers:[{q, sign, text, claim, night, closed: the road that was closed when they said it}], heard:[sound signs a guest pointed out], growl, dark}
+VIEW {people:{personId:{call, facts:[{key, value, text}]}} the only bodily facts clues speak of (keys: TRAITS): print them on the notebook page,
+  matter:null|{id, night, who, other, text, options:[{id, text, cost, off:true when you cannot afford it}], done:optionId|null, result} mornings only,
+  phase, night, last, level, twist, hearts, heartsMax, trust, oil, oilMax, board:{closed road id, text}, tools:[{id, uses}], visitor,
+  guests:[{id, room|null, since, hurt, bundle, ability, tested: null|{tool, react} a test in the house, locked, marks:[sign ids you noted], answers, tests}], rooms:[{id, beds, shut:true when nobody can sleep there tonight (beds is then 0; whoever slept there has room null once the phase is 'rooms'), guests}], preps:[ids], prep, omen:null|{tells:[sign ids], text}, accused,
   suspects of a case are in cases[].suspects, evidence:[{id, night, room, kind, found, text, icon, points}] (text and points only once found), cases:[{night, victims:[{id, how}], suspects:[ids], open}],
   scene:{id, text, options:[{id, text}]}, siege:{i, n, room, text, tell, options:[ward ids], tells:[sign ids]}, folk:{personId: 'unknown'|'house'|'turned'|'lost'|'astray'|'out'}, grid:{personId:{sign: 0|1|2}}, log:[{night, text}], ending}
 EVIDENCE.points is one of
@@ -86,7 +93,7 @@ EVIDENCE.points is one of
   {type:'either', who:[a, b]}                 each says the other got up: it is one of them
   {type:'own', who:[a, b]}                    a thing that belongs to one of these people
   {type:'none'}                               innocent, and the text says why
-TABLES  LOOKS PEOPLE(24) TAGS CREATURES(8) SIGNS TOOLS ROOMS BUNDLES QUESTIONS ROADS HOMES ABILITIES PREPS NIGHTS WARDS TWISTS HEIRLOOMS LINES ENDINGS LEVELS UNLOCKS RULES NOTE
+TABLES  LOOKS PEOPLE(24) TAGS CREATURES(8) SIGNS TOOLS ROOMS BUNDLES QUESTIONS ROADS HOMES ABILITIES PREPS NIGHTS MATTERS WARDS TWISTS HEIRLOOMS LINES ENDINGS LEVELS UNLOCKS RULES NOTE
 */
 (function (root) {
 'use strict';
@@ -311,6 +318,7 @@ const LINES = {
 const pool = {
   again: ['You sent me away last night. I am asking again.', 'I found a boat to lie under. I would rather not do that twice.', 'You were wrong about me. I am not angry. I am only wet.'],
   astray: ['I walked until I came to the same tree four times. Then I wore my shirt inside out and there was your lamp.', 'I heard you calling me from the road. You were not calling me, were you?'],
+  called: ['I heard you call. I followed your voice the whole way. Was it your voice?', 'You came back for me. I had stopped shouting. I want you to know that.'],
   hurt: ['It is not deep. It is only that it was so quiet.', 'I did not see it. I smelled it. Then I was on the floor.', 'My arm is cold. The rest of me is not.', 'Do not fuss. No, do fuss. Sit here a minute.'],
   bad: ['I slept through it. I will not forgive myself for that.', 'I made their bed. I did not know what else to do with my hands.', 'Do not say it was nobody\'s fault. Say who it was.', 'One cup too many on the table. I put it back.', 'I heard the door. I told myself it was the wind.'],
   last: ['We are all here. Light everything.', 'If I go to that window, will you hold my coat?', 'I am not brave. I am only on this side of the door.', 'Tell me one thing you will do tomorrow. Anything.'],
@@ -354,18 +362,18 @@ const PREPS = [
   { id: 'broth', name: 'Hot ginger broth', text: 'Every wounded guest gets well. One more trust.', stops: [] }, { id: 'wick', name: 'Trim the wick', text: 'A third more lamp oil tonight, and a third question for everyone.', stops: [] },
   { id: 'search', name: 'Search the storeroom', text: 'Three more tool uses, whatever turns up.', stops: [] }, { id: 'tale', name: 'Ask what they know', text: 'Learn how many of tonight\'s visitors are not people.', stops: [] },
 ];
-/* effect: look (may stop a killing, gives a clue, may cost a heart) | stay (nothing) | wake (nobody is taken, one trust lost) | kind (oil for trust) */
+/* none: what is really there when nothing else is. effect: look (may stop a killing, gives a clue, may cost a heart) | stay (nothing) | wake (nobody is taken, one trust lost) | kind (oil for trust) */
 const NIGHTS = [
-  { id: 'steps', text: 'Steps in the hall. They stop outside a door that is not yours.', options: [['look', 'Take the lamp and look'], ['stay', 'Stay still'], ['wake', 'Wake the house']] },
-  { id: 'roof', text: 'Something heavy lands on the roof. It waits for the thunder before it moves.', options: [['look', 'Climb to the attic door'], ['stay', 'Listen'], ['wake', 'Bang on the walls']] },
-  { id: 'crying', text: 'Someone is crying downstairs. Softly, so as not to be heard.', options: [['look', 'Go down quietly'], ['kind', 'Bring a lamp and a blanket'], ['stay', 'Let them be']] },
-  { id: 'window', text: 'A capiz shutter slides open by itself. Rain blows across the floor.', options: [['look', 'Close it, and look out'], ['stay', 'Leave it']] },
-  { id: 'light', text: 'There is a light under one of the doors. It goes out as you notice it.', options: [['look', 'Open the door'], ['stay', 'Go back to bed'], ['wake', 'Call everyone by name']] },
-  { id: 'gecko', text: 'The gecko calls seven times. You count, as your grandmother did. Then it calls once more, in a voice that is nearly right.', options: [['look', 'Find it'], ['stay', 'Do not answer']] },
-  { id: 'chair', text: 'In the sala, the rocking chair is moving. The rain covers every other sound.', options: [['look', 'Walk toward it'], ['kind', 'Say good evening, and leave a candle'], ['stay', 'Watch from the stairs']] },
-  { id: 'name', text: 'Someone calls your name from the yard. It is a voice you buried.', options: [['stay', 'Do not answer'], ['look', 'Look from the window'], ['wake', 'Sing, loudly']] },
-  { id: 'radio', text: 'The dead radio is playing a slow song. Two people are humming along. One of them is not breathing between the lines.', options: [['look', 'Follow the song'], ['stay', 'Wait for it to end']] },
-  { id: 'door', text: 'The front door is unbarred. You barred it yourself.', options: [['look', 'Check the hall'], ['wake', 'Count everyone, now'], ['stay', 'Bar it again, and do not turn around']] },
+  { id: 'steps', none: 'The hall is empty. A loose shutter knocks, and knocks, like someone walking in place.', text: 'Steps in the hall. They stop outside a door that is not yours.', options: [['look', 'Take the lamp and look'], ['stay', 'Stay still'], ['wake', 'Wake the house']] },
+  { id: 'roof', none: 'A branch of the mango tree lies across the roof. It shifts when the thunder does.', text: 'Something heavy lands on the roof. It waits for the thunder before it moves.', options: [['look', 'Climb to the attic door'], ['stay', 'Listen'], ['wake', 'Bang on the walls']] },
+  { id: 'crying', none: 'Nobody on the stairs. Rain is running down inside the wall, and that is how it sounds.', text: 'Someone is crying downstairs. Softly, so as not to be heard.', options: [['look', 'Go down quietly'], ['kind', 'Bring a lamp and a blanket'], ['stay', 'Let them be']] },
+  { id: 'window', none: 'Nobody in the yard. The latch is worn through. You tie it shut with a curtain cord.', text: 'A capiz shutter slides open by itself. Rain blows across the floor.', options: [['look', 'Close it, and look out'], ['stay', 'Leave it']] },
+  { id: 'light', none: 'The room is as you left it. A candle end is still warm. Someone here is afraid of the dark, and ashamed of it.', text: 'There is a light under one of the doors. It goes out as you notice it.', options: [['look', 'Open the door'], ['stay', 'Go back to bed'], ['wake', 'Call everyone by name']] },
+  { id: 'gecko', none: 'Only the gecko, on the beam, looking at you as if you had asked for something.', text: 'The gecko calls seven times. You count, as your grandmother did. Then it calls once more, in a voice that is nearly right.', options: [['look', 'Find it'], ['stay', 'Do not answer']] },
+  { id: 'chair', none: 'The chair is empty, and slowing down. A draft comes under the door at just that height.', text: 'In the sala, the rocking chair is moving. The rain covers every other sound.', options: [['look', 'Walk toward it'], ['kind', 'Say good evening, and leave a candle'], ['stay', 'Watch from the stairs']] },
+  { id: 'name', none: 'Nobody in the yard. The wind blows across the mouth of the old well. It has your name, almost.', text: 'Someone calls your name from the yard. It is a voice you buried.', options: [['stay', 'Do not answer'], ['look', 'Look from the window'], ['wake', 'Sing, loudly']] },
+  { id: 'radio', none: 'The radio is warm. Nobody sits beside it. The song ends. It was one voice, and an echo.', text: 'The dead radio is playing a slow song. Two people are humming along. One of them is not breathing between the lines.', options: [['look', 'Follow the song'], ['stay', 'Wait for it to end']] },
+  { id: 'door', none: 'The hall is empty. The bar lies on the floor with its peg snapped. The wind is strong enough tonight.', text: 'The front door is unbarred. You barred it yourself.', options: [['look', 'Check the hall'], ['wake', 'Count everyone, now'], ['stay', 'Bar it again, and do not turn around']] },
 ];
 const WARDS = [
   ...TOOLS.filter(t => t.pages.length).map(t => ({ id: t.id, name: t.name, beats: t.pages })),
@@ -389,7 +397,7 @@ const ENDINGS = {
 /* empty: chance on the last night that holding an empty room yourself costs a heart. breach: hearts lost when a wave gets in. second: chance from night 4 that two things come in one night. betray: hearts lost when a creature inside opens the door on the last night. prowl: chance that the thing from outside also reaches you when it gets in. bold: nights inside before a creature strikes twice in one night. quiet: chance that a creature rests on its first night. extra: clues beyond the needed ones. sly: how early the hard cases come. return: chance that a true neighbor comes back. */
 const LEVELS = {
   gentle: { name: 'Gentle', text: 'Clear marks, more tools, more time.', visitors: [4, 4, 4, 5, 5, 5, 2], creatures: [1, 1, 1, 2, 2, 2, 1], hearts: 4, oil: 60, bold: 2, prowl: .8, betray: 2, second: .6, empty: .8, breach: 2, quiet: .7, extra: 2, sly: -.25, back: .6, waves: 6, tools: { salt: 1, garlic: 1, ash: 1, holy: 1 }, faint: -.1 },
-  normal: { name: 'Normal', text: 'The storm as it was.', visitors: [4, 4, 5, 5, 5, 6, 3], creatures: [1, 1, 2, 2, 2, 3, 2], hearts: 3, oil: 45, bold: 2, prowl: 1, betray: 2, second: .85, empty: 1, breach: 3, quiet: .7, extra: 1, sly: 0, back: .4, waves: 8, tools: {}, faint: 0 },
+  normal: { name: 'Normal', text: 'The storm as it was.', visitors: [4, 4, 5, 5, 5, 6, 3], creatures: [1, 1, 2, 2, 2, 3, 2], hearts: 3, oil: 45, bold: 2, prowl: 1, betray: 2, second: .75, empty: 1, breach: 3, quiet: .7, extra: 1, sly: 0, back: .4, waves: 8, tools: {}, faint: 0 },
   hard: { name: 'Hard', text: 'Fainter marks, better liars.', visitors: [4, 5, 5, 5, 6, 6, 3], creatures: [1, 2, 2, 2, 3, 3, 2], hearts: 3, oil: 38, bold: 1, prowl: 1, betray: 2, second: .9, empty: 1, breach: 3, quiet: .2, extra: 0, sly: .2, back: .3, waves: 9, tools: {}, faint: .1 },
   cruel: { name: 'Cruel', text: 'For those who sleep with the lamp off.', visitors: [5, 5, 5, 6, 6, 6, 3], creatures: [2, 2, 2, 3, 3, 3, 2], hearts: 2, oil: 32, bold: 0, prowl: 1, betray: 2, second: 1, empty: 1, breach: 3, quiet: 0, extra: 0, sly: .4, back: .2, waves: 10, tools: {}, faint: .2, locked: true },
 };
@@ -410,6 +418,10 @@ const RULES = [
 const by = a => Object.fromEntries(a.map(x => [x.id, x]));
 const P = by(PEOPLE), SG = by(SIGNS), T = by(TOOLS), C = by(CREATURES), W = by(WARDS), PR = by(PREPS), NG = by(NIGHTS), RD = by(ROADS), BN = by(BUNDLES);
 for (const p of PEOPLE) p.call = p.id === 'anselmo' ? 'Padre Anselmo' : (p.name.match(/"(.+)"/) || [0, p.name.split(' ')[0]])[1]; // what the town calls them
+const FACT = { tall: { small: 'Short.', middle: 'Middle height.', tall: 'Tall.' }, hair: { bald: 'Bald.', short: 'Short hair.', long: 'Long hair.' }, feet: { bare: 'Goes barefoot.', slippers: 'Wears slippers.', clogs: 'Wears wooden clogs.', shoes: 'Wears hard shoes.' },
+  hand: { left: 'Left-handed.', right: 'Right-handed.' }, cloth: { plain: 'Dresses in plain cloth.', checked: 'Dresses in checked cloth.', striped: 'Dresses in striped cloth.', flowered: 'Dresses in flowered cloth.', lace: 'Wears lace.' } };
+for (const p of PEOPLE) p.facts = TRAITS.map(key => ({ key, value: p.look[key], text: FACT[key][p.look[key]] }));
+const fact = (id, key) => P[id].facts.find(f => f.key === key).value; // clues and proofs read these, never the look
 const LAST = 7, copy = o => JSON.parse(JSON.stringify(o)), uniq = a => [...new Set(a)];
 function rng(seed) {
   let a = seed >>> 0;
@@ -427,9 +439,9 @@ const guests = run => Object.keys(run.guests).map(id => run.guests[id]);
 const inRoom = (run, room, not) => guests(run).filter(g => g.room === room && g.id !== not);
 const tied = (a, b) => P[a].ties.some(t => t.who === b && !t.rival) || P[b].ties.some(t => t.who === a && !t.rival);
 const rivals = (a, b) => P[a].ties.some(t => t.who === b && t.rival) || P[b].ties.some(t => t.who === a && t.rival);
-const helping = (run, ability) => run.trust < 2 ? [] : guests(run).filter(g => g.hurt < 1 && P[g.id].ability === ability && g.locked !== run.night);
+const helping = (run, ability) => run.trust < 2 ? [] : guests(run).filter(g => g.hurt < 1 && g.busy !== run.night && P[g.id].ability === ability && g.locked !== run.night);
 const isBad = g => g.kind && g.kind !== 'tiyanak';
-const maxAsk = run => 2 + (helping(run, 'gossip').length ? 1 : 0) + (run.prep === 'wick' ? 1 : 0) + (heir(run).ask && run.night <= 3 ? 1 : 0);
+const maxAsk = run => 2 - (run.askOff === run.night ? 1 : 0) + (helping(run, 'gossip').length ? 1 : 0) + (run.prep === 'wick' ? 1 : 0) + (heir(run).ask && run.night <= 3 ? 1 : 0);
 
 function newRun(o) {
   o = o || {};
@@ -451,6 +463,14 @@ function newRun(o) {
 /* ---------- who comes tonight ---------- */
 const softOf = k => SIGNS.filter(s => s.creature === k && !s.needs && !s.sure), sureOf = k => SIGNS.filter(s => s.creature === k && s.sure);
 const fits = (sign, person) => SG[sign].why.some(t => P[person].tags.includes(t));
+/* A mark is only given to someone on whom it can be seen. sign: test on the person's look */
+const HIDDEN = {
+  lip: l => ['mustache', 'goatee', 'full'].includes(l.beard), eyes: l => l.eyes === 'blind' || l.extra === 'eyepatch', veins: l => l.eyes === 'blind' || l.extra === 'eyepatch',
+  knees: l => !['trousers', 'rolled trousers'].includes(l.bottom), ears: l => l.hat === 'scarf' || l.over === 'veil' || (l.hair === 'long' && l.style === 'loose'),
+  mane: l => l.over === 'veil' || l.hat === 'scarf' || (l.hair === 'long' && l.style === 'loose'), waist: l => ['apron', 'raincoat', 'cape'].includes(l.over) || l.top === 'cassock' || l.bottom === 'cassock',
+  pins: l => l.top === 'undershirt', wax: l => l.top === 'undershirt', ants: l => l.top === 'undershirt', hairhand: l => l.top === 'undershirt', lock: l => l.over === 'apron' || l.over === 'raincoat',
+};
+const shows = (sign, person) => !(HIDDEN[sign] && HIDDEN[sign](P[person].look));
 const testsFor = pages => TOOLS.filter(t => pages.every(p => t.pages.includes(p)));
 
 /* Some cases need a tool. need(stock, pages) books one only if every case booked tonight can still be tested, whatever order the tools are spent in. */
@@ -460,7 +480,7 @@ function need(stock, pages, dry) {
 }
 function makeCreature(run, r, k, person, stock) {
   const L = lvl(run), hard = Math.min(1, Math.max(0, (run.night - 1) / 6 + L.sly)), carrier = k === 'tiyanak';
-  const soft = r.shuffle(softOf(k).filter(s => !fits(s.id, person))).map(s => s.id), sure = r.shuffle(sureOf(k)).map(s => s.id);
+  const soft = r.shuffle(softOf(k).filter(s => !fits(s.id, person) && shows(s.id, person))).map(s => s.id), sure = r.shuffle(sureOf(k).filter(s => shows(s.id, person))).map(s => s.id);
   const v = { person, kind: k, signs: [], about: {}, lies: {}, bundle: carrier ? 'foundling' : null, plan: '' };
   const roll = r(), can = need(stock, [k], true);
   let plan = roll < .62 - .42 * hard ? 'plain' : roll < .8 - .22 * hard ? 'sly' : roll < .93 - .1 * hard ? 'liar' : 'hidden';
@@ -487,7 +507,7 @@ function makeCreature(run, r, k, person, stock) {
 }
 function makePerson(run, r, person, stock) {
   const v = { person, kind: null, signs: [], about: {}, lies: {}, bundle: null, plan: 'clean' }, p = P[person], roll = r(), n = run.night, secrets = tw(run).secrets ? .14 : 0;
-  const all = r.shuffle(SIGNS.filter(s => !s.needs && !s.sure && s.creature !== 'tiyanak')), own = all.filter(s => fits(s.id, person)), odd = all.filter(s => !fits(s.id, person));
+  const all = r.shuffle(SIGNS.filter(s => !s.needs && !s.sure && s.creature !== 'tiyanak' && shows(s.id, person) && (s.id !== 'hoof' || p.look.feet === 'clogs'))), own = all.filter(s => fits(s.id, person)), odd = all.filter(s => !fits(s.id, person));
   const add = (s, about) => { v.signs.push(s.id); v.about[s.id] = about; };
   const addOdd = () => { // a mark that is not their habit: a friend explains it, or they shrug and only a tool can clear them
     for (const s of odd) {
@@ -528,7 +548,7 @@ function makeNight(run) {
   }
   // the ones who come back, then the true owners of stolen faces, then new faces
   const want = size - out.length, comers = [];
-  for (const b of run.backs) if (comers.length < want && !used.has(b.id) && run.real[b.id] !== 'lost') { comers.push({ id: b.id, again: b.why }); used.add(b.id); }
+  for (const b of run.backs.slice().sort((a, b) => (b.why === 'called') - (a.why === 'called'))) if (comers.length < want && !used.has(b.id) && run.real[b.id] !== 'lost') { comers.push({ id: b.id, again: b.why }); used.add(b.id); }
   run.backs = [];
   for (const id of free()) if (comers.length < want && run.guests[id] && isBad(run.guests[id]) && run.guests[id].kind !== 'mangkukulam' && run.real[id] === 'out' && r.chance(.3)) { comers.push({ id, twin: true }); used.add(id); }
   for (const id of free().sort((a, b) => (run.folk[a] !== 'unknown') - (run.folk[b] !== 'unknown'))) if (comers.length < want && run.real[id] === 'out' && !run.guests[id]) { comers.push({ id }); used.add(id); }
@@ -561,10 +581,16 @@ const heartsDown = (run, ev, n) => { run.hearts = Math.max(0, run.hearts - (n ||
 const mendHeart = (run, ev) => { if (run.hearts < run.heartsMax) ev.push(['you', ++run.hearts]); };
 const lowest = (run, ids) => ids.slice().sort((a, b) => run.tools[a] - run.tools[b])[0];
 
+/* takes something this run has not had yet. Only when all are used does the deck start again, and never with the last one. */
+function fresh(run, deck, list, r) {
+  const used = (run.used = run.used || {})[deck] || (run.used[deck] = []); let left = list.filter(x => !used.includes(x));
+  if (!left.length) { const last = used[used.length - 1]; run.used[deck] = []; left = list.filter(x => x !== last || list.length === 1); }
+  const x = r.pick(left); run.used[deck].push(x); return x;
+}
 function dusk(run, ev) {
   run.phase = 'dusk'; run.prep = null; run.accused = null; run.wrote = 0; run.scene = null; run.queue = []; run.qi = 0;
   const r = dice(run, 'dusk'), n = run.night;
-  run.road = r.pick(ROADS).id;
+  run.road = fresh(run, 'road', ROADS.map(x => x.id), r);
   if (!tw(run).nomirror) run.tools.mirror = Math.max(run.tools.mirror, T.mirror.nightly);
   if (n > 1) { const t = ['ash', 'garlic', 'salt', 'vinegar', 'bell', 'holy', 'tawas'][(n + run.seed) % 7]; run.tools[t]++; }
   ev.push(['phase', 'dusk', n], ['tell', RD[run.road].closed]);
@@ -588,16 +614,16 @@ function dusk(run, ev) {
   run.prowl = null;
   if (n === LAST) ev.push(['tell', 'Tonight they all come. Every room needs someone well enough to hold up a ward, and the ones who can hold a door should not share one.']);
   if (n > 1 && n < LAST) { // something is seen before dark: name it, and one of the three preparations will keep it out
-    const k = r.pick(uniq(run.outside.concat(run.kinds.slice(0, n + 1))).filter(x => x !== 'mangkukulam')), all = r.shuffle(SIGNS.filter(s => s.creature === k && !s.needs && s.where !== 'bundle')), soft = all.filter(s => !s.sure), t = n > 3 && soft.length > 1 ? soft.slice(0, 2) : all.slice(0, 2);
-    const right = r.pick(PREPS.filter(p => p.stops.includes(k))); run.prowl = { kind: k, tells: t.map(s => s.id) }; run.preps = r.shuffle([right, ...r.shuffle(guard.filter(p => !p.stops.includes(k))).slice(0, 1), ...other, ...guard].filter((p, i, a) => a.indexOf(p) === i && (p === right || !p.stops.includes(k))).slice(0, 3)).map(p => p.id);
+    const k = fresh(run, 'omen', uniq(run.outside.concat(run.kinds.slice(0, n + 1))).filter(x => x !== 'mangkukulam'), r), all = r.shuffle(SIGNS.filter(s => s.creature === k && !s.needs && s.where !== 'bundle')), soft = all.filter(s => !s.sure), t = n > 3 && soft.length > 1 ? soft.slice(0, 2) : all.slice(0, 2);
+    const right = r.pick(PREPS.filter(p => p.stops.includes(k))); run.prowl = { n, kind: k, tells: t.map(s => s.id) }; run.preps = r.shuffle([right, ...r.shuffle(guard.filter(p => !p.stops.includes(k))).slice(0, 1), ...other, ...guard].filter((p, i, a) => a.indexOf(p) === i && (p === right || !p.stops.includes(k))).slice(0, 3)).map(p => p.id);
     ev.push(['omen', run.prowl.tells.slice(), omenText(run.prowl)]);
   } else run.preps = uniq([...guard.slice(0, guard.length > 1 && r.chance(.6) ? 2 : 1), ...other, ...guard].map(p => p.id)).slice(0, 3);
-  run.oilMax = Math.round(lvl(run).oil * (lvl(run).visitors[n - 1] + (tw(run).crowd || 0)) * (tw(run).oil || 1) * (heir(run).oil || 1) * (helping(run, 'oil').length ? 1.25 : 1)); run.oil = run.oilMax;
+  run.oilMax = Math.round(lvl(run).oil * (lvl(run).visitors[n - 1] + (tw(run).crowd || 0)) * (tw(run).oil || 1) * (heir(run).oil || 1) * (helping(run, 'oil').length ? 1.25 : 1) * (run.oilCut && run.oilCut.night === n ? run.oilCut.k : 1)); run.oil = run.oilMax;
   ev.push(['oil', run.oil, run.oilMax], ['tools', { ...run.tools }]);
   return ev;
 }
 const OMEN = ['Before dark, two people saw something at the edge of the yard.', 'Something has been around the house. It did not hide.', 'The dogs in the street stopped, all at once. Someone looked out.'];
-const omenText = w => OMEN[w.tells[0].length % 3] + ' ' + w.tells.map(t => SEEN[t]).join(' ') + ' It is still out there.';
+const omenText = w => OMEN[(w.n || w.tells[0].length) % 3] + ' ' + w.tells.map(t => SEEN[t]).join(' ') + ' It is still out there.';
 function drop(run, id, real) { const g = run.guests[id]; delete run.guests[id]; if (g && g.kind) { closeCases(run, id); if (!run.outside.includes(g.kind)) run.outside.push(g.kind); } if (g && isBad(g) && g.kind !== 'mangkukulam') { run.folk[id] = 'out'; return; } run.real[id] = real; run.folk[id] = real === 'turned' ? 'turned' : real === 'astray' ? 'astray' : 'lost'; if (real === 'lost') { run.stats.lost++; if (run.phase === 'night') run.gone = run.night; } }
 
 const ACT = {
@@ -637,7 +663,7 @@ const ACT = {
   burn(run, d, ev) { const was = run.oil; run.oil = Math.max(0, run.oil - Math.max(0, +d.s || 0)); ev.push(['oil', run.oil, run.oilMax]); if (was > 0 && !run.oil) ev.push(['dark']); },
   mark(run, d) { const v = cur(run), on = d.on !== false; v.marked = v.marked.filter(s => s !== d.sign); if (on) v.marked.push(d.sign); },
   ask(run, d, ev) {
-    const v = cur(run), a = answer(run, v, d); v.asked.push(d.q === 'about' ? 'about:' + d.sign : d.q); v.answers.push(a);
+    const v = cur(run), a = Object.assign(answer(run, v, d), { night: run.night, closed: run.road }); if (a.claim) { a.claim.closed = run.road; if (a.claim.fact === 'last') { const g = run.guests[a.claim.value]; a.claim.inside = !!g && g.since < run.night; } } v.asked.push(d.q === 'about' ? 'about:' + d.sign : d.q); v.answers.push(a);
     ev.push(['say', v.person, a.text, d.q === 'about' ? (a.claim ? 'explain' : 'shrug') : 'answer'], ['answer', d.q, a.text, a.claim]);
     const w = helping(run, 'write').find(g => g.id !== v.person); if (w && !run.wrote && a.claim && isLie(run, v.person, a.claim)) { run.wrote = 1; ev.push(['help', w.id, 'write', 'Looks up from the notebook. "That is not what it says here."']); }
   },
@@ -673,7 +699,7 @@ const ACT = {
     const wait = guests(run).filter(g => !g.room);
     wait.forEach((g, i) => {
       const val = o => { const m = inRoom(run, o.id); return (m.length === 1 ? 4 : m.length ? 1 : i < wait.length - 1 ? 2 : -3) + (m.some(h => tied(h.id, g.id)) ? 3 : 0) + (o.id === 'kitchen' ? .5 : 0); };
-      const o = ROOMS.filter(o => inRoom(run, o.id).length < o.beds).sort((a, b) => val(b) - val(a))[0]; g.room = o.id; ev.push(['placed', g.id, o.id]);
+      const o = ROOMS.filter(o => !isShut(run, o.id) && inRoom(run, o.id).length < o.beds).sort((a, b) => val(b) - val(a))[0]; g.room = o.id; ev.push(['placed', g.id, o.id]);
     });
   },
   sleep(run, d, ev) {
@@ -681,10 +707,11 @@ const ACT = {
     if (run.night === LAST) return startSiege(run, ev);
     const r = dice(run, 'scene'), left = NIGHTS.filter(n => !(run.scenes || []).includes(n.id)), s = r.pick(left.length ? left : NIGHTS); (run.scenes = run.scenes || []).push(s.id); run.scene = s.id; ev.push(['night', s.id, s.text]);
   },
-  choose(run, d, ev) { const o = NG[run.scene].options.find(x => x[0] === d.id); ev.push(['chose', d.id, o[1]]); nightWork(run, d.id, ev); if (run.phase !== 'end') morning(run, ev); },
+  choose(run, d, ev) { const o = NG[run.scene].options.find(x => x[0] === d.id); ev.push(['chose', d.id, o[1]]); const at = ev.length; run.saw = null; nightWork(run, d.id, ev); if (d.id === 'look' || d.id === 'kind') ev.splice(at, 0, there(run)); if (run.phase !== 'end') morning(run, ev); },
   find(run, d, ev) { const e = run.evidence.find(x => x.id === d.id); e.found = true; run.stats.evid++; ev.push(['found', e.id, e.text]); if (e.who) ev.push(['say', e.who, e.text, 'word']); },
   note(run, d) { (run.grid[d.who] = run.grid[d.who] || {})[d.sign] = d.v | 0; if (!d.v) delete run.grid[d.who][d.sign]; },
-  rest(run, d, ev) { run.night++; dusk(run, ev); },
+  settle(run, d, ev) { settle(run, d.id, ev); },
+  rest(run, d, ev) { if (run.matter && run.matter.night === run.night && !run.matter.done) settle(run, optionsOf(run).slice(-1)[0].id, ev); run.night++; dusk(run, ev); },
   ward(run, d, ev) { wave(run, d.id, ev); },
 };
 const NONE = { mirror: 'The mirror shows the same tired face.', salt: 'They look at the salt, then at you. "Thank you?"', garlic: 'They take the garlic and hold it, not sure what it is for.', vinegar: 'It drips off. They wipe their face and say nothing.', holy: 'They cross themselves. The water runs down like water.', bell: 'They jump. Then they laugh a little, at themselves.', ash: 'Two ordinary footprints in the ash.', tawas: 'The alum hardens into a lump. Only a lump.', tail: 'They ask if you are going to cook that.' };
@@ -693,13 +720,13 @@ const cur = run => run.phase === 'door' ? run.queue[run.qi] || null : null;
 const came = (run, id) => { if (!run.came.includes(id)) run.came.push(id); };
 function knock(run, ev) {
   const v = cur(run), r = dice(run, 'knock', run.qi); ev.push(['knock', run.qi, run.queue.length]);
-  ev.push(['say', v.person, v.again ? r.pick(pool[v.again === 'astray' ? 'astray' : 'again']) : LINES[v.person].k[(run.seed + run.night) % 2], 'knock']);
+  ev.push(['say', v.person, v.again ? r.pick(pool[['astray', 'called'].includes(v.again) ? v.again : 'again']) : LINES[v.person].k[(run.seed + run.night) % 2], 'knock']);
   if (v.twin) ev.push(['tell', P[v.person].call + ' is already in your house. If you let this one in, the other goes out.']);
   const e = helping(run, 'ears').find(g => g.id !== v.person), snd = v.signs.filter(s => SG[s].where === 'sound'); if (e && snd.length) { v.heard = snd; ev.push(['help', e.id, 'ears', 'Whispers: "Do you hear that? ' + SG[snd[0]].name + '."']); }
   const g = helping(run, 'dog').find(x => x.id !== v.person); if (g && (['aswang', 'manananggal', 'tikbalang'].includes(v.kind) || P[v.person].tags.includes('cook') || P[v.person].tags.includes('birds'))) { v.growl = true; ev.push(['help', g.id, 'dog', 'The dog growls at the door.']); }
 }
 function next(run, ev) { run.qi++; if (run.qi < run.queue.length) knock(run, ev); else toRooms(run, ev); }
-function toRooms(run, ev) { run.phase = 'rooms'; ev.push(['phase', 'rooms', run.night]); if (!guests(run).length) ev.push(['tell', 'Nobody to make a bed for. You listen to the rain alone.']); }
+function toRooms(run, ev) { run.phase = 'rooms'; if (run.shut && isShut(run, run.shut.room)) for (const g of inRoom(run, run.shut.room)) g.room = null; ev.push(['phase', 'rooms', run.night]); if (!guests(run).length) ev.push(['tell', 'Nobody to make a bed for. You listen to the rain alone.']); }
 function enter(run, v, bundle, ev) {
   const seen = [...v.signs, ...v.shown], bad = isBad(v);
   run.guests[v.person] = { id: v.person, kind: v.kind, room: null, since: run.night, hurt: 0, hurtOn: 0, bundle: bundle, locked: 0, marked: v.marked.slice(), answers: v.answers, tests: v.tests };
@@ -727,8 +754,8 @@ function answer(run, v, d) {
 }
 /* The same check the player can make with the notebook, the board and the guest list. */
 function isLie(run, person, c) {
-  if (c.fact === 'home') return P[person].home !== c.value; if (c.fact === 'family') return c.value !== person; if (c.fact === 'road') return c.value === run.road;
-  if (c.fact === 'last') { const g = run.guests[c.value]; return !!g && g.since < run.night; }
+  if (c.fact === 'home') return P[person].home !== c.value; if (c.fact === 'family') return c.value !== person; if (c.fact === 'road') return c.value === (c.closed || run.road);
+  if (c.fact === 'last') { if (c.inside !== undefined) return c.inside; const g = run.guests[c.value]; return !!g && g.since < run.night; }
   return !P[c.who].tags.includes(c.value) || (c.who !== person && !P[person].ties.some(t => t.who === c.who));
 }
 
@@ -744,6 +771,12 @@ function targets(run, g) {
   if (g.kind === 'whitelady') { const l = ok.filter(x => P[x.id].tags.includes('grief') || P[x.id].tags.includes('keepsake') || P[x.id].age >= 60); return l.length ? l : [...same, ...next]; }
   if (g.kind === 'nuno') return [...same, ...next, ...ok.filter(x => ROOM[x.room].floor === 0)];
   return ok.filter(x => x.room !== g.room);
+}
+const WEEP = ['It is nothing. It is only everything.', 'I did not want to wake anyone. Go back to bed.', 'I was fine until it got quiet.', 'Sit a minute. You do not have to say anything.'];
+function there(run) { // what the lamp finds. It never says who a creature is.
+  if (run.saw) return ['there', run.saw.what, run.saw.room, null, run.saw.what === 'creature' ? 'Someone is there. You see a back, going around a corner. It left something behind.' : 'Something is there, and it never slept in this house. It goes out the way it came.'];
+  const r = dice(run, 'there'), g = run.scene === 'crying' && r.pick(guests(run)); if (g) return ['there', 'guest', g.room, g.id, P[g.id].call + ' is sitting on the stairs in the dark. "' + r.pick(WEEP) + '"'];
+  return ['there', 'nobody', null, null, NG[run.scene].none];
 }
 function nightWork(run, choice, ev) {
   const r = dice(run, 'work'), n = run.night, bads = guests(run).filter(g => g.kind); let struck = 0;
@@ -774,8 +807,8 @@ function nightWork(run, choice, ev) {
     if (how === 'lost') { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].call + ' is gone. The bed in the ' + ROOM[room].name.toLowerCase() + ' is still warm.'); setTrust(run, -1, ev); heartsDown(run, ev); }
   }
   if (run.prowl && run.phase !== 'end') prowl(run, run.prowl.kind, choice, ev);
-  if (n > 3 && run.phase !== 'end' && r.chance(lvl(run).second)) { const l = uniq(run.outside.concat(run.kinds)).filter(k => k !== 'mangkukulam' && k !== run.prowl.kind); if (l.length) { ev.push(['tell', 'Something else came while you were watching the first.']); prowl(run, r.pick(l), choice, ev); } }
-  if (choice === 'look' && run.phase !== 'end') { run.oil = Math.max(0, run.oil - 10); if (struck && r.chance(.22)) { ev.push(['tell', 'It passed you on the stairs. You will feel that for a while.']); heartsDown(run, ev); } else if (!struck && r.chance(.3)) { const t = r.pick(['salt', 'garlic', 'vinegar', 'ash']); run.tools[t]++; ev.push(['tell', 'Nobody there. But you find ' + T[t].name.toLowerCase() + ' behind a loose board.'], ['tools', { ...run.tools }]); } else if (!struck) ev.push(['tell', 'Nobody there. Only the house, settling.']); }
+  if ((n > 3 || run.lure === n) && run.prowl && run.phase !== 'end' && (run.lure === n || r.chance(lvl(run).second))) { const l = uniq(run.outside.concat(run.kinds)).filter(k => k !== 'mangkukulam' && k !== run.prowl.kind); if (l.length) { ev.push(['tell', 'Something else came while you were watching the first.']); prowl(run, r.pick(l), choice, ev); } }
+  if (choice === 'look' && run.phase !== 'end') { run.oil = Math.max(0, run.oil - 10); if (struck && r.chance(.22)) { ev.push(['tell', 'It passed you on the stairs. You will feel that for a while.']); heartsDown(run, ev); } else if (!struck && r.chance(.3)) { const t = r.pick(['salt', 'garlic', 'vinegar', 'ash']); run.tools[t]++; ev.push(['tell', 'On the way back you find ' + T[t].name.toLowerCase() + ' behind a loose board.'], ['tools', { ...run.tools }]); } }
 }
 
 function prowl(run, k, choice, ev) { // the thing that was seen before dark
@@ -783,12 +816,12 @@ function prowl(run, k, choice, ev) { // the thing that was seen before dark
   if (run.prep && PR[run.prep].stops.includes(k)) { ev.push(['blocked', run.prep]); log(run, 'The ' + c.name + ' came to the house and could not get in.'); return; }
   const guard = helping(run, 'mend').concat(helping(run, 'watch'), ['whitelady', 'tiyanak', 'nuno'].includes(k) ? helping(run, 'pray') : [], ['tikbalang', 'tiyanak', 'nuno'].includes(k) ? helping(run, 'charm') : [], ['aswang', 'manananggal', 'tikbalang'].includes(k) ? helping(run, 'dog') : []).find(g => g.room === room && !isBad(g));
   if (guard) { ev.push(['blocked', P[guard.id].ability], ['help', guard.id, P[guard.id].ability, 'Heard it first, in the ' + ROOM[room].name.toLowerCase() + ', and kept it out.']); return; }
-  if (!here.length) { ev.push(['tell', 'It came in by the ' + ROOM[room].name.toLowerCase() + '. Nobody was there. So it came up the stairs to you.']); if (r.chance(lvl(run).prowl)) heartsDown(run, ev); else ev.push(['tell', 'You held the lamp in front of you until morning. It stayed at the edge of the light.']); return; }
+  if (!here.length) { ev.push(['tell', 'It came in by the ' + ROOM[room].name.toLowerCase() + '. Nobody was there. So it came up the stairs to you.']); run.saw = run.saw || { what: 'prowler', room }; if (r.chance(lvl(run).prowl)) heartsDown(run, ev); else ev.push(['tell', 'You held the lamp in front of you until morning. It stayed at the edge of the light.']); return; }
   const v = here.find(x => x.hurt) || r.pick(here);
   const gone = (v.hurt || inRoom(run, room).length === 1) && run.prep !== 'pairs' && choice !== 'look' && choice !== 'wake', id = run.night + '-out-' + run.evidence.length, page = r.pick(PAGE[k]);
   run.evidence.push({ id, night: run.night, case: null, room, kind: page[0], icon: page[0], text: page[1] + ' The tracks come in from the yard and go back to the yard. Nobody in the house did this.', points: { type: 'none' }, found: false }); 
   if (gone) { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].call + ' was taken by something from outside.'); setTrust(run, -1, ev); } else { v.hurt = Math.min(2, v.hurt + 1); v.hurtOn = run.night; ev.push(['hurt', v.id, room]); log(run, P[v.id].call + ' was hurt by something from outside.'); }
-  ev.push(['evidence', id, room]); if (gone) heartsDown(run, ev);
+  run.saw = run.saw || { what: 'prowler', room }; ev.push(['evidence', id, room]); if (gone) heartsDown(run, ev);
 }
 
 /* ---------- evidence: always enough to name one, and only one ---------- */
@@ -811,7 +844,7 @@ const TRAIT_TEXT = {
 };
 const ICON = { tall: 'smear', hair: 'hair', feet: 'print', hand: 'latch', cloth: 'cloth' };
 function hits(p, id, sus) { // does this clue allow this suspect? sus: {id: {room, bundle}} on that night
-  if (p.type === 'trait') return p.key === 'bundle' ? !!sus[id].bundle === p.value : P[id].look[p.key] === p.value;
+  if (p.type === 'trait') return p.key === 'bundle' ? !!sus[id].bundle === p.value : fact(id, p.key) === p.value;
   if (p.type === 'rooms') return p.rooms.includes(sus[id].room); if (p.type === 'clear') return !p.who.includes(id); if (p.type === 'either' || p.type === 'own') return p.who.includes(id); return true;
 }
 function makeCase(run, g, victims, choice, ev) {
@@ -820,7 +853,7 @@ function makeCase(run, g, victims, choice, ev) {
   const vr = victims[0] && run.guests[victims[0].id] ? run.guests[victims[0].id].room : g.room, items = [], where = () => r.pick([vr, vr, g.room, ...ROOM[vr].near]);
   const add = (kind, text, points, room, who) => { const e = { id: id + '-' + items.length, night: n, case: id, room: room || where(), kind, icon: kind, text, points, found: false }; if (who) e.who = who; items.push(e); };
   const page = helping(run, 'lore').some(x => x.id !== g.id) ? PAGE[g.kind].find(x => x[2].length === 1) : r.pick(PAGE[g.kind]); add(page[0], page[1], { type: 'page', pages: page[2] });
-  let left = Object.keys(sus); const me = P[g.id].look, room = g.room, use = p => { left = left.filter(x => hits(p, x, sus)); };
+  let left = Object.keys(sus); const me = Object.fromEntries(P[g.id].facts.map(f => [f.key, f.value])), room = g.room, use = p => { left = left.filter(x => hits(p, x, sus)); };
   const mates = left.filter(x => x !== g.id && sus[x].room === room && !run.guests[x].kind), cand = [];
   if (small) cand.push(() => ['cloth', 'A strip of the wrapping, dragged across the floor. It was carried in. Look at what people hold.', { type: 'trait', key: 'bundle', value: true }]);
   else for (const k of TRAITS) cand.push(() => [ICON[k], TRAIT_TEXT[k][me[k]], { type: 'trait', key: k, value: me[k] }]);
@@ -836,7 +869,7 @@ function makeCase(run, g, victims, choice, ev) {
   if (left.length > 1) { const p = { type: 'own', who: [g.id] }; add('own', small ? 'The strap of a bundle, caught on a nail. You saw it on ' + P[g.id].call + '\'s shoulder.' : 'Something small, dropped under the bed. It belongs to ' + P[g.id].call + ', and it was not there last evening.', p); use(p); }
   for (const f of later) { if (extra <= 0) break; const x = f(); if (items.some(i => i.text === x[1])) continue; add(...x); extra--; }
   const inn = innocent(run, r); if (inn && r.chance(.6)) add(...inn);
-  if (choice === 'look') ev.push(['tell', 'You saw a back, going around a corner. It left something behind.']);
+  if (!run.saw || run.saw.what !== 'creature') run.saw = { what: 'creature', room: vr };
   run.cases.push({ id, night: n, victims, suspects: sus, by: g.id, kind: g.kind, open: true });
   for (const e of r.shuffle(items)) { run.evidence.push(e); ev.push(['evidence', e.id, e.room]); }
 }
@@ -855,6 +888,68 @@ function morning(run, ev) {
   if (run.phase !== 'end' && guests(run).filter(g => g.hurt).length > 2) { ev.push(['tell', 'Three beds with bandages. People have stopped looking at you.']); setTrust(run, -1, ev); }
   run.phase = 'morning'; ev.push(['phase', 'morning', run.night]);
   const r = dice(run, 'morning'), g = r.shuffle(guests(run)); for (const x of g.slice(0, 2)) ev.push(['say', x.id, x.hurt ? r.pick(pool.hurt) : run.gone === run.night ? r.pick(pool.bad) : LINES[x.id].m[(run.night + run.seed) % 2], 'morning']);
+  if (!run.cases.some(c => c.night === run.night) && run.gone !== run.night) newMatter(run, ev);
+}
+
+/* ---------- mornings when nothing struck: the house still needs you ---------- */
+const isShut = (run, room) => !!run.shut && run.shut.night === run.night && run.shut.room === room && guests(run).length <= ROOMS.reduce((a, o) => a + (o.id === room ? 0 : o.beds), 0); // a full house has to use it anyway
+const wellOnes = run => guests(run).filter(g => !g.hurt);
+/* pick: who it is about, or null when it cannot happen now. text and options get (names, m, run). An option: [id, text, cost in plain words, what it does, can it be paid]. The last one is what happens if you do nothing.
+   what it does: trust, oil (share lost tomorrow night), ask (one question fewer tomorrow night), busy (their help rests a night), tool / pay, hurt, shut (room closed for a night), lure (a second thing will come), come (a neighbor will knock), secret, test */
+const MATTERS = [
+  { id: 'roof', pick: (run, r) => { const w = r.shuffle(wellOnes(run))[0]; return w && { who: w.id, room: r.pick(['attic', 'west', 'east']) }; }, text: (N, m) => 'The wind took a sheet of the roof over the ' + m.place + '. ' + N.who + ' is already looking for a ladder.',
+    options: [['mend', (N) => 'Let ' + N.who + ' climb up', 'They rest tonight: no help from them.', { busy: 'who' }], ['cloth', () => 'Cover it with cloth soaked in lamp oil', 'A fifth of tonight\'s oil.', { oil: .8 }], ['shut', () => 'Close the room', 'Nobody can sleep there tonight.', { shut: 1 }]] },
+  { id: 'water', pick: (run, r) => ({ room: r.pick(['store', 'hall']) }), text: (N, m) => 'Water is coming up through the floor of the ' + m.place + '. It is slow, and it does not stop.',
+    options: [['bail', () => 'Everyone carries buckets', 'You are all tired: one question fewer for each visitor.', { ask: 1 }], ['ash', () => 'Pack the cracks with ash', 'One use of ash.', { pay: 'ash' }], ['shut', () => 'Give up the room', 'Nobody can sleep there tonight.', { shut: 1 }]] },
+  { id: 'quarrel', pick: (run, r) => { const g = r.shuffle(wellOnes(run)), pair = g.flatMap(a => g.filter(b => a.id < b.id && rivals(a.id, b.id)).map(b => [a, b]))[0] || (g.length > 1 && [g[0], g[1]]); return pair && { who: pair[0].id, other: pair[1].id }; },
+    text: (N) => N.who + ' and ' + N.other + ' have been shouting since dawn. It began with a blanket. It is not about the blanket.',
+    options: [['one', (N) => 'Take ' + N.who + '\'s side', '', { busy: 'other' }, , (N) => N.other + ' will not help tonight.'], ['two', (N) => 'Take ' + N.other + '\'s side', '', { busy: 'who' }, , (N) => N.who + ' will not help tonight.'], ['out', () => 'Stay out of it', 'Lose one trust.', { trust: -1 }]] },
+  { id: 'rice', pick: run => guests(run).length > 2 && {}, text: () => 'There is rice for one more pot, and more mouths than bowls.',
+    options: [['share', () => 'Share it evenly', 'Everyone is hungry: one question fewer for each visitor.', { ask: 1 }], ['fish', () => 'Open the last salt fish', 'One use of salt and one of vinegar.', { pay: ['salt', 'vinegar'], trust: 1 }], ['first', () => 'The working ones eat first', 'Lose one trust.', { trust: -1 }]] },
+  { id: 'fever', pick: (run, r) => { const w = r.shuffle(wellOnes(run))[0]; return w && { who: w.id }; }, text: (N) => N.who + ' is shaking under two blankets and says it is nothing.',
+    options: [['sit', () => 'Sit with them, with the lamp lit', 'A fifth of tonight\'s oil.', { oil: .8, trust: 1 }], ['sour', () => 'Cool cloths with vinegar', 'One use of vinegar.', { pay: 'vinegar' }], ['sleep', () => 'Let them sleep it off', '', { hurt: 'who' }, , (N) => N.who + ' may be in bed tomorrow, wounded or as good as.']] },
+  { id: 'secret', pick: (run, r) => { const w = r.shuffle(guests(run).filter(g => !run.secrets.includes(g.id)))[0]; return w && { who: w.id }; }, text: (N) => N.who + ' could not sleep either. "I have never told anyone this," they say, and look at the lamp, and wait.',
+    options: [['hear', () => 'Listen until it is light', 'You are tired: one question fewer for each visitor.', { ask: 1, trust: 1, secret: 'who' }], ['later', () => '"Tell me when the rain stops"', '', { busy: 'who' }, , (N) => N.who + ' keeps to themselves tonight: no help from them.']] },
+  { id: 'caller', pick: (run, r) => { const c = r.shuffle(outsiders(run)); const w = c.find(id => guests(run).some(g => tied(g.id, id))) || c[0]; return w && { who: w }; }, text: (N) => 'A voice from the flooded lane. It is ' + N.who + ', on the roof of a cart, too far to walk and too tired to swim.',
+    options: [['rope', () => 'Go out with a rope and the lamp', 'A quarter of tonight\'s oil. They will reach your door tonight.', { oil: .75, come: 'who' }], ['bell', () => 'Ring the bell until they find the way', 'They will come. So will something else.', { come: 'who', lure: 1 }], ['shutter', () => 'Close the shutter', 'Lose one trust. Everyone heard.', { trust: -1 }]] },
+  { id: 'search', pick: (run, r) => { const c = outsiders(run), l = r.shuffle(wellOnes(run).flatMap(g => c.filter(id => tied(g.id, id)).map(id => ({ who: g.id, other: id })))); return l[0]; }, text: (N) => N.who + ' has tied a rope to the gate and means to go and look for ' + N.other + '.',
+    options: [['go', (N) => 'Hold the rope for ' + N.who, 'They rest tonight: no help from them. They may not find anyone.', { busy: 'who', come: 'other', luck: .65 }], ['lamp', () => 'Go along, with your lamp', 'A third of tonight\'s oil. Two will find what one may not.', { oil: .67, come: 'other' }], ['bar', () => 'Bar the gate', 'Lose one trust.', { trust: -1 }]] },
+  { id: 'lampoil', pick: (run, r) => { const w = r.pick(guests(run)); return w && { who: w.id }; }, text: (N) => 'The oil can is lighter than it was. ' + N.who + ' will not look at you. "I kept one lit. Only a small one. I do not like the dark."',
+    options: [['keep', () => '"Keep it lit"', 'A fifth of tonight\'s oil.', { oil: .8, trust: 1 }], ['candle', () => 'Sprinkle their corner with holy water, and take the oil back', 'One use of holy water.', { pay: 'holy' }], ['lock', () => 'Lock up the oil', 'Lose one trust.', { trust: -1 }]] },
+  { id: 'damp', pick: run => ['salt', 'garlic', 'ash'].every(t => run.tools[t] > 0) && {}, text: () => 'The damp has reached the shelf. You have two hands and time for one trip.',
+    options: [['salt', () => 'Save the salt', 'Lose one garlic and one ash.', { pay: ['garlic', 'ash'] }], ['garlic', () => 'Save the garlic', 'Lose one salt and one ash.', { pay: ['salt', 'ash'] }], ['ash', () => 'Save the ash', 'Lose one salt and one garlic.', { pay: ['salt', 'garlic'] }]] },
+  { id: 'window', pick: (run, r) => { const w = r.shuffle(guests(run).filter(g => P[g.id].tags.some(t => ['grief', 'prays', 'candles', 'keepsake'].includes(t))))[0]; return w && { who: w.id }; }, text: (N) => N.who + ' wants to leave a candle in the window tonight, for someone who is not coming back.',
+    options: [['light', () => 'Light it together', 'One more trust. A light is seen by everything.', { trust: 1, lure: 1 }], ['inside', () => 'Light it in an inner room', 'A tenth of tonight\'s oil.', { oil: .9 }], ['dark', () => 'Say no', '', { busy: 'who' }, , (N) => N.who + ' will not help tonight.']] },
+  { id: 'song', pick: run => guests(run).length > 2 && {}, text: () => 'Someone has found the guitar. Someone else has found the words. They look at you, because you are the one who says no.',
+    options: [['sing', () => 'Sing, and loudly', 'One more trust. The yard will hear it.', { trust: 1, lure: 1 }], ['hum', () => 'Quietly, by one good lamp', 'A fifth of tonight\'s oil. One more trust.', { oil: .8, trust: 1 }], ['no', () => 'Not tonight', 'Nothing. Only the rain.', {}]] },
+  { id: 'doubt', pick: (run, r) => { const g = r.shuffle(guests(run)); const t = r.shuffle(['salt', 'garlic', 'vinegar', 'tawas']).find(x => run.tools[x] > 0); return g.length > 2 && t && { who: g[0].id, other: g[1].id, tool: t }; }, text: (N) => N.other + ' takes you aside. "It is about ' + N.who + '. Have you ever seen them asleep?"',
+    options: [['test', (N, m) => 'Ask ' + N.who + ' to be tested, with the ' + T[m.tool].name.toLowerCase(), 'One use. If it does nothing, lose one trust.', { test: 1 }], ['speak', (N) => 'Speak up for ' + N.who + ' before everyone', '', { busy: 'other' }, , (N) => N.other + ' will not help tonight.'], ['nod', () => 'Nod, and say nothing', 'Lose one trust. Whispers grow.', { trust: -1 }]] },
+];
+const MT = by(MATTERS), outsiders = run => PEOPLE.map(p => p.id).filter(id => !run.guests[id] && (run.real[id] === 'turned' || (run.real[id] === 'out' && run.folk[id] !== 'house')) && !run.backs.some(b => b.id === id));
+const nm = m => ({ who: m.who && P[m.who].call, other: m.other && P[m.other].call });
+function newMatter(run, ev) {
+  run.matter = null; if (!guests(run).length) return; const r = dice(run, 'matter'), hit = {};
+  for (const x of MATTERS) { const p = x.pick(run, r); if (p) hit[x.id] = p; } const ids = Object.keys(hit); if (!ids.length) return;
+  const id = fresh(run, 'matter', ids, r), m = run.matter = { id, night: run.night, done: null, ...hit[id] }; if (m.room) m.place = ROOM[m.room].name.toLowerCase(); ev.push(['matter', id, MT[id].text(nm(m), m)]);
+}
+function optionsOf(run) { const m = run.matter, N = nm(m); return MT[m.id].options.map(o => ({ id: o[0], text: o[1](N, m), cost: o[5] ? o[5](N, m) : o[2], off: [].concat(o[3].pay || []).some(t => run.tools[t] < 1) || (!!o[3].test && run.tools[m.tool] < 1) || undefined })); }
+function matterView(run) { const m = run.matter; return m && run.phase === 'morning' && m.night === run.night ? { id: m.id, night: m.night, who: m.who || null, other: m.other || null, room: m.room || null, text: MT[m.id].text(nm(m), m), options: optionsOf(run), done: m.done, result: m.result || null } : null; }
+function settle(run, id, ev) {
+  const m = run.matter, o = MT[m.id].options.find(x => x[0] === id), e = o[3], N = nm(m), next = run.night + 1, r = dice(run, 'settle'), said = []; m.done = id;
+  const at = ev.length;
+  if (e.pay) { for (const t of [].concat(e.pay)) run.tools[t]--; ev.push(['tools', { ...run.tools }]); }
+  if (e.oil) { run.oilCut = { night: next, k: e.oil }; said.push('The lamp will burn shorter tonight.'); }
+  if (e.ask) { run.askOff = next; said.push('You will not have the patience for many questions tonight.'); }
+  if (e.busy) { const g = run.guests[m[e.busy]]; if (g) g.busy = next; said.push(N[e.busy] + ' will rest tonight.'); }
+  if (e.shut) { run.shut = { night: next, room: m.room }; said.push('The ' + m.place + ' is closed tonight. Whoever slept there needs another bed.'); }
+  if (e.hurt) { const g = run.guests[m[e.hurt]]; if (g && r.chance(.7)) { g.hurt = Math.max(1, g.hurt); g.hurtOn = run.night; ev.push(['hurt', g.id, g.room]); said.push('By noon the fever is worse.'); } else said.push('By noon the fever is gone. Luck.'); }
+  if (e.come) { if (!e.luck || (!isBad(run.guests[m.who] || {}) && r.chance(e.luck))) { run.real[m[e.come]] = 'out'; run.backs.unshift({ id: m[e.come], why: 'called' }); said.push(N[e.come] + ' will be at your door tonight.'); } else said.push(N.who + ' comes back alone, wet to the neck.'); }
+  if (e.lure) { run.lure = next; said.push('Something out there has turned its head.'); }
+  if (e.secret) { run.secrets.push(m.who); ev.push(['say', m.who, LINES[m.who].s, 'secret']); }
+  let trust = e.trust || 0;
+  if (e.test) { const g = run.guests[m.who], t = T[m.tool], k = isBad(g) && t.marks[g.kind], react = k ? k[0] : 'none', sign = k ? k[1] : null, text = k ? SG[sign].how : NONE[t.id]; run.tools[t.id]--; g.tests[t.id] = react; g.tested = { tool: t.id, react }; if (!k) trust = -1; ev.push(['tested', g.id, t.id, react, sign, text], ['tools', { ...run.tools }]); said.push(k ? 'Nobody says anything. No person does that.' : N.who + ' puts the cup down carefully. "Now you."'); }
+  if (trust) setTrust(run, trust, ev);
+  m.result = said.join(' ') || 'It is settled, for today.'; ev.splice(at, 0, ['settled', id, m.result]); log(run, MT[m.id].text(N, m) + ' ' + m.result);
 }
 
 /* ---------- the last night ---------- */
@@ -864,7 +959,7 @@ function startSiege(run, ev) {
     const v = r.shuffle(guests(run).filter(x => !isBad(x) && x.id !== g.id)).slice(0, 2); ev.push(['reveal', g.id, g.kind], ['tell', g.kind === 'tiyanak' ? 'The bundle climbs out of its cloth and lifts the bar from the front door.' : P[g.id].call + ' lifts the bar from the front door, and smiles at you with too much of the mouth.']);
     for (const x of v) strikeLast(run, x, ev); if (!run.host) heartsDown(run, ev, lvl(run).betray); run.host = true; if (run.phase === 'end') return; if (isBad(g)) drop(run, g.id, 'lost'); else { g.kind = null; g.bundle = null; }
   }
-  const kinds = r.shuffle(uniq(run.outside.concat(run.kinds))), n = lvl(run).waves + (run.host ? 2 : 0), spots = r.shuffle(ROOMS.filter(x => x.id !== 'prayer').map(x => x.id)); run.siege = { i: 0, n, waves: [], tired: [] };
+  const kinds = r.shuffle(uniq(run.outside.concat(run.kinds))), n = lvl(run).waves + (run.host ? 2 : 0) + (run.lure === run.night ? 1 : 0), spots = r.shuffle(ROOMS.filter(x => x.id !== 'prayer').map(x => x.id)); run.siege = { i: 0, n, waves: [], tired: [] };
   if (run.host) { ev.push(['tell', 'The front door is open now. There will be more of them.']); }
   for (let i = 0; i < n; i++) {
     const k = kinds[i % kinds.length], right = W[r.pick(C[k].wards)], wrong = r.shuffle(WARDS.filter(w => !w.beats.includes(k))).slice(0, 3), tells = r.shuffle(SIGNS.filter(s => s.creature === k && !s.needs)).slice(0, 2).map(s => s.id);
@@ -909,7 +1004,7 @@ function why(run, name, d) {
     case 'ask': return need('door') || (v.asked.length >= maxAsk(run) ? 'No more questions. Decide.' : d.q === 'about' ? (!SG[d.sign] || SG[d.sign].needs ? 'Point at something.' : v.asked.includes('about:' + d.sign) ? 'You asked that.' : null) : !QUESTIONS.some(q => q.id === d.q) ? 'No such question.' : v.asked.includes(d.q) ? 'You asked that.' : null);
     case 'tool': return need('door') || (!T[d.id] || d.id === 'lamp' ? 'No such tool.' : run.tools[d.id] < 1 ? 'None left.' : v.tests[d.id] ? 'You tried that.' : null);
     case 'bundle': return need('door') || (!v.bundle ? 'They carry nothing.' : null);
-    case 'place': return need('rooms') || (!run.guests[d.who] ? 'They are not in the house.' : !ROOM[d.room] ? 'No such room.' : inRoom(run, d.room, d.who).length >= ROOM[d.room].beds ? 'That room is full.' : run.guests[d.who].locked === run.night && run.guests[d.who].room ? 'That door is locked tonight.' : null);
+    case 'place': return need('rooms') || (!run.guests[d.who] ? 'They are not in the house.' : !ROOM[d.room] ? 'No such room.' : isShut(run, d.room) ? 'Nobody can sleep there tonight.' : inRoom(run, d.room, d.who).length >= ROOM[d.room].beds ? 'That room is full.' : run.guests[d.who].locked === run.night && run.guests[d.who].room ? 'That door is locked tonight.' : null);
     case 'auto': return need('rooms');
     case 'sleep': return need('rooms') || (guests(run).some(g => !g.room) ? 'Someone still needs a bed.' : null);
     case 'choose': return need('night') || (run.siege || !NG[run.scene].options.some(o => o[0] === d.id) ? 'Not now.' : null);
@@ -917,6 +1012,7 @@ function why(run, name, d) {
     case 'find': { const e = run.evidence.find(x => x.id === d.id); return ph !== 'morning' && ph !== 'dusk' ? 'Not now.' : !e ? 'Nothing there.' : e.found ? 'You have that.' : null; }
     case 'note': return !P[d.who] || !(SG[d.sign] || C[d.sign]) ? 'No such mark.' : null;
     case 'rest': return need('morning');
+    case 'settle': { const m = run.matter; if (ph !== 'morning' || !m || m.night !== run.night) return 'Not now.'; if (m.done) return 'That is decided.'; const o = optionsOf(run).find(x => x.id === d.id); return !o ? 'No such choice.' : o.off ? 'You do not have that.' : null; }
   }
 }
 const can = (run, name, d) => !why(run, name, d || {});
@@ -927,15 +1023,17 @@ const PROPS = p => P[p].look.prop;
 function visitor(run) {
   const v = cur(run); if (!v) return null; const dark = run.oil <= 0, signs = v.signs.filter(s => !dark || SG[s].where === 'sound').concat(v.shown), r = dice(run, 'face', run.qi);
   return { index: run.qi, count: run.queue.length, person: v.person, signs, strength: Object.fromEntries(signs.map(s => [s, v.strength[s] || 1])), face: r.pick(['calm', 'afraid', 'afraid', 'sad', 'sick', 'angry', 'proud']), prop: PROPS(v.person), bundle: v.bundle ? 'bundle' : null,
-    ask: ['home', 'family', 'road', 'last', 'about'], left: maxAsk(run) - v.asked.length, asked: v.asked.slice(), twin: !!v.twin, again: !!v.again, marked: v.marked.slice(), heard: (v.heard || []).slice(), growl: !!v.growl, tests: { ...v.tests }, answers: copy(v.answers), dark };
+    ask: ['home', 'family', 'road', 'last', 'about'], left: maxAsk(run) - v.asked.length, asked: v.asked.slice(), twin: !!v.twin, again: !!v.again && v.again !== 'called', marked: v.marked.slice(), heard: (v.heard || []).slice(), growl: !!v.growl, tests: { ...v.tests }, answers: copy(v.answers), dark };
 }
+const KNOWN = Object.fromEntries(PEOPLE.map(p => [p.id, { call: p.call, facts: p.facts }]));
 function view(run) {
   const sg = run.siege, w = sg && sg.waves[sg.i], sc = NG[run.scene];
   return {
+    people: KNOWN, matter: matterView(run),
     phase: run.phase, night: run.night, last: LAST, level: run.level, twist: run.twist, daily: run.daily, heirloom: run.heirloom, hearts: run.hearts, heartsMax: run.heartsMax, trust: run.trust, oil: run.oil, oilMax: run.oilMax, board: { closed: run.road, text: RD[run.road].closed },
     tools: TOOLS.filter(t => t.id !== 'lamp').map(t => ({ id: t.id, uses: run.tools[t.id] })), visitor: visitor(run),
-    guests: guests(run).map(g => ({ id: g.id, room: g.room, since: g.since, hurt: g.hurt, bundle: g.bundle ? 'bundle' : null, ability: P[g.id].ability, locked: g.locked === run.night, marks: g.marked.slice(), answers: copy(g.answers), tests: { ...g.tests } })),
-    rooms: ROOMS.map(r => ({ id: r.id, beds: r.beds, guests: inRoom(run, r.id).map(g => g.id) })), preps: run.preps.slice(), prep: run.prep, omen: run.prowl ? { tells: run.prowl.tells.slice(), text: omenText(run.prowl) } : null, accused: run.accused, tale: run.tale === run.night && run.phase !== 'dusk' ? run.taleN : null,
+    guests: guests(run).map(g => ({ id: g.id, room: g.room, since: g.since, hurt: g.hurt, bundle: g.bundle ? 'bundle' : null, ability: P[g.id].ability, locked: g.locked === run.night, marks: g.marked.slice(), answers: copy(g.answers), tests: { ...g.tests }, tested: g.tested || null })),
+    rooms: ROOMS.map(r => ({ id: r.id, beds: isShut(run, r.id) ? 0 : r.beds, shut: isShut(run, r.id), guests: inRoom(run, r.id).map(g => g.id) })), preps: run.preps.slice(), prep: run.prep, omen: run.prowl ? { tells: run.prowl.tells.slice(), text: omenText(run.prowl) } : null, accused: run.accused, tale: run.tale === run.night && run.phase !== 'dusk' ? run.taleN : null,
     evidence: run.evidence.map(e => e.found ? copy(e) : { id: e.id, night: e.night, case: e.case, room: e.room, kind: e.kind, icon: e.icon, found: false }),
     cases: run.cases.map(c => ({ id: c.id, night: c.night, victims: copy(c.victims), suspects: Object.keys(c.suspects), rooms: copy(c.suspects), open: c.open })),
     scene: run.phase === 'night' && sc && !sg ? { id: sc.id, text: sc.text, options: sc.options.map(o => ({ id: o[0], text: o[1] })) } : null,
@@ -983,6 +1081,7 @@ function solveCase(run, all) {
     for (const e of known) { if (e.points.type === 'page' || e.points.type === 'none') continue; const k = left.filter(id => hits(e.points, id, c.rooms)); if (k.length < left.length) steps.push(e.text + ' That leaves ' + (k.length < 5 ? k.map(id => P[id].call).join(', ') : k.length) + '.'); left = k; }
     if (left.length === 1 && run.guests[left[0]]) { const pg = pages[0] || [], bundle = pg.includes('tiyanak'); return { ok: true, verdict: bundle ? 'bundle' : 'creature', who: left[0], creature: pg[0] || null, steps, plan: [['accuse', bundle ? { who: left[0], bundle: true } : { who: left[0] }]] }; }
   }
+  for (const g of vw.guests) { const t = g.tested && g.tested.react !== 'none' && g.tested.tool; if (t) return { ok: true, verdict: 'creature', who: g.id, creature: T[t].pages[0], steps: [P[g.id].call + ' could not bear the ' + T[t].name.toLowerCase() + '. No person does that.'], plan: [['accuse', { who: g.id }]] }; }
   return { ok: !miss, verdict: miss ? 'unsure' : 'quiet', who: null, creature: null, steps: [miss ? 'There is still something to find.' : 'Nothing points at anyone in the house.'], plan: [] };
 }
 /* all: true reasons as if every clue had been picked up */
@@ -1010,5 +1109,5 @@ function answerOmen(run) { const o = view(run).omen; if (!o) return null; const 
 const ALL = [PEOPLE, SIGNS, TOOLS, ROOMS, PREPS, CREATURES, WARDS, NIGHTS, BUNDLES, ROADS, QUESTIONS, UNLOCKS], find = id => { for (const l of ALL) { const x = l.find(y => y.id === id); if (x) return x; } return null; };
 
 for (const p of PEOPLE) p.lines = LINES[p.id];
-root.Town = { LOOKS, TRAITS, PEOPLE, TAGS, CREATURES, SIGNS, TOOLS, ROOMS, BUNDLES, LINES, HOMES, ROADS, QUESTIONS, ABILITIES, PREPS, NIGHTS, WARDS, TWISTS, HEIRLOOMS, ENDINGS, LEVELS, UNLOCKS, RULES, NOTE, newRun, view, visitor, act, can, solve, answerOmen, lesson, score, unlock, dailySeed, rng, find, speak, isLie, fits };
+root.Town = { LOOKS, TRAITS, PEOPLE, TAGS, CREATURES, SIGNS, TOOLS, ROOMS, BUNDLES, LINES, HOMES, ROADS, QUESTIONS, ABILITIES, PREPS, NIGHTS, MATTERS, WARDS, TWISTS, HEIRLOOMS, ENDINGS, LEVELS, UNLOCKS, RULES, NOTE, newRun, view, visitor, act, can, solve, answerOmen, lesson, score, unlock, dailySeed, rng, find, speak, isLie, fits, shows };
 })(typeof window === 'undefined' ? globalThis : window);
