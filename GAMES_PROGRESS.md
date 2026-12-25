@@ -88,3 +88,14 @@ Contract for the team of agents: `arc/TEAM.md`. Version 1 stays in `draft/` and 
 - [x] Update the artifact at the same link, done Dec 25 (slug 022516fd-4273-4da5-8568-63bb1e77f1c4)
 Results: careless bot wins the title 19%, decent 62%, sharp 89% at rank 0. No person has played it yet; real frame rate and sound unknown.
 Ideas for later: fighters are small on landscape phones, the "Hold anything" hint covers part of the first phone draft, a new lost-ending scene, gamepad.
+
+## The Monster Next Door 2 (`barrio/`), started Dec 25: studio treatment
+Contract: `barrio/TEAM.md`. Version 1 stays in `aswang/` and stays live until this one is tested. A stormy Philippine town: study visitors by lamp, choose who stays, place guests in rooms, read the evidence in the morning, accuse at dusk. Look: a living engraving in black, bone and red.
+- [ ] logic.js: 24 people, 8 creatures, solvable cases, balance by bots
+- [ ] people.js: 3D townsfolk and creatures
+- [ ] stage.js: engraving shader, door, house, weather
+- [ ] ui.js, icons.js, style.css, index.html
+- [ ] audio.js
+- [ ] game.js, input.js
+- [ ] Integrate, QA at laptop and phone size, fix
+- [ ] Update the artifact at the same link (slug eb1845f8-4d71-403a-9697-d4c7f5fdfe1d)
