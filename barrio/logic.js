@@ -27,7 +27,7 @@ FUNCTIONS
   Town.dailySeed('YYYY-MM-DD') -> number.   Town.rng(seed) -> random function with .int .pick .range .shuffle .chance
   Town.find(id)             -> the PEOPLE, SIGNS, TOOLS, ROOMS, PREPS, CREATURES, WARDS or NIGHTS row with that id
   Town.isLie(run, personId, claim), Town.fits(signId, personId) -> the notebook checks, for a hint button or the end screen
-  Town.speak(run, person, kind) -> a line of speech. kind: 'knock'|'plead'|'thanks'|'away'|'again'|'accused'|'hurt'|'morning'|'tie'|'last'|'secret'
+  Town.speak(run, person, kind) -> a line of speech. kind: 'bad'|'knock'|'plead'|'thanks'|'away'|'again'|'accused'|'hurt'|'morning'|'tie'|'last'|'secret'
 
 PHASES (run.phase) AND ACTS
   'dusk'    accuse {who, bundle?:true} (once, optional; bundle:true throws out only what they carry) · prep {id, who?} (once: one of view.preps; 'lock' needs who) · door {} opens the door
@@ -39,6 +39,8 @@ PHASES (run.phase) AND ACTS
   'morning' find {id} pick up evidence · note {who, sign, v:0|1|2} the player's own grid: 0 empty, 1 mark, 2 cleared · rest {} on to the next dusk
   'end'     nothing. run.ending is an ENDINGS id.
   note works in every phase.
+  LAST NIGHT: each wave needs the right ward AND a guest without a wound in that room. Right ward, no such guest: you hold it yourself and may lose a heart. Wrong ward: saved once by each
+  unhurt guest in that room who can hold a door (abilities mend, watch, pray, dog), then once in the night by two uses of a right tool, then someone is hurt or lost and hearts go. So placing guests on night 7 matters.
 
 EVENTS returned by act (names and arguments)
   ['no', reason]                       refused
@@ -84,7 +86,7 @@ EVIDENCE.points is one of
   {type:'either', who:[a, b]}                 each says the other got up: it is one of them
   {type:'own', who:[a, b]}                    a thing that belongs to one of these people
   {type:'none'}                               innocent, and the text says why
-TABLES  LOOKS PEOPLE(24) TAGS CREATURES(8) SIGNS TOOLS ROOMS BUNDLES QUESTIONS ROADS HOMES ABILITIES PREPS NIGHTS WARDS TWISTS HEIRLOOMS LINES ENDINGS LEVELS UNLOCKS RULES
+TABLES  LOOKS PEOPLE(24) TAGS CREATURES(8) SIGNS TOOLS ROOMS BUNDLES QUESTIONS ROADS HOMES ABILITIES PREPS NIGHTS WARDS TWISTS HEIRLOOMS LINES ENDINGS LEVELS UNLOCKS RULES NOTE
 */
 (function (root) {
 'use strict';
@@ -103,7 +105,7 @@ const LOOKS = {
 const TRAITS = ['tall', 'hair', 'feet', 'hand', 'cloth']; // look keys that evidence can point to
 const L = (sex, tall, build, skin, face, brow, eyes, nose, mouth, lines, hair, style, tone, beard, top, cloth, over, bottom, feet, hat, hand, extra, prop) => ({ sex, tall, build, skin, face, brow, eyes, nose, mouth, lines, hair, style, tone, beard, top, cloth, over, bottom, feet, hat, hand, extra, prop });
 
-/* home: HOMES id. family: the true answer to "Who waits for you at home?". tags: TAGS ids, printed on the notebook page, they explain innocent marks.
+/* call (added below): the short name used in speech. home: HOMES id. family: the true answer to "Who waits for you at home?". tags: TAGS ids, printed on the notebook page, they explain innocent marks.
    voice: {pitch .5 to 1.6, pace .6 to 1.5, tone}. ties: [{who, kind:'sister'|..., rival?}]. ability: ABILITIES id. */
 const PEOPLE = [
   { id: 'rosa', name: 'Rosa Magsino', age: 34, job: 'seamstress', home: 'market', family: 'My sister Ising. She burns the rice.', tags: ['sews', 'sleepless'], ability: 'charm', voice: { pitch: 1.1, pace: 1.1, tone: 'warm' }, ties: [{ who: 'ising', kind: 'sister' }, { who: 'kulas', kind: 'sweetheart' }],
@@ -217,8 +219,8 @@ const SIGNS = [
   S('breath', 'whitelady', 'No breath', 'breath', 'The night is cold. Everyone\'s breath shows. Theirs does not.'),
   S('flame', 'whitelady', 'The lamp bows', 'lamp', 'Your flame leans toward them and shrinks, with no wind.'),
   S('drip', 'whitelady', 'Rain that leaves no mark', 'feet', 'Water runs from the hem, but the floor under them stays dry.'),
-  S('pale', 'whitelady', 'Bloodless hands', 'hands', 'The hands are white as wax and the nails are gray.', ['sick', 'cook']),
-  S('petals', 'whitelady', 'White petals', 'clothes', 'Small white petals drop from the clothes, one by one.', ['flowers', 'candles']),
+  S('pale', 'whitelady', 'Bloodless hands', 'hands', 'The hands are white as wax and the nails are gray.', ['sick', 'sleepless']),
+  S('petals', 'whitelady', 'White petals', 'clothes', 'Small white petals drop from the clothes, one by one.', ['flowers', 'grief']),
   S('ears', 'nuno', 'Long ears', 'head', 'The ears are long, with hair at the pointed tips.'),
   S('smallshadow', 'nuno', 'Small shadow', 'shadow', 'The shadow is knee-high, bearded, and wears a wide hat.'),
   S('earth', 'nuno', 'Earth on the hands', 'hands', 'Dry earth is packed under the nails and falls in crumbs.', ['digs', 'farmer']),
@@ -283,23 +285,23 @@ const BUNDLES = [
 const LINES = {
   rosa: { k: ['I saw your lamp from the market. It is the only one left.', 'I can mend your curtains. I can mend anything, if you open.'], a: 'I hemmed your mother\'s burial dress. Good night, then.', t: 'Thank you. I will sit where I can see the door.', x: 'You are looking at me the way they looked at my aunt. She was innocent too.', m: ['I counted stitches until four. It helps.', 'Your quilt had a hole. It does not now.'], b: 'You are thin. Did you eat? Do not answer, I can see it.', s: 'Kulas asked me to leave with him on the last ferry. I said I had a dress to finish. There was no dress.' },
   ising: { k: ['Good evening. I know how this looks. Let me explain it in order.', 'The school roof is gone. I saved the attendance book.'], a: 'I see. I would mark that answer wrong.', t: 'Thank you. I will be no trouble, and I will correct your spelling.', x: 'Show me your reasoning. Step by step. Please.', m: ['I read by the window until it was light. Nobody asked what I was reading.', 'Eleven of my pupils got out before the bridge went. I keep counting them.'], b: 'You snore, you know. It is the best sound I have heard all week.', s: 'I was offered a post in Manila. The letter is three months old. I have not told Rosa.' },
-  berto: { k: ['River\'s in my kitchen. Got any room?', 'Forty years on that water. Never saw it climb stairs.'], a: 'Hm. I have slept in worse than rain.', t: 'Good. I will take the floor. My back prefers it.', x: 'Me? I am too old to be anything but myself.', m: ['Slept like an anchor.', 'Wind is turning. You feel it in the knee first.'], b: 'There you are. I was not worried. Who says I was worried?', s: 'I cannot see the far bank any more. Kulas has been reading the water for me. Nena does not know.' },
+  berto: { k: ['River\'s in my kitchen. Got any room?', 'Forty years on that water. Never saw it climb stairs.'], a: 'Hm. I have slept in worse than rain.', t: 'Good. I will take the floor. My back prefers it.', x: 'Me? I am too old to be anything but myself.', m: ['Slept like an anchor.', 'Wind is turning. You feel it in the knee first.'], b: 'There you are. I was not worried. Who says I was worried?', s: 'I cannot see the far bank anymore. Kulas has been reading the water for me. Nena does not know.' },
   nena: { k: ['Open up, open up, I am standing in a river!', 'I brought dried fish! Now you have to let me in.'], a: 'After all the fish I gave you at a loss! At a loss!', t: 'Good. Where is your kitchen? Never mind, I smell it.', x: 'Say that again, louder, so your ancestors can hear you!', m: ['Who puts sugar in vinegar? Who raised you people?', 'I heard nothing. I was snoring. Ask anyone.'], b: 'Look at him, wet to the bone. Thirty-four years I tell him: hat.', s: 'I talk loudly because of the quiet at home. We had a boy. The river has him. Berto and I never say it.' },
   anselmo: { k: ['Peace to this house. I would rather be inside it.', 'The church doors would not hold. I did ask them to.'], a: 'Then I will pray for you from out here. It is a short walk to God tonight.', t: 'Bless you. Is there coffee? That was not a prayer. It could be.', x: 'I have heard confessions for forty years. This is what fear sounds like. I forgive it.', m: ['I said morning prayers for everyone, twice for the ones who laughed.', 'I dreamed the bells rang. The bells are in the river.'], b: 'You brought the broom, Sion. Of course you brought the broom.', s: 'I have not heard an answer to a prayer in nine years. I keep the hours anyway. Someone should.' },
   sion: { k: ['Is this the house with the lamp? Good. My knees chose it.', 'Don\'t mind me, child. I only need a chair and a wall.'], a: 'Well. Saint Anthony will find me another door.', t: 'There. A good chair. God sees a good chair.', x: 'At my age it is almost a compliment.', m: ['I swept your stairs. Do not thank me, thank the stairs.', 'I counted one bead for each of you. I had beads left over. I did not like that.'], b: 'I saved you a card. No, I am not telling you which.', s: 'I pretend to forget things. People tell an old woman more when they think it will not stay.' },
   tomas: { k: ['Police. Tomas Lacson. You know me. Open the door.', 'I have checked every house on the plaza. Yours is the last with people in it.'], a: 'That is your right. I will write down that it was your right.', t: 'I will take the first watch. Do not argue.', x: 'Put it in writing. Then look at me and say it again.', m: ['Two noises, ten past two. I wrote them down.', 'I walked the hall. The hall was fine. I was not.'], b: 'At least one person here tells me the truth. Even if it is only about my hair.', s: 'I saw who cut the ferry rope last year. I let him go. He had a family on board. I would do it again.' },
-  kulas: { k: ['Evening. I would have used the window, but I am trying to be better.', 'The ferry is gone. I am what is left of the ferry.'], a: 'Fair. I would not let me in either.', t: 'You will not regret it. You may count the spoons.', x: 'For once in my life I did not do it. Funny, no?', m: ['Quiet night. I do not trust those.', 'The policeman sleeps with his shoes on. I am only saying.'], b: 'You kept a chair for me. No, you did. I saw you move the basket.', s: 'The boxes I carried at night were medicine. Doring paid in goats. I have never known what to do with goats.' },
+  kulas: { k: ['Evening. I would have used the window, but I am trying to be better.', 'The ferry is gone. I am what is left of the ferry.'], a: 'Fair. I would not let me in either.', t: 'You will not regret it. You may count the spoons.', x: 'For once in my life I did not do it. Funny, no?', m: ['Quiet night. I do not trust those.', 'Someone here sleeps with their shoes on. I am only saying.'], b: 'You kept a chair for me. No, you did. I saw you move the basket.', s: 'The boxes I carried at night were medicine. Doring paid in goats. I have never known what to do with goats.' },
   ambo: { k: ['The graves are under water. I thought I should say it to someone.', 'No hurry. I am used to people who do not answer.'], a: 'All right. We will meet later. Everyone does.', t: 'Kind of you. I will leave the shovel outside. It upsets people.', x: 'I buried your father with these hands. Look at them well.', m: ['Everyone was breathing. I checked. It is a habit.', 'Good earth, under this house. I only mention it.'], b: 'She has eaten? She has dry shoes? Then I am a rich man.', s: 'Tinay\'s mother is not in the grave with her name on it. She left us. I dug it so the child could have somewhere to bring flowers.' },
   tinay: { k: ['It\'s Tinay! From the church steps! Garlands, two for five!', 'Please, it is so dark, I walked with my eyes shut and it was the same.'], a: 'Oh. Okay. Okay. Can I leave the flowers? They will drown with me.', t: 'Thank you thank you thank you. I\'ll be so quiet. Is that a radio?', x: 'I sold you flowers on Sunday. You said they smelled like your mother.', m: ['I hung sampaguita on the stairs. It smells less like fear now.', 'Something walked over my head all night. Maybe a cat. A big, big cat.'], b: 'Lolo, you are staring at the door again. I am here. Look, here.', s: 'I know the grave is empty. I have always known. Don\'t tell Lolo. The flowers are for him.' },
   doring: { k: ['You have salt on the step. Good. Now move it and let me by.', 'The hill is talking tonight. I did not like what it said.'], a: 'Remember this when your stomach hurts.', t: 'Hm. Your house is worried. I will burn something for it.', x: 'Every town needs a witch to blame. I am used to it. I still set your arm when you were six.', m: ['Drink this. Do not ask.', 'The air in the hall is wrong. Not all of it. A piece.'], b: 'You tie that knot the way I showed you. Good. Tighter.', s: 'I send the bad fevers to the nurse. At night, by the back way, so neither of us has to be thanked.' },
   lina: { k: ['I am a nurse. If anyone is hurt in there, you want this door open.', 'Forgive the hour. The clinic has no roof and I have no feeling in my feet.'], a: 'Then boil your water. Keep wounds dry. Please. I mean it.', t: 'Thank you. Who is hurt? Do not be brave about it.', x: 'You are tired and frightened. Drink water. Then think again.', m: ['Pulse, pulse, pulse. All of you have one. A good morning.', 'I slept two hours. That is a feast.'], b: 'You took your medicine? Show me the spoon.', s: 'I failed the board exam. Twice. The doctor knew and let me work, because there was no one else.' },
   goyo: { k: ['That hinge is loose. I can fix it from the inside.', 'Hill\'s sliding. House went with it. I was in the yard. Lucky.'], a: 'Sure. Sure. That door will not hold, though. Top hinge.', t: 'Thanks. I will look at your roof before I sleep.', x: 'I built this door you want to throw me out of.', m: ['Fixed the third stair. It was going to get somebody.', 'Something leaned on the wall last night. The wall leaned back. Good wood.'], b: 'Play the one about the boat. No, the other one about the boat.', s: 'Caloy was seven. I let go of his hand to buy a mango. That is how he lost his eyes. He tells people he was born so.' },
-  caloy: { k: ['I followed the sound of rain on tin. You have a very fine roof.', 'I hear three people breathing behind you. Or two, and something else.'], a: 'I understand. Which way is the road? No, do not point.', t: 'Thank you. This room is bigger than it was in my head.', x: 'I cannot see your face. Tell me you are crying at least.', m: ['Somebody walked past me at three. They did not have the weight they have by day.', 'I tuned to your gecko. He is a little flat.'], b: 'Goyo is here. I heard him pretend not to limp.', s: 'I remember the color yellow. I have never told Goyo. He would ask what else I remember.' },
+  caloy: { k: ['I followed the sound of rain on tin. You have a very fine roof.', 'Someone in there is holding their breath. Is it you?'], a: 'I understand. Which way is the road? No, do not point.', t: 'Thank you. This room is bigger than it was in my head.', x: 'I cannot see your face. Tell me you are crying at least.', m: ['Somebody walked past me at three. They did not have the weight they have by day.', 'I tuned to your gecko. He is a little flat.'], b: 'Goyo is here. I heard him pretend not to limp.', s: 'I remember the color yellow. I have never told Goyo. He would ask what else I remember.' },
   mameng: { k: ['It is Mameng! You owe me four pesos and a dry place to stand.', 'My shop is floating. I watched the sardines go by.'], a: 'I will remember this. I will write it in the book. With interest.', t: 'Good. We will call it two pesos.', x: 'I gave credit to this whole town! Would a monster give credit?', m: ['Someone took two eggs. I am not angry. I am counting.', 'I kept the ledger dry. At least the truth is dry.'], b: 'Stand straight. You are thin. Eat. Not that, that is for sale.', s: 'I burned half the ledger on the first night. Nobody owes me now. Do not tell them, they will stop being polite.' },
   intoy: { k: ['I lit every lamp on the plaza, boss. They all went out. One after another. Toward me.', 'Hey! Hey, it is me, it is Intoy, I run fast but not that fast!'], a: 'Boss. Boss, it is right there at the corner. Boss.', t: 'You are the best. I will do your lamps for free, forever, or a month.', x: 'Is this because of the eggs?', m: ['I topped up the oil. The dark was looking at it.', 'I was not scared. I was sitting up all night with a stick for no reason.'], b: 'Ma, not in front of people.', s: 'One lamp stayed lit, at the end of Calle Real. Someone was standing under it. They had my face. I have not lit that one since.' },
-  sepa: { k: ['Do you have room for an old woman and eleven dolls? Ten. One is swimming.', 'I made you a doll once. You bit its ear off. May I come in?'], a: 'Oh, dear. Then take this one. She is afraid of rain.', t: 'What a warm house. The dolls say thank you. I do their voices.', x: 'My hands shake too much to be a villain, dear.', m: ['I sewed little coats out of your curtain. I should have asked.', 'My son did not sleep. I know, because I did not sleep, watching him.'], b: 'Forty-eight years old and no scarf. Look at him. No scarf.', s: 'Each doll is a child I taught to sew. I keep one for every child who moved away. There are so many now.' },
+  sepa: { k: ['Do you have room for an old woman and eleven dolls? Ten. One is swimming.', 'I made you a doll once. You bit its ear off. May I come in?'], a: 'Oh, dear. Then take this one. She is afraid of rain.', t: 'What a warm house. The dolls say thank you. I do their voices.', x: 'My hands shake too much to be a villain, dear.', m: ['I sewed little coats out of your curtain. I should have asked.', 'I do not sleep much now. I sit and sew, and listen to who else is awake.'], b: 'Forty-eight years old and no scarf. Look at him. No scarf.', s: 'Each doll is a child I taught to sew. I keep one for every child who moved away. There are so many now.' },
   ramon: { k: ['The radio said the storm would pass by Tuesday. Then the radio stopped.', 'It is ten past nine. In case you were wondering how long I have been standing here.'], a: 'Noted. Nine fourteen.', t: 'Thank you. Your clock is six minutes slow. It has been bothering me from the street.', x: 'I would like to point out that I am very bad at lying. Ask my mother.', m: ['I got the radio to speak for a minute. It was a dance band. Then a voice that knew my name.', 'Your clock stopped at three. I started it. It stopped at three.'], b: 'Yes, Mother. I ate. Yes, Mother. Rice.', s: 'I answer letters in the newspaper, as "Lonely in San Telmo." Someone writes back. Her spelling is perfect.' },
-  andoy: { k: ['Evening. Fields are gone. Thought I would try here.', 'Dog would not come past your gate. Then he did. So I came too.'], a: 'All right. All right. Come on, dog.', t: 'Thank you. Dog can stay by the door. He likes doors.', x: 'I don\'t know how to argue. I just know it is not so.', m: ['Dog growled twice. Then he put his head on my foot.', 'If the rain stops today, half the rice may stand. It will not stop today.'], b: 'She named a hen after you. That is a big thing, from her.', s: 'I sold the good carabao in May. I told Pilar he was stolen. She lit a candle for him. Every night she lights it.' },
+  andoy: { k: ['Evening. Fields are gone. Thought I would try here.', 'Dog would not come past your gate. Then he did. So I came too.'], a: 'All right. All right. Come on, dog.', t: 'Thank you. Dog can stay by the door. He likes doors.', x: 'I don\'t know how to argue. I just know it is not so.', m: ['Dog growled twice. Then he put his head on my foot.', 'If the rain stops today, half the rice may stand. It will not stop today.'], b: 'There you are. I kept the dry side for you.', s: 'I sold the good carabao in May. I told Pilar he was stolen. She lit a candle for him. Every night she lights it.' },
   pilar: { k: ['I have Governor under my coat. He is a rooster. Please, he is very upset.', 'Forty hens this morning. I do not want to say the number now.'], a: 'Not even the hens? They have done nothing to you.', t: 'God reward you. I will make eggs. Not from friends. Only from acquaintances.', x: 'Look at my hands. These hands have only ever fed things.', m: ['Governor did not crow today. He always crows. I do not like it.', 'I made rice cakes. Eat. Grief is worse on an empty stomach.'], b: 'You left your hat in the field. You went back for it, didn\'t you? Foolish man.', s: 'I know Andoy sold the carabao. I light the candle so he will tell me. He is very slow, my husband.' },
   elias: { k: ['Friend! You need a haircut and I need a roof. Fate, no?', 'I have the news from every street. It is short. There are no streets.'], a: 'Ha. Good one. ...It is a joke, yes?', t: 'You have saved the best mustache in San Telmo.', x: 'I have held a razor to every throat in this town. If I were bad, friend, you would know.', m: ['I offered three shaves. Nobody wants a blade near them. I understand.', 'Did you hear? No? Me neither. That is what worries me.'], b: 'She is here! Then I can stop talking. No, I cannot.', s: 'I talk because Remy comes home from bad births and cannot. If I stop, the house goes quiet, and she hears it.' },
   remy: { k: ['I was at a birth. Mother and child are safe on the hill. Now I would like to be safe.', 'I have clean cloth and steady hands. You may need both.'], a: 'I have been turned away before. Usually by husbands. They always call me back.', t: 'Thank you. Boil some water. Not for anything. It calms people.', x: 'I was the first person who ever held you. I will remember that for both of us.', m: ['Everyone breathing. I listened at each door.', 'Fear makes people hold their breath. Let it go. There.'], b: 'He is talking, so he is well. Let him talk.', s: 'I have caught two hundred and six babies. None of them mine. Elias paints the little room again every year.' },
@@ -310,8 +312,10 @@ const pool = {
   again: ['You sent me away last night. I am asking again.', 'I found a boat to lie under. I would rather not do that twice.', 'You were wrong about me. I am not angry. I am only wet.'],
   astray: ['I walked until I came to the same tree four times. Then I wore my shirt inside out and there was your lamp.', 'I heard you calling me from the road. You were not calling me, were you?'],
   hurt: ['It is not deep. It is only that it was so quiet.', 'I did not see it. I smelled it. Then I was on the floor.', 'My arm is cold. The rest of me is not.', 'Do not fuss. No, do fuss. Sit here a minute.'],
+  bad: ['I slept through it. I will not forgive myself for that.', 'I made their bed. I did not know what else to do with my hands.', 'Do not say it was nobody\'s fault. Say who it was.', 'One cup too many on the table. I put it back.', 'I heard the door. I told myself it was the wind.'],
   last: ['We are all here. Light everything.', 'If I go to that window, will you hold my coat?', 'I am not brave. I am only on this side of the door.', 'Tell me one thing you will do tomorrow. Anything.'],
 };
+const TO = { celia: 'caloy', sion: 'sepa', tomas: 'elias' }; // the line b is meant for this one, otherwise for the first of their ties
 const HOMES = { market: 'Over the shops by the market.', river: 'On the river bank, past the ice plant.', church: 'Behind the church, the blue gate.', plaza: 'On the plaza, across from the bandstand.', cemetery: 'By the cemetery wall.', hill: 'Up the hill road, near the balete tree.', fields: 'Out in the rice fields.' };
 const ROADS = [
   { id: 'river', name: 'the river road', closed: 'The river road is under water.', say: 'By the river road.' }, { id: 'hill', name: 'the hill road', closed: 'The hill road slid away at noon.', say: 'Down the hill road.' },
@@ -395,6 +399,7 @@ const UNLOCKS = [
   { id: 'twists', name: 'Choose the weather', need: 'Reach the seventh dawn.', test: (r, p) => p.wins >= 1 }, { id: 'level:cruel', name: 'Cruel nights', need: 'Reach the seventh dawn on Hard.', test: (r, p) => (p.levels || []).includes('hard') },
   { id: 'page:secrets', name: 'What they told you', need: 'Hear twelve secrets.', test: (r, p) => (p.secrets || []).length >= 12 }, { id: 'page:book', name: 'The full notebook', need: 'Meet all eight creatures.', test: (r, p) => (p.creatures || []).length >= 8 },
 ];
+const NOTE = 'Salt, garlic, vinegar, ash, holy water, noise, alum, the stingray tail and clothes worn inside out all come from things people really did, or say they did. Which one works on what changes with the teller. The mirror, the marks at the door and the footprints in the ash are partly this book\'s own.'; // for the last notebook page
 const RULES = [
   'One odd thing is only a bad night. Look for a second one from the same page.', 'Some marks no person ever has. One of those is enough.', 'A lie counts as a mark. Check answers against the notebook and the board.',
   'If a mark fits what the notebook says about them, it is innocent.', 'If a tool does nothing, cross out every creature it works on.', 'Nobody should sleep alone. The one who sleeps alone is the one who is gone.',
@@ -404,6 +409,7 @@ const RULES = [
 /* ---------- engine ---------- */
 const by = a => Object.fromEntries(a.map(x => [x.id, x]));
 const P = by(PEOPLE), SG = by(SIGNS), T = by(TOOLS), C = by(CREATURES), W = by(WARDS), PR = by(PREPS), NG = by(NIGHTS), RD = by(ROADS), BN = by(BUNDLES);
+for (const p of PEOPLE) p.call = p.id === 'anselmo' ? 'Padre Anselmo' : (p.name.match(/"(.+)"/) || [0, p.name.split(' ')[0]])[1]; // what the town calls them
 const LAST = 7, copy = o => JSON.parse(JSON.stringify(o)), uniq = a => [...new Set(a)];
 function rng(seed) {
   let a = seed >>> 0;
@@ -447,22 +453,27 @@ const softOf = k => SIGNS.filter(s => s.creature === k && !s.needs && !s.sure), 
 const fits = (sign, person) => SG[sign].why.some(t => P[person].tags.includes(t));
 const testsFor = pages => TOOLS.filter(t => pages.every(p => t.pages.includes(p)));
 
+/* Some cases need a tool. need(stock, pages) books one only if every case booked tonight can still be tested, whatever order the tools are spent in. */
+function need(stock, pages, dry) {
+  const all = stock.booked.concat([pages]), left = {}; for (const t of TOOLS) left[t.id] = stock[t.id] - all.filter(p => p.every(x => t.pages.includes(x))).length;
+  const fine = all.every(p => testsFor(p).some(t => stock[t.id] > 0 && left[t.id] >= 0)); if (fine && !dry) stock.booked = all; return fine;
+}
 function makeCreature(run, r, k, person, stock) {
   const L = lvl(run), hard = Math.min(1, Math.max(0, (run.night - 1) / 6 + L.sly)), carrier = k === 'tiyanak';
   const soft = r.shuffle(softOf(k).filter(s => !fits(s.id, person))).map(s => s.id), sure = r.shuffle(sureOf(k)).map(s => s.id);
   const v = { person, kind: k, signs: [], about: {}, lies: {}, bundle: carrier ? 'foundling' : null, plan: '' };
-  const roll = r(), can = testsFor([k]).filter(t => stock[t.id] > 0);
+  const roll = r(), can = need(stock, [k], true);
   let plan = roll < .62 - .42 * hard ? 'plain' : roll < .8 - .22 * hard ? 'sly' : roll < .93 - .1 * hard ? 'liar' : 'hidden';
   if (plan === 'plain' && !sure.length) plan = 'sly';
-  if (plan === 'hidden' && !can.length) plan = 'liar';
-  if (carrier && plan === 'liar') plan = can.length ? 'hidden' : 'plain'; // the one who carries it does not lie
+  if (plan === 'hidden' && !can) plan = 'liar';
+  if (carrier && plan === 'liar') plan = can ? 'hidden' : 'plain'; // the one who carries it does not lie
   if (plan === 'sly' && soft.length < 2) plan = sure.length ? 'plain' : 'liar';
   if (!soft.length) plan = 'plain';
   v.plan = plan;
   if (plan === 'plain') { v.signs = [sure[0]]; const more = r.shuffle([...sure.slice(1), ...soft]); v.signs.push(...more.slice(0, r.chance(.75 - .5 * hard) ? 2 : 1)); }
   if (plan === 'sly') v.signs = soft.slice(0, soft.length > 2 && r.chance(.3) ? 3 : 2);
   if (plan === 'liar' || plan === 'hidden') v.signs = soft.slice(0, 1);
-  if (plan === 'hidden') stock[r.pick(can).id]--;
+  if (plan === 'hidden') need(stock, [k]);
   for (const s of v.signs) if (!carrier) {
     const lie = plan === 'liar' || (plan !== 'hidden' && r.chance(.5));
     if (SG[s].sure || !lie) v.about[s] = { how: 'shrug' };
@@ -483,15 +494,14 @@ function makePerson(run, r, person, stock) {
       if (v.signs.some(x => SG[x].creature === s.creature)) continue;
       const friend = p.ties.find(t => s.why.some(w => P[t.who].tags.includes(w)));
       if (friend && r.chance(.75)) { add(s, { how: 'claim', tag: s.why.find(w => P[friend.who].tags.includes(w)), who: friend.who }); return true; }
-      const can = testsFor(s.pages).filter(t => stock[t.id] > 0);
-      if (!friend && can.length && n > 1) { stock[r.pick(can).id]--; add(s, { how: 'shrug' }); return true; }
+      if (!friend && n > 1 && need(stock, s.pages)) { add(s, { how: 'shrug' }); return true; }
     }
     return false;
   };
-  if ((p.tags.includes('animals') || p.tags.includes('birds')) && r.chance(.4) || (n > 1 && testsFor(['tiyanak']).some(t => stock[t.id] > 0) && r.chance(.05))) {
+  if ((p.tags.includes('animals') || p.tags.includes('birds')) && r.chance(.4) || (n > 1 && !run.puppy && need(stock, ['tiyanak'], true) && r.chance(.06))) {
     const own = p.tags.includes('animals') ? 'piglet' : p.tags.includes('birds') ? 'hen' : 'puppy';
-    v.bundle = own; v.plan = 'bundle'; const s = r.pick(['cry', 'squirm']); v.signs = [s];
-    if (own === 'puppy') { stock[r.pick(testsFor(['tiyanak']).filter(t => stock[t.id] > 0)).id]--; v.about[s] = { how: 'shrug' }; } else v.about[s] = { how: 'claim', tag: BN[own].why, who: person };
+    v.bundle = own; v.plan = 'bundle'; if (own === 'puppy') run.puppy = 1; const s = r.pick(['cry', 'squirm']); v.signs = [s];
+    if (own === 'puppy') { need(stock, ['tiyanak']); v.about[s] = { how: 'shrug' }; } else v.about[s] = { how: 'claim', tag: BN[own].why, who: person };
     return v;
   }
   if (roll < .13 + secrets && n > 1) { v.plan = 'secret'; v.lies[r.pick(['road', 'last', 'home', 'family'])] = 1; return v; }
@@ -502,11 +512,11 @@ function makePerson(run, r, person, stock) {
 }
 function makeNight(run) {
   const r = dice(run, 'door'), L = lvl(run), n = run.night, size = L.visitors[n - 1] + (tw(run).crowd || 0), out = [], used = new Set();
-  const stock = { ...run.tools }, bad = Math.min(size - 1, L.creatures[n - 1]);
+  const stock = { ...run.tools, booked: [] }, bad = Math.min(size - 1, L.creatures[n - 1]);
   const free = () => r.shuffle(PEOPLE.map(p => p.id).filter(id => !used.has(id)));
   // creatures first: they pick a face. Sometimes the face of someone already in the house.
   for (let i = 0; i < bad; i++) {
-    const poolK = run.kinds.slice(0, Math.min(run.kinds.length, 1 + n)), last = out.map(v => v.kind), k = r.pick(poolK.filter(x => !last.includes(x)));
+    const poolK = run.kinds.slice(0, Math.min(run.kinds.length, 1 + n)), last = out.map(v => v.kind), k = r.pick(poolK.filter(x => !last.includes(x) && (x !== 'mangkukulam' || !Object.values(run.real).includes('kulam')))); // a town has one Mangkukulam, not three
     let faces = free().filter(id => run.real[id] === 'out' && !run.guests[id] && !run.backs.some(b => b.id === id));
     if (k === 'tiyanak') faces = faces.filter(id => !P[id].tags.some(t => t === 'animals' || t === 'birds'));
     if (k === 'mangkukulam') faces = faces.filter(id => run.folk[id] === 'unknown');
@@ -559,9 +569,9 @@ function dusk(run, ev) {
   if (n > 1) { const t = ['ash', 'garlic', 'salt', 'vinegar', 'bell', 'holy', 'tawas'][(n + run.seed) % 7]; run.tools[t]++; }
   ev.push(['phase', 'dusk', n], ['tell', RD[run.road].closed]);
   // trust gone: people would rather face the rain
-  if (run.trust <= 0) { const g = r.shuffle(guests(run).filter(x => !x.kind))[0]; if (g) { drop(run, g.id, 'lost'); ev.push(['leaves', g.id, 'trust']); log(run, P[g.id].name + ' left. They no longer trusted the house.'); } }
+  if (run.trust <= 0) { const g = r.shuffle(guests(run).filter(x => !x.kind))[0]; if (g) { drop(run, g.id, 'lost'); ev.push(['leaves', g.id, 'trust']); log(run, P[g.id].call + ' left. They no longer trusted the house.'); } }
   const help = (g, text) => ev.push(['help', g.id, P[g.id].ability, text]);
-  for (const g of helping(run, 'heal')) { const h = guests(run).filter(x => x.hurt).sort((a, b) => b.hurt - a.hurt)[0]; if (h) { h.hurt = 0; help(g, 'Sat with ' + P[h.id].name + ' until the fever broke.'); ev.push(['healed', h.id]); } }
+  for (const g of helping(run, 'heal')) { const h = guests(run).filter(x => x.hurt).sort((a, b) => b.hurt - a.hurt)[0]; if (h) { h.hurt = 0; help(g, 'Sat with ' + P[h.id].call + ' until the fever broke.'); ev.push(['healed', h.id]); } }
   for (const g of guests(run)) if (g.hurt && (g.room === 'east' || g.room === 'west') && g.hurtOn < n - 1) { g.hurt = 0; ev.push(['healed', g.id]); }
   for (const g of helping(run, 'cook')) { const t = lowest(run, ['salt', 'garlic', 'vinegar']); if (run.tools[t] < 4) { run.tools[t]++; help(g, 'Put aside something for the door: ' + T[t].name.toLowerCase() + '.'); } }
   if (n % 2 === 0) for (const g of helping(run, 'trade')) { const t = lowest(run, ['holy', 'bell', 'ash', 'tawas']); run.tools[t]++; help(g, 'Found it at the bottom of a box: ' + T[t].name.toLowerCase() + '.'); }
@@ -569,7 +579,7 @@ function dusk(run, ev) {
   for (const g of helping(run, 'dig')) { const c = guests(run).filter(x => x.kind && x.id !== g.id).length; help(g, isBad(g) || !c ? 'Listened to everyone sleep. Says every breath sounded right.' : c === 1 ? 'Listened to everyone sleep. Says one breath in this house is wrong.' : 'Listened to everyone sleep. Says ' + c + ' breaths in this house are wrong.'); }
   for (const g of helping(run, 'fetch')) { const t = r.shuffle(PEOPLE.map(p => p.id).filter(id => run.real[id] === 'turned'))[0]; if (t) { run.real[t] = 'out'; run.backs.unshift({ id: t, why: 'away' }); help(g, 'Went out with a rope and a plank. Found someone.'); break; } }
   // a small secret, when two people who love each other or one who has stayed long wants to talk
-  const pair = r.shuffle(guests(run)).map(g => [g, guests(run).find(h => h.id !== g.id && P[g.id].ties.some(t => t.who === h.id && !t.rival))]).find(([g, h]) => h && !(run.told || []).includes(g.id));
+  const pair = r.shuffle(guests(run)).map(g => [g, run.guests[TO[g.id] || P[g.id].ties[0].who]]).find(([g, h]) => h && !(run.told || []).includes(g.id));
   if (pair) { (run.told = run.told || []).push(pair[0].id); ev.push(['tie', pair[0].id, pair[1].id, LINES[pair[0].id].b]); }
   const teller = r.shuffle(guests(run)).find(g => n - g.since >= 2 && !g.kind && run.trust >= 2 && !run.secrets.includes(g.id));
   if (teller) { run.secrets.push(teller.id); ev.push(['say', teller.id, LINES[teller.id].s, 'secret']); }
@@ -588,7 +598,7 @@ function dusk(run, ev) {
 }
 const OMEN = ['Before dark, two people saw something at the edge of the yard.', 'Something has been around the house. It did not hide.', 'The dogs in the street stopped, all at once. Someone looked out.'];
 const omenText = w => OMEN[w.tells[0].length % 3] + ' ' + w.tells.map(t => SEEN[t]).join(' ') + ' It is still out there.';
-function drop(run, id, real) { const g = run.guests[id]; delete run.guests[id]; if (g && g.kind) { closeCases(run, id); if (!run.outside.includes(g.kind)) run.outside.push(g.kind); } if (g && isBad(g) && g.kind !== 'mangkukulam') { run.folk[id] = 'out'; return; } run.real[id] = real; run.folk[id] = real === 'turned' ? 'turned' : real === 'astray' ? 'astray' : 'lost'; if (real === 'lost') run.stats.lost++; }
+function drop(run, id, real) { const g = run.guests[id]; delete run.guests[id]; if (g && g.kind) { closeCases(run, id); if (!run.outside.includes(g.kind)) run.outside.push(g.kind); } if (g && isBad(g) && g.kind !== 'mangkukulam') { run.folk[id] = 'out'; return; } run.real[id] = real; run.folk[id] = real === 'turned' ? 'turned' : real === 'astray' ? 'astray' : 'lost'; if (real === 'lost') { run.stats.lost++; if (run.phase === 'night') run.gone = run.night; } }
 
 const ACT = {
   accuse(run, d, ev) {
@@ -596,19 +606,19 @@ const ACT = {
     run.accused = d.who; ev.push(['say', d.who, LINES[d.who].x, 'accused']);
     if (d.bundle) {
       const right = g.kind === 'tiyanak'; ev.push(['bundleout', d.who, right]); g.bundle = null;
-      if (right) { g.kind = null; run.stats.driven++; run.outside.push('tiyanak'); ev.push(['reveal', d.who, 'tiyanak']); setTrust(run, 1, ev); closeCases(run, d.who); log(run, 'The bundle in ' + p.name + '\'s arms was a Tiyanak. It is outside now.'); }
-      else { setTrust(run, -1, ev); log(run, 'The bundle was only an animal. ' + p.name + ' has not spoken since.'); }
+      if (right) { g.kind = null; run.stats.driven++; run.outside.push('tiyanak'); ev.push(['reveal', d.who, 'tiyanak']); setTrust(run, 1, ev); closeCases(run, d.who); log(run, 'The bundle in ' + p.call + '\'s arms was a Tiyanak. It is outside now.'); }
+      else { setTrust(run, -1, ev); log(run, 'The bundle was only an animal. ' + p.call + ' has not spoken since.'); }
       return;
     }
     if (isBad(g)) {
       ev.push(['accused', d.who, true, g.kind], ['reveal', d.who, g.kind]); run.stats.driven++; run.outside.push(g.kind); const kulam = g.kind === 'mangkukulam'; drop(run, d.who, 'lost'); if (kulam) { run.real[d.who] = 'kulam'; run.folk[d.who] = 'out'; run.stats.lost--; }
-      setTrust(run, 1, ev); closeCases(run, d.who); mendHeart(run, ev); log(run, 'You accused ' + p.name + '. It was the ' + C[g.kind].name + '.'); return;
+      setTrust(run, 1, ev); closeCases(run, d.who); mendHeart(run, ev); log(run, 'You accused ' + p.call + '. It was the ' + C[g.kind].name + '.'); return;
     }
     // wrong: an innocent walks into the rain, and someone who loves them follows
-    ev.push(['accused', d.who, false, null]); run.stats.wrong++; run.misses.push({ night: run.night, person: d.who, creature: null, missed: [], text: 'You put ' + p.name + ' out. They were who they said they were.' });
-    drop(run, d.who, 'lost'); log(run, 'You accused ' + p.name + '. You were wrong.');
+    ev.push(['accused', d.who, false, null]); run.stats.wrong++; run.misses.push({ night: run.night, person: d.who, creature: null, missed: [], text: 'You put ' + p.call + ' out. They were who they said they were.' });
+    drop(run, d.who, 'lost'); log(run, 'You accused ' + p.call + '. You were wrong.');
     const cast = run.trust === 0; setTrust(run, -2, ev);
-    const f = guests(run).find(x => !isBad(x) && tied(x.id, d.who)); if (f && !helping(run, 'calm').length) { drop(run, f.id, 'lost'); ev.push(['leaves', f.id, 'grief']); log(run, P[f.id].name + ' followed ' + p.name + ' into the rain.'); }
+    const f = guests(run).find(x => !isBad(x) && tied(x.id, d.who)); if (f && !helping(run, 'calm').length) { drop(run, f.id, 'lost'); ev.push(['leaves', f.id, 'grief']); log(run, P[f.id].call + ' followed ' + p.call + ' into the rain.'); }
     if (cast) finish(run, 'cast', ev);
   },
   prep(run, d, ev) {
@@ -640,18 +650,18 @@ const ACT = {
   admit(run, d, ev) {
     const v = cur(run); v.done = 'in'; const old = run.guests[v.person];
     if (old) { // the same face is already inside: one of them has to go
-      if (isBad(old)) { ev.push(['reveal', old.id, old.kind]); run.stats.driven++; run.outside.push(old.kind); closeCases(run, old.id); log(run, 'Two came as ' + P[v.person].name + '. The one inside was the ' + C[old.kind].name + '. It is outside now.'); delete run.guests[v.person]; }
-      else { delete run.guests[v.person]; run.stats.lost++; log(run, 'Two came as ' + P[v.person].name + '. You chose one, and put the other out.'); run.real[v.person] = v.kind ? 'lost' : 'in'; ev.push(['refused', v.person]); }
+      if (isBad(old)) { ev.push(['reveal', old.id, old.kind]); run.stats.driven++; run.outside.push(old.kind); closeCases(run, old.id); log(run, 'Two came as ' + P[v.person].call + '. The one inside was the ' + C[old.kind].name + '. It is outside now.'); delete run.guests[v.person]; }
+      else { delete run.guests[v.person]; if (old.kind) { closeCases(run, old.id); run.outside.push(old.kind); } run.stats.lost++; log(run, 'Two came as ' + P[v.person].call + '. You chose one, and put the other out.'); run.real[v.person] = v.kind ? 'lost' : 'in'; ev.push(['refused', v.person]); }
     }
     enter(run, v, v.bundle, ev); next(run, ev);
   },
-  bundle(run, d, ev) { const v = cur(run); v.done = 'split'; ev.push(['leftbundle', v.person, 'bundle']); if (v.kind === 'tiyanak') { run.outside.push('tiyanak'); run.stats.driven++; ev.push(['reveal', v.person, 'tiyanak']); v.kind = null; log(run, P[v.person].name + ' put the bundle down in the rain. It stopped crying. It laughed.'); } else { setTrust(run, -1, ev); log(run, P[v.person].name + ' came in without the animal, and without a word.'); } v.bundle = null; enter(run, v, null, ev); next(run, ev); },
+  bundle(run, d, ev) { const v = cur(run); v.done = 'split'; ev.push(['leftbundle', v.person, 'bundle']); if (v.kind === 'tiyanak') { run.outside.push('tiyanak'); run.stats.driven++; ev.push(['reveal', v.person, 'tiyanak']); v.kind = null; log(run, P[v.person].call + ' put the bundle down in the rain. It stopped crying. It laughed.'); } else { setTrust(run, -1, ev); log(run, P[v.person].call + ' came in without the animal, and without a word.'); } v.bundle = null; enter(run, v, null, ev); next(run, ev); },
   refuse(run, d, ev) {
     const v = cur(run); v.done = 'out'; ev.push(['say', v.person, LINES[v.person].a, 'away'], ['refused', v.person]);
     if (isBad(v)) { run.outside.push(v.kind); if (v.kind === 'mangkukulam') run.real[v.person] = 'kulam'; if (!run.guests[v.person]) run.folk[v.person] = 'turned'; }
     else {
       came(run, v.person); if (v.kind) run.outside.push('tiyanak'); run.stats.refusedTrue++; const inside = run.guests[v.person];
-      run.misses.push({ night: run.night, person: v.person, creature: null, missed: [], text: v.kind ? P[v.person].name + ' was only the one who carried it. You could have left the bundle outside.' : 'You turned ' + P[v.person].name + ' away. They were who they said they were.' });
+      run.misses.push({ night: run.night, person: v.person, creature: null, missed: [], text: v.kind ? P[v.person].call + ' was only the one who carried it. You could have left the bundle outside.' : 'You turned ' + P[v.person].call + ' away. They were who they said they were.' });
       if (!inside) run.folk[v.person] = 'turned'; const r = dice(run, 'back', v.person); run.real[v.person] = 'turned';
       if (!inside && !v.again && r.chance(lvl(run).back)) { run.real[v.person] = 'out'; run.backs.push({ id: v.person, why: 'away' }); }
       const f = guests(run).find(g => !g.kind && g.id !== v.person && tied(g.id, v.person)); if (f && !v.twin) setTrust(run, -1, ev);
@@ -659,7 +669,13 @@ const ACT = {
     next(run, ev);
   },
   place(run, d, ev) { run.guests[d.who].room = d.room; ev.push(['placed', d.who, d.room]); },
-  auto(run, d, ev) { for (const g of guests(run)) if (!g.room) { const f = ROOMS.map(o => ({ o, n: inRoom(run, o.id).length })).filter(x => x.n < x.o.beds); const s = f.map(x => ({ id: x.o.id, v: (inRoom(run, x.o.id).some(h => tied(h.id, g.id)) ? 5 : 0) + (x.n ? 2 : 0) + (x.o.id === 'kitchen' ? 1 : 0) - (x.o.floor === 1 ? 0 : 1) })).sort((a, b) => b.v - a.v)[0]; g.room = s.id; ev.push(['placed', g.id, s.id]); } },
+  auto(run, d, ev) { // company first, then an empty room if someone else can still join it
+    const wait = guests(run).filter(g => !g.room);
+    wait.forEach((g, i) => {
+      const val = o => { const m = inRoom(run, o.id); return (m.length === 1 ? 4 : m.length ? 1 : i < wait.length - 1 ? 2 : -3) + (m.some(h => tied(h.id, g.id)) ? 3 : 0) + (o.id === 'kitchen' ? .5 : 0); };
+      const o = ROOMS.filter(o => inRoom(run, o.id).length < o.beds).sort((a, b) => val(b) - val(a))[0]; g.room = o.id; ev.push(['placed', g.id, o.id]);
+    });
+  },
   sleep(run, d, ev) {
     run.phase = 'night'; ev.push(['phase', 'night', run.night]);
     if (run.night === LAST) return startSiege(run, ev);
@@ -678,7 +694,7 @@ const came = (run, id) => { if (!run.came.includes(id)) run.came.push(id); };
 function knock(run, ev) {
   const v = cur(run), r = dice(run, 'knock', run.qi); ev.push(['knock', run.qi, run.queue.length]);
   ev.push(['say', v.person, v.again ? r.pick(pool[v.again === 'astray' ? 'astray' : 'again']) : LINES[v.person].k[(run.seed + run.night) % 2], 'knock']);
-  if (v.twin) ev.push(['tell', P[v.person].name + ' is already in your house. If you let this one in, the other goes out.']);
+  if (v.twin) ev.push(['tell', P[v.person].call + ' is already in your house. If you let this one in, the other goes out.']);
   const e = helping(run, 'ears').find(g => g.id !== v.person), snd = v.signs.filter(s => SG[s].where === 'sound'); if (e && snd.length) { v.heard = snd; ev.push(['help', e.id, 'ears', 'Whispers: "Do you hear that? ' + SG[snd[0]].name + '."']); }
   const g = helping(run, 'dog').find(x => x.id !== v.person); if (g && (['aswang', 'manananggal', 'tikbalang'].includes(v.kind) || P[v.person].tags.includes('cook') || P[v.person].tags.includes('birds'))) { v.growl = true; ev.push(['help', g.id, 'dog', 'The dog growls at the door.']); }
 }
@@ -702,12 +718,12 @@ function answer(run, v, d) {
     const inside = guests(run).filter(g => g.since < run.night && g.id !== p.id).map(g => g.id), away = others.filter(x => !inside.includes(x.id)).map(x => x.id), known = p.ties.map(t => t.who).filter(w => away.includes(w));
     if (lie && !inside.length) { const x = RD[run.road]; return { q: 'last', text: 'I was alone. I came straight here. ' + x.say, claim: { fact: 'road', value: x.id } }; }
     if (!lie && !away.length) return { q: 'last', text: 'Nobody. Everyone I know is already in your house.', claim: null };
-    const w = lie ? r.pick(inside) : r.pick(known.length ? known : away); return { q: 'last', text: 'With ' + P[w].name + ', all day, until it got dark.', claim: { fact: 'last', value: w } };
+    const w = lie ? r.pick(inside) : r.pick(known.length ? known : away); return { q: 'last', text: 'With ' + P[w].call + ', all day, until it got dark.', claim: { fact: 'last', value: w } };
   }
   const s = d.sign, a = v.about[s]; if (!v.signs.includes(s)) return { q: 'about', sign: s, text: r.pick(NOTHING), claim: null, nothing: true };
   if (v.bundle && SG[s].creature === 'tiyanak') { const b = BN[v.bundle]; return { q: 'about', sign: s, text: b.text, claim: b.why ? { fact: 'habit', value: b.why, who: p.id } : null }; }
   if (!a || a.how === 'shrug') return { q: 'about', sign: s, text: r.pick(SHRUG), claim: null };
-  return { q: 'about', sign: s, text: a.who === p.id ? REASON[a.tag][0] : P[a.who].name + ' ' + REASON[a.tag][1], claim: { fact: 'habit', value: a.tag, who: a.who } };
+  return { q: 'about', sign: s, text: a.who === p.id ? REASON[a.tag][0] : P[a.who].call + ' ' + REASON[a.tag][1], claim: { fact: 'habit', value: a.tag, who: a.who } };
 }
 /* The same check the player can make with the notebook, the board and the guest list. */
 function isLie(run, person, c) {
@@ -751,11 +767,11 @@ function nightWork(run, choice, ev) {
     if (g.kind === 'kapre') { const t = r.shuffle(Object.keys(run.tools).filter(x => run.tools[x] > 0 && x !== 'mirror')).slice(0, 2); for (const x of t) run.tools[x]--; if (t.length) ev.push(['tell', 'Something went through the stores. ' + t.map(x => T[x].name).join(' and ') + ', gone, and the smell of a cigar.'], ['tools', { ...run.tools }]); if (r.chance(.4) && how !== 'lost') { makeCase(run, g, [], choice, ev); continue; } }
     if (how !== 'hurt' && (mates.some(x => tied(x.id, v.id)) || mates.some(x => P[x.id].ability === 'watch' && !x.hurt))) how = 'hurt';
     if (how !== 'hurt' && (choice === 'look' || choice === 'wake' || run.prep === 'pairs')) how = 'hurt';
-    if (how === 'hurt' && v.hurt && v.id !== g.id && (choice === 'look' || choice === 'wake' || run.prep === 'pairs')) { ev.push(['tell', 'Something let go of ' + P[v.id].name + ' and was gone before you reached the door.']); makeCase(run, g, [], choice, ev); continue; }
-    if (how === 'hurt') { v.hurt = Math.min(2, v.hurt + 1); v.hurtOn = n; ev.push(['hurt', v.id, room], ['say', v.id, r.pick(pool.hurt), 'hurt']); log(run, P[v.id].name + ' was hurt in the ' + ROOM[room].name.toLowerCase() + '.'); }
+    if (how === 'hurt' && v.hurt && v.id !== g.id && (choice === 'look' || choice === 'wake' || run.prep === 'pairs')) { ev.push(['tell', 'Something let go of ' + P[v.id].call + ' and was gone before you reached the door.']); makeCase(run, g, [], choice, ev); continue; }
+    if (how === 'hurt') { v.hurt = Math.min(2, v.hurt + 1); v.hurtOn = n; ev.push(['hurt', v.id, room], ['say', v.id, r.pick(pool.hurt), 'hurt']); log(run, P[v.id].call + ' was hurt in the ' + ROOM[room].name.toLowerCase() + '.'); }
     makeCase(run, g, [{ id: v.id, how }], choice, ev);
-    if (how === 'astray') { const back = r.chance(.6) || helping(run, 'fetch').length; drop(run, v.id, back ? 'astray' : 'lost'); if (back) { run.real[v.id] = 'out'; run.backs.push({ id: v.id, why: 'astray' }); } run.folk[v.id] = 'astray'; ev.push(['astray', v.id, room]); log(run, P[v.id].name + ' walked out in the night. The door was open.'); setTrust(run, -1, ev); }
-    if (how === 'lost') { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].name + ' is gone. The bed in the ' + ROOM[room].name.toLowerCase() + ' is still warm.'); setTrust(run, -1, ev); heartsDown(run, ev); }
+    if (how === 'astray') { const back = r.chance(.6) || helping(run, 'fetch').length; drop(run, v.id, back ? 'astray' : 'lost'); if (back) { run.real[v.id] = 'out'; run.backs.push({ id: v.id, why: 'astray' }); } run.folk[v.id] = 'astray'; ev.push(['astray', v.id, room]); log(run, P[v.id].call + ' walked out in the night. The door was open.'); setTrust(run, -1, ev); }
+    if (how === 'lost') { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].call + ' is gone. The bed in the ' + ROOM[room].name.toLowerCase() + ' is still warm.'); setTrust(run, -1, ev); heartsDown(run, ev); }
   }
   if (run.prowl && run.phase !== 'end') prowl(run, run.prowl.kind, choice, ev);
   if (n > 3 && run.phase !== 'end' && r.chance(lvl(run).second)) { const l = uniq(run.outside.concat(run.kinds)).filter(k => k !== 'mangkukulam' && k !== run.prowl.kind); if (l.length) { ev.push(['tell', 'Something else came while you were watching the first.']); prowl(run, r.pick(l), choice, ev); } }
@@ -771,24 +787,24 @@ function prowl(run, k, choice, ev) { // the thing that was seen before dark
   const v = here.find(x => x.hurt) || r.pick(here);
   const gone = (v.hurt || inRoom(run, room).length === 1) && run.prep !== 'pairs' && choice !== 'look' && choice !== 'wake', id = run.night + '-out-' + run.evidence.length, page = r.pick(PAGE[k]);
   run.evidence.push({ id, night: run.night, case: null, room, kind: page[0], icon: page[0], text: page[1] + ' The tracks come in from the yard and go back to the yard. Nobody in the house did this.', points: { type: 'none' }, found: false }); 
-  if (gone) { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].name + ' was taken by something from outside.'); setTrust(run, -1, ev); } else { v.hurt = Math.min(2, v.hurt + 1); v.hurtOn = run.night; ev.push(['hurt', v.id, room]); log(run, P[v.id].name + ' was hurt by something from outside.'); }
+  if (gone) { drop(run, v.id, 'lost'); ev.push(['lost', v.id, room]); log(run, P[v.id].call + ' was taken by something from outside.'); setTrust(run, -1, ev); } else { v.hurt = Math.min(2, v.hurt + 1); v.hurtOn = run.night; ev.push(['hurt', v.id, room]); log(run, P[v.id].call + ' was hurt by something from outside.'); }
   ev.push(['evidence', id, room]); if (gone) heartsDown(run, ev);
 }
 
 /* ---------- evidence: always enough to name one, and only one ---------- */
 const PAGE = {
   aswang: [['claw', 'Four deep scratches in the floor, from the bed to the door.', ['aswang', 'tikbalang']], ['pot', 'Every pot in the kitchen is turned face down. None of you did it.', ['aswang']], ['tongue', 'The oil lamp by the bed boiled over, with no flame under it.', ['aswang', 'manananggal']]],
-  manananggal: [['roof', 'A hole in the roof thatch, pushed in from above.', ['manananggal']], ['oil', 'A thin film of oil on the windowsill, and a long black hair in it.', ['manananggal', 'aswang']], ['legs', 'By the wall, two footprints pressed deep. Someone stood here for hours without moving.', ['manananggal']]],
+  manananggal: [['roof', 'A hole in the roof thatch, pushed in from above.', ['manananggal']], ['oil', 'A thin film of oil on the windowsill, and the print of a palm.', ['manananggal', 'aswang']], ['legs', 'By the wall, two footprints pressed deep. Someone stood here for hours without moving.', ['manananggal']]],
   tiyanak: [['bite', 'Small half-moon marks on the bedpost, too many and too sharp.', ['tiyanak']], ['crawl', 'Tiny muddy handprints. They go up the wall.', ['tiyanak']], ['cloth', 'A wet piece of blanket, and the smell of a ditch.', ['tiyanak']]],
   tikbalang: [['hoof', 'Half circles cut into the wood of the stairs. Hooves.', ['tikbalang']], ['doors', 'Every door in the house stands open, and the mats are in the wrong rooms.', ['tikbalang', 'kapre']], ['circle', 'Wet prints circle the yard eleven times and stop.', ['tikbalang']]],
   kapre: [['cigar', 'A cigar stub as thick as a wrist, still warm.', ['kapre']], ['burn', 'A round burn on the ceiling beam, higher than you can reach.', ['kapre']], ['leaf', 'Balete leaves on the pillow, laid out in a neat row.', ['kapre', 'nuno']]],
   whitelady: [['frost', 'The water jar has a skin of ice.', ['whitelady']], ['petal', 'White petals on the blanket, and no wind to bring them.', ['whitelady']], ['mirror', 'Every mirror in the hall is turned to the wall.', ['whitelady', 'aswang']]],
-  nuno: [['mound', 'A small new mound of earth in the corner, between the floor stones.', ['nuno']], ['swell', 'The bitten hand is swollen, with a gray mark like a thumb.', ['nuno', 'mangkukulam']], ['spit', 'A dark, dry stain on the floor. The wood under it has gone soft.', ['nuno']]],
+  nuno: [['mound', 'A small new mound of earth in the corner, between the floor stones.', ['nuno']], ['swell', 'A gray mark like a thumb on the bedpost. The hand that touched it has swollen.', ['nuno', 'mangkukulam']], ['spit', 'A dark, dry stain on the floor. The wood under it has gone soft.', ['nuno']]],
   mangkukulam: [['doll', 'Behind the water jar, a cloth doll with one pin in the arm.', ['mangkukulam']], ['wax', 'A ring of black wax on the floor, and a burned hair in the middle.', ['mangkukulam']], ['knot', 'Someone tied nine knots in a thread and pushed it under the door.', ['mangkukulam', 'nuno']]],
 };
 const TRAIT_TEXT = {
   tall: { small: 'The smear on the wall is low. Whoever leaned here is short.', middle: 'A shoulder brushed the soot beside the door. Someone of middle height.', tall: 'The hanging lamp was knocked aside. Only a tall person hits that lamp.' },
-  hair: { bald: 'A damp round mark on the pillow of the empty chair. No hair on it, not one.', short: 'A few short hairs caught in the door latch.', long: 'One long hair wound around the door handle.' },
+  hair: { bald: 'A round damp mark on the back of the chair, where a head rested. Not one hair in it.', short: 'A few short hairs caught in the door latch.', long: 'One long hair wound around the door handle.' },
   feet: { bare: 'Muddy prints of bare feet, going out and coming back.', slippers: 'The flat print of a slipper in spilled oil.', clogs: 'Two square dents in the soft floor. Wooden clogs.', shoes: 'A heel mark on the stair. Hard shoes.' },
   hand: { left: 'The latch was forced from the left side. A left hand did it.', right: 'The candle was moved with the right hand. You can see the thumb in the wax.' },
   cloth: { plain: 'A torn corner of plain cloth on a nail.', checked: 'A torn corner of checked cloth on a nail.', striped: 'A torn corner of striped cloth on a nail.', flowered: 'A torn corner of flowered cloth on a nail.', lace: 'A thread of lace on a nail.' },
@@ -812,12 +828,12 @@ function makeCase(run, g, victims, choice, ev) {
   cand.push(roomsClue);
   const honest = left.filter(x => x !== g.id && !run.guests[x].kind); // two true people who shared a room speak for each other
   const pairs = []; for (const a of honest) for (const b of honest) if (a < b && sus[a].room === sus[b].room && !rivals(a, b)) pairs.push([a, b]);
-  for (const [a, b] of r.shuffle(pairs).slice(0, 2)) cand.push(() => ['word', '"' + P[b].name + ' was beside me all night." ' + P[b].name + ' says the same.', { type: 'clear', who: [a, b] }, sus[a].room, a]);
-  if (mates.length && !small) cand.push(() => ['word', '"I woke, and the place beside me was empty. Ask ' + P[g.id].name + '." ' + P[g.id].name + ' says it was the other way around.', { type: 'either', who: r.shuffle([mates[0], g.id]) }, room, mates[0]]);
+  for (const [a, b] of r.shuffle(pairs).slice(0, 2)) cand.push(() => ['word', '"' + P[b].call + ' was beside me all night." ' + P[b].call + ' says the same.', { type: 'clear', who: [a, b] }, sus[a].room, a]);
+  if (mates.length && !small) cand.push(() => ['word', '"I woke, and the place beside me was empty. Ask ' + P[g.id].call + '." ' + P[g.id].call + ' says it was the other way around.', { type: 'either', who: r.shuffle([mates[0], g.id]) }, room, mates[0]]);
   const list = r.shuffle(cand), later = []; let extra = lvl(run).extra + (choice === 'look' ? 1 : 0) + (run.prep === 'ash' ? 2 : 0) + (helping(run, 'watch').some(x => x.id !== g.id) ? 1 : 0);
   for (const f of list) { if (left.length === 1 && items.length > 1) { later.push(f); continue; } const x = f(), k = left.filter(y => hits(x[2], y, sus)).length; if (k === left.length || (k === 1 && left.length > 3 && items.length === 1)) { later.push(f); continue; } add(...x); use(x[2]); }
   for (const f of later) { if (left.length === 1) break; const x = f(); if (left.filter(y => hits(x[2], y, sus)).length < left.length) { add(...x); use(x[2]); } }
-  if (left.length > 1) { const p = { type: 'own', who: [g.id] }; add('own', small ? 'The strap of a bundle, caught on a nail. You saw it on ' + P[g.id].name + '\'s shoulder.' : 'Something small, dropped under the bed. It belongs to ' + P[g.id].name + ', and it was not there last evening.', p); use(p); }
+  if (left.length > 1) { const p = { type: 'own', who: [g.id] }; add('own', small ? 'The strap of a bundle, caught on a nail. You saw it on ' + P[g.id].call + '\'s shoulder.' : 'Something small, dropped under the bed. It belongs to ' + P[g.id].call + ', and it was not there last evening.', p); use(p); }
   for (const f of later) { if (extra <= 0) break; const x = f(); if (items.some(i => i.text === x[1])) continue; add(...x); extra--; }
   const inn = innocent(run, r); if (inn && r.chance(.6)) add(...inn);
   if (choice === 'look') ev.push(['tell', 'You saw a back, going around a corner. It left something behind.']);
@@ -826,11 +842,11 @@ function makeCase(run, g, victims, choice, ev) {
 }
 function innocent(run, r) { // odd things with a plain reason, and the reason is in the text
   const has = t => guests(run).find(g => !g.kind && P[g.id].tags.includes(t)), l = []; let g;
-  if (g = has('smoker')) l.push(['ash', 'Ash on the stairs, and a small pipe on the step. ' + P[g.id].name + ' could not sleep.', { type: 'none' }, 'sala']);
-  if (g = has('sews')) l.push(['pins', 'Three pins on the floor, beside a half-mended curtain. ' + P[g.id].name + ' has been busy.', { type: 'none' }, 'dining']);
+  if (g = has('smoker')) l.push(['ash', 'Ash on the stairs, and a small pipe on the step. ' + P[g.id].call + ' could not sleep.', { type: 'none' }, 'sala']);
+  if (g = has('sews')) l.push(['pins', 'Three pins on the floor, beside a half-mended curtain. ' + P[g.id].call + ' has been busy.', { type: 'none' }, 'dining']);
   if (g = has('birds')) l.push(['feather', 'Feathers on the landing, and one offended hen.', { type: 'none' }, 'hall']);
-  if (g = has('prays')) l.push(['wax', 'White candle wax before the saints. ' + P[g.id].name + ' was up early to pray.', { type: 'none' }, 'prayer']);
-  if (g = has('cook')) l.push(['spill', 'Vinegar all over the kitchen floor. ' + P[g.id].name + ' says the jar was cracked. It was.', { type: 'none' }, 'kitchen']);
+  if (g = has('prays')) l.push(['wax', 'White candle wax before the saints. ' + P[g.id].call + ' was up early to pray.', { type: 'none' }, 'prayer']);
+  if (g = has('cook')) l.push(['spill', 'Vinegar all over the kitchen floor. ' + P[g.id].call + ' says the jar was cracked. It was.', { type: 'none' }, 'kitchen']);
   l.push(['leak', 'A puddle in the attic. You look up. A drop hits your eye. Only the roof.', { type: 'none' }, 'attic'], ['mouse', 'Something has eaten the corner of the rice sack. The droppings say mouse.', { type: 'none' }, 'store']);
   return r.pick(l);
 }
@@ -838,14 +854,14 @@ const closeCases = (run, id) => { for (const c of run.cases) if (c.by === id) c.
 function morning(run, ev) {
   if (run.phase !== 'end' && guests(run).filter(g => g.hurt).length > 2) { ev.push(['tell', 'Three beds with bandages. People have stopped looking at you.']); setTrust(run, -1, ev); }
   run.phase = 'morning'; ev.push(['phase', 'morning', run.night]);
-  const r = dice(run, 'morning'), g = r.shuffle(guests(run)); for (const x of g.slice(0, 2)) ev.push(['say', x.id, x.hurt ? r.pick(pool.hurt) : LINES[x.id].m[(run.night + run.seed) % 2], 'morning']);
+  const r = dice(run, 'morning'), g = r.shuffle(guests(run)); for (const x of g.slice(0, 2)) ev.push(['say', x.id, x.hurt ? r.pick(pool.hurt) : run.gone === run.night ? r.pick(pool.bad) : LINES[x.id].m[(run.night + run.seed) % 2], 'morning']);
 }
 
 /* ---------- the last night ---------- */
 function startSiege(run, ev) {
   const r = dice(run, 'siege');
   for (const g of guests(run).filter(x => x.kind)) { // whatever is still inside opens the door for the rest
-    const v = r.shuffle(guests(run).filter(x => !isBad(x) && x.id !== g.id)).slice(0, 2); ev.push(['reveal', g.id, g.kind], ['tell', g.kind === 'tiyanak' ? 'The bundle climbs out of its cloth and lifts the bar from the front door.' : P[g.id].name + ' lifts the bar from the front door, and smiles at you with too much of the mouth.']);
+    const v = r.shuffle(guests(run).filter(x => !isBad(x) && x.id !== g.id)).slice(0, 2); ev.push(['reveal', g.id, g.kind], ['tell', g.kind === 'tiyanak' ? 'The bundle climbs out of its cloth and lifts the bar from the front door.' : P[g.id].call + ' lifts the bar from the front door, and smiles at you with too much of the mouth.']);
     for (const x of v) strikeLast(run, x, ev); if (!run.host) heartsDown(run, ev, lvl(run).betray); run.host = true; if (run.phase === 'end') return; if (isBad(g)) drop(run, g.id, 'lost'); else { g.kind = null; g.bundle = null; }
   }
   const kinds = r.shuffle(uniq(run.outside.concat(run.kinds))), n = lvl(run).waves + (run.host ? 2 : 0), spots = r.shuffle(ROOMS.filter(x => x.id !== 'prayer').map(x => x.id)); run.siege = { i: 0, n, waves: [], tired: [] };
@@ -964,7 +980,7 @@ function solveCase(run, all) {
   for (const c of vw.cases.slice().reverse()) {
     if (!c.open) continue; const ev = run.evidence.filter(e => e.case === c.id), known = ev.filter(e => e.found || all); if (known.length < ev.length) miss = true;
     let left = c.suspects.slice(); const steps = ['Night ' + c.night + '. It could be ' + left.length + ' of your guests.'], pages = known.filter(e => e.points.type === 'page').map(e => e.points.pages);
-    for (const e of known) { if (e.points.type === 'page' || e.points.type === 'none') continue; const k = left.filter(id => hits(e.points, id, c.rooms)); if (k.length < left.length) steps.push(e.text + ' That leaves ' + (k.length < 5 ? k.map(id => P[id].name).join(', ') : k.length) + '.'); left = k; }
+    for (const e of known) { if (e.points.type === 'page' || e.points.type === 'none') continue; const k = left.filter(id => hits(e.points, id, c.rooms)); if (k.length < left.length) steps.push(e.text + ' That leaves ' + (k.length < 5 ? k.map(id => P[id].call).join(', ') : k.length) + '.'); left = k; }
     if (left.length === 1 && run.guests[left[0]]) { const pg = pages[0] || [], bundle = pg.includes('tiyanak'); return { ok: true, verdict: bundle ? 'bundle' : 'creature', who: left[0], creature: pg[0] || null, steps, plan: [['accuse', bundle ? { who: left[0], bundle: true } : { who: left[0] }]] }; }
   }
   return { ok: !miss, verdict: miss ? 'unsure' : 'quiet', who: null, creature: null, steps: [miss ? 'There is still something to find.' : 'Nothing points at anyone in the house.'], plan: [] };
@@ -977,7 +993,7 @@ function solve(run, all) {
   return { ok: true, verdict: 'quiet', who: null, creature: null, steps: [], plan: [] };
 }
 function lesson(run) {
-  return run.misses.map(m => m.creature ? { ...m, text: P[m.person].name + (m.creature === 'tiyanak' ? ' carried in a Tiyanak. ' : ' was the ' + C[m.creature].name + '. ') + m.missed.map(s => SG[s].how).join(' ') } : m);
+  return run.misses.map(m => m.creature ? { ...m, text: P[m.person].call + (m.creature === 'tiyanak' ? ' carried in a Tiyanak. ' : ' was the ' + C[m.creature].name + '. ') + m.missed.map(s => SG[s].how).join(' ') } : m);
 }
 function speak(run, person, kind) {
   const l = LINES[person], r = dice(run, 'speak', person, kind); if (kind === 'plead') return r.pick(['Please. It is behind me. Please.', 'I will say anything you want. Only open.', 'Look at me. Look properly. You know me.', 'My hands have stopped hurting. That is bad, no?']);
@@ -994,5 +1010,5 @@ function answerOmen(run) { const o = view(run).omen; if (!o) return null; const 
 const ALL = [PEOPLE, SIGNS, TOOLS, ROOMS, PREPS, CREATURES, WARDS, NIGHTS, BUNDLES, ROADS, QUESTIONS, UNLOCKS], find = id => { for (const l of ALL) { const x = l.find(y => y.id === id); if (x) return x; } return null; };
 
 for (const p of PEOPLE) p.lines = LINES[p.id];
-root.Town = { LOOKS, TRAITS, PEOPLE, TAGS, CREATURES, SIGNS, TOOLS, ROOMS, BUNDLES, LINES, HOMES, ROADS, QUESTIONS, ABILITIES, PREPS, NIGHTS, WARDS, TWISTS, HEIRLOOMS, ENDINGS, LEVELS, UNLOCKS, RULES, newRun, view, visitor, act, can, solve, answerOmen, lesson, score, unlock, dailySeed, rng, find, speak, isLie, fits };
+root.Town = { LOOKS, TRAITS, PEOPLE, TAGS, CREATURES, SIGNS, TOOLS, ROOMS, BUNDLES, LINES, HOMES, ROADS, QUESTIONS, ABILITIES, PREPS, NIGHTS, WARDS, TWISTS, HEIRLOOMS, ENDINGS, LEVELS, UNLOCKS, RULES, NOTE, newRun, view, visitor, act, can, solve, answerOmen, lesson, score, unlock, dailySeed, rng, find, speak, isLie, fits };
 })(typeof window === 'undefined' ? globalThis : window);

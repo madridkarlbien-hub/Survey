@@ -91,11 +91,11 @@ Ideas for later: fighters are small on landscape phones, the "Hold anything" hin
 
 ## The Monster Next Door 2 (`barrio/`), started Dec 25: studio treatment
 Contract: `barrio/TEAM.md`. Version 1 stays in `aswang/` and stays live until this one is tested. A stormy Philippine town: study visitors by lamp, choose who stays, place guests in rooms, read the evidence in the morning, accuse at dusk. Look: a living engraving in black, bone and red.
-- [ ] logic.js: 24 people, 8 creatures, solvable cases, balance by bots
+- [x] logic.js: 24 people, 8 creatures, solvable cases, balance by bots
 - [ ] people.js: 3D townsfolk and creatures
-- [ ] stage.js: engraving shader, door, house, weather
+- [x] stage.js: engraving shader, door, house, weather
 - [ ] ui.js, icons.js, style.css, index.html
-- [ ] audio.js
+- [x] audio.js
 - [ ] game.js, input.js
 - [ ] Integrate, QA at laptop and phone size, fix
 - [ ] Update the artifact at the same link (slug eb1845f8-4d71-403a-9697-d4c7f5fdfe1d)

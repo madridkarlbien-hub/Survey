@@ -12,7 +12,7 @@ for (const r of T.ROOMS) for (const n of r.near) ok(R[n].near.includes(r.id), 'n
 
 /* players. miss: chance not to see a faint mark (a clear one is missed far less often). They only read the view. */
 const KIND = { // ask: checks an odd mark with a question. test: uses a tool on it. lie: notices that an answer is wrong. rooms: how well they place. clue: chance to pick up and use a clue. ward: knows the last night
-  random: { rnd: 1 }, careless: { miss: .5, lie: .5, ask: .5, test: .35, rooms: .2, clue: .55, ward: .75, guess: .3 }, decent: { miss: .28, lie: .75, ask: .85, test: .7, rooms: .65, clue: .85, ward: .8, guess: .1 }, sharp: { miss: .17, lie: .95, ask: 1, test: 1, rooms: 1, clue: 1, ward: .9, guess: 0 },
+  random: { rnd: 1 }, careless: { miss: .5, lie: .5, ask: .5, test: .35, rooms: .2, clue: .55, ward: .75, guess: .3 }, decent: { miss: .31, lie: .75, ask: .85, test: .7, rooms: .65, clue: .85, ward: .8, guess: .1 }, sharp: { miss: .17, lie: .95, ask: 1, test: 1, rooms: 1, clue: 1, ward: .9, guess: 0 },
 };
 const BADR = ['none', 'sneeze', 'sting'];
 function door(run, b, r, st) {
@@ -75,6 +75,8 @@ for (let seed = 1; seed <= 170; seed++) for (const level of ['gentle', 'normal',
       const v = run.queue[run.qi], s = T.solve(run), truth = v.kind === 'tiyanak' ? 'bundle' : v.kind ? 'creature' : 'person'; cases++; plans[v.kind ? 'creature ' + v.plan : 'person ' + v.plan] = (plans[v.kind ? 'creature ' + v.plan : 'person ' + v.plan] || 0) + 1; if (v.kind) kinds[v.kind] = (kinds[v.kind] || 0) + 1;
       ok(s.ok && s.verdict === truth, 'door', seed, level, run.night, v.plan, v.kind, s.verdict, v.signs.join()); if (v.kind && s.creature && s.verdict !== 'person' && !T.SIGNS.find(x => x.id === (v.signs[0])).pages.includes(v.kind)) fail('page');
       for (const [n, d] of s.plan) T.act(run, n, d);
+      const blank = JSON.parse(JSON.stringify(run)); blank.queue.forEach(q => { q.kind = null; q.lies = {}; q.about = {}; q.plan = ''; }); Object.values(blank.guests).forEach(x => { x.kind = null; }); const again = T.solve(blank); // the same proof with every secret erased
+      ok(again.verdict === s.verdict && !again.plan.length, 'proof needs a secret', seed, s.verdict, again.verdict);
       const wrong = r.chance(.25); // let some in on purpose, to test the crimes
       T.act(run, truth === 'person' || wrong ? 'admit' : truth === 'bundle' ? 'bundle' : 'refuse');
     } else if (run.phase === 'dusk') {
@@ -85,6 +87,9 @@ for (let seed = 1; seed <= 170; seed++) for (const level of ['gentle', 'normal',
     else if (run.phase === 'morning') {
       for (const c of run.cases.filter(c => c.night === run.night)) { crimes++; let left = Object.keys(c.suspects); const ev = run.evidence.filter(e => e.case === c.id); clues += ev.length; own += ev.some(e => e.points.type === 'own'); ok(left.includes(c.by), 'case', seed); ok(ev.some(e => e.points.type === 'page' && e.points.pages.includes(c.kind)), 'casepage', seed); }
       for (const e of run.evidence) if (!e.found) T.act(run, 'find', { id: e.id });
+      const vw = T.view(run); for (const c of vw.cases.filter(c => c.night === run.night)) { // a second solver, written here, that sees only the view
+        const left = c.suspects.filter(id => vw.evidence.filter(e => e.case === c.id).every(({ points: p }) => p.type === 'trait' ? (p.key === 'bundle' ? c.rooms[id].bundle : P[id].look[p.key] === p.value) : p.type === 'rooms' ? p.rooms.includes(c.rooms[id].room) : p.type === 'clear' ? !p.who.includes(id) : p.type === 'either' || p.type === 'own' ? p.who.includes(id) : true));
+        ok(left.length === 1 && left[0] === run.cases.find(x => x.id === c.id).by, 'case not unique', seed, left.join()); }
       const s = T.solve(run), open = run.cases.filter(c => c.open && run.guests[c.by]); ok(!open.length || s.ok && s.who, 'unsolved', seed, level, run.night); T.act(run, 'rest');
     }
     if (g % 9 === 0) { const v = JSON.stringify(T.view(run)); ok(!/"kind":"(aswang|manananggal|tiyanak|tikbalang|kapre|whitelady|nuno|mangkukulam)"/.test(v) && !v.includes('foundling'), 'leak', seed); }
