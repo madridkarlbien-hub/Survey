@@ -299,3 +299,4 @@ html[data-input=touch] .lines .full .liebtn{position:relative}html[data-input=to
 @media(min-width:641px) and (max-width:800px) and (max-height:480px){.scr.door:has(.bund):not(:has(.asks.open))~.ly-say{bottom:112px}.door:has(.bund) .held{bottom:168px}}
 .choice .btn{white-space:normal!important;max-width:100%;text-align:center!important;padding-top:4px!important;padding-bottom:4px!important}
 @media(max-width:640px){.slip{min-height:var(--foot,170px)}}
+@media(max-height:480px){.ghint{font-size:1rem;line-height:1.2;min-height:0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
