@@ -1,10 +1,11 @@
 /* The Monster Next Door 2: the look of the interface: printed cards, ruled paper, ink and one red. Author: Karl Bien Madrid
    The three typefaces (IM Fell Double Pica, Old Standard, La Belle Aurore: SIL Open Font License) are embedded on the last lines of this file. */
-:root{--ink:#0b0a09;--bone:#e9e0cb;--dim:#ada38d;--paper:#ddd2b5;--paper2:#d0c4a4;--print:#1b160f;--fade:#574c39;--red:#a51d15;--redl:#e0564a;
+/* paper and ink are a hair short of solid: Chromium stops drawing the canvas behind a scrolling box that it takes for opaque */
+:root{--ink:#0b0a09fe;--bone:#e9e0cb;--dim:#ada38d;--paper:#ddd2b5fe;--paper2:#d0c4a4;--print:#1b160f;--fade:#574c39;--red:#a51d15;--redl:#e0564a;
   --fell:"Fell","IM Fell Double Pica","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--old:"OldStd","Old Standard TT","Century Schoolbook",Georgia,"Times New Roman",serif;--hand:"Hand","La Belle Aurore","Segoe Script","Bradley Hand","Snell Roundhand",cursive;
   --top:max(14px,env(safe-area-inset-top));--bot:max(16px,env(safe-area-inset-bottom));--lef:max(22px,env(safe-area-inset-left));--rig:max(22px,env(safe-area-inset-right));--line:1.75rem;color-scheme:dark}
 html{font-size:16px;-webkit-text-size-adjust:100%}html.large{font-size:19px}@media(min-width:1100px) and (min-height:700px){html{font-size:17.5px}html.large{font-size:20.5px}}
-html,body{margin:0;height:100%;background:var(--ink);color:var(--bone);overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:#0b0a09;color:var(--bone);overflow:hidden;overscroll-behavior:none}
 body{font:1.0625rem/1.35 var(--old);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv,#over{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}#over{pointer-events:none}
 #ui{position:fixed;inset:0;pointer-events:none}#ui *,#ui *::before{box-sizing:border-box}
@@ -156,7 +157,7 @@ kbd{font:.875rem/1 var(--old);opacity:.62;min-width:1em;display:inline-block}htm
 .ghint{font:1.25rem/1.3 var(--hand);min-height:1.7rem}
 
 /* accuse */
-.court{position:absolute;inset:0;background:#0b0a09;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(12px,3vh,28px);padding:calc(var(--top) + 6px) 20px var(--bot);overflow:auto;pointer-events:auto;text-align:center}.court h2{font:2.5rem/1 var(--fell)}.court h3{font:italic 1.3rem/1 var(--fell);color:var(--dim)}
+.court{position:absolute;inset:0;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(12px,3vh,28px);padding:calc(var(--top) + 6px) 20px var(--bot);overflow:auto;pointer-events:auto;text-align:center}.court h2{font:2.5rem/1 var(--fell)}.court h3{font:italic 1.3rem/1 var(--fell);color:var(--dim)}
 .sus{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px}.sus button{display:grid;justify-items:center;gap:.6rem;padding:8px;font:1.2rem/1.1 var(--fell);--s:88px;text-align:center}.sus .por{transition:transform .2s;filter:grayscale(1) brightness(.75)}.sus button:hover .por,.sus button[aria-pressed=true] .por{filter:none}.sus button[aria-pressed=true] .por{--rim:var(--redl);transform:scale(1.06)}
 .kinds{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}.kinds button{display:grid;justify-items:center;gap:4px;min-width:104px;min-height:84px;padding:6px 6px;font:1.0625rem/1.1 var(--fell);color:var(--dim);text-align:center}.kinds .ico{width:50px;height:50px}.kinds button:hover{color:var(--bone)}.kinds button[aria-pressed=true]{color:var(--print);background:var(--bone)}
 .press{display:flex;align-items:center;gap:26px;min-height:112px}.hold{width:104px;height:104px;position:relative;touch-action:none!important}.hold .seal{width:100%;height:100%;display:block}.hold .ring{position:absolute;inset:-10px;transform:rotate(-90deg)}.hold .ring circle{fill:none;stroke:var(--bone);stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1}.hold.down .ring circle{stroke-dashoffset:0;transition:stroke-dashoffset .8s linear}.hold.down .seal{transform:scale(.94);transition:transform .8s}.hold:disabled{opacity:.35}.press p{font:italic 1.2rem/1.25 var(--fell);max-width:11em;text-align:left}
@@ -184,7 +185,7 @@ kbd{font:.875rem/1 var(--old);opacity:.62;min-width:1em;display:inline-block}htm
   .say{font-size:1.4rem}.teach{top:calc(var(--head,80px) + 4px);width:max-content;max-width:calc(100vw - 28px)}.note{top:calc(var(--top) + 108px)}
   .plan{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;inset:calc(max(var(--top) + 52px,var(--head,0px) + 4px)) 8px calc(var(--bot) + 62px)}.wait{padding:8px 10px}.wait h3{margin-bottom:.2rem!important}.wait .guests{flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:3px}.wait .tok{flex:none;flex-direction:column;width:84px;gap:5px;text-align:center!important;padding:5px 2px!important}.wait .tok span span{display:none}.house{padding:8px;overflow:auto}.rm{padding:5px 6px}.rm>.nm{font-size:1.0625rem;min-height:24px;gap:.3rem}.rm>.nm .ico{width:20px;height:20px}.rm .why{display:none}.rm .tok{padding:3px!important;--s:34px}.rm .tok>span:last-child{display:none}
   .found{top:auto;right:14px;left:14px;width:auto;bottom:var(--foot,190px);max-height:34%}.rt{min-width:74px;padding:4px 12px!important;flex:none}.morning .do,.morning .do .btn{flex:1}
-  .bookbg{padding:calc(var(--top) + 38px) 0 0}.nb,.nb.one{grid-template-columns:minmax(0,1fr);height:100%}.nb .page{padding:12px 14px 24px}.nb .fold,.page+.page::before,.nb:not(.one)>.page:first-of-type::after{display:none}.nb.detail>.page:first-of-type{display:none}.nb:not(.detail):not(.one)>.page+.page{display:none}.tabs{left:4px;right:0;gap:2px}.tab{padding:0 .5rem!important;font-size:1rem!important}
+  .bookbg{padding:calc(var(--top) + 38px) 0 0}.nb,.nb.one{grid-template-columns:minmax(0,1fr);height:100%}.nb .page{padding:12px 14px 24px}.nb .fold,.page+.page::before,.nb:not(.one)>.page:first-of-type::after{display:none}.nb.detail>.tabs+.page{display:none}.nb:not(.detail):not(.one)>.page+.page{display:none}.tabs{left:4px;right:0;gap:2px}.tab{padding:0 .5rem!important;font-size:1rem!important}
   .cgrid{grid-template-columns:minmax(0,1fr)}.dossier .por{--s:80px}.dossier h3{font-size:1.6rem}.prayer>.ico{width:104px;height:104px}
   .dg th:first-child{min-width:80px;width:80px;max-width:80px}.dg .r{flex-direction:column;gap:4px;text-align:center!important;padding:5px 2px!important}.dg .r b{font-size:.9375rem}.dg .r span span{display:none}.dg .r .por{--s:34px}.dg .c{min-width:58px;font-size:.9375rem!important}.gbar{gap:0;flex-wrap:nowrap}.brush{padding:0 .3rem 0 0!important;font-size:1rem!important;gap:.1rem;white-space:nowrap}
   .court h2{font-size:1.9rem}.sus{gap:4px 8px}.sus button{--s:58px;font-size:1.0625rem;padding:6px;width:82px}.kinds{display:grid;grid-template-columns:repeat(4,1fr);width:100%}.kinds button{min-width:0;font-size:.9375rem;padding:5px 0;min-height:72px}.kinds .ico{width:38px;height:38px}.press{gap:16px;min-height:96px}.hold{width:84px;height:84px}
@@ -239,7 +240,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!impo
 .omen b,.omen>.ico:last-child{display:none}.omen b{font-weight:400}
 @media(min-width:641px) and (min-height:481px){.omen{cursor:default!important}}
 /* small screens: what was seen is one line, and opens above itself */
-@media(max-width:640px),(max-height:480px){.preps>.omen{position:relative;min-height:44px;padding:2px 8px;gap:.5rem;font-size:1.0625rem;line-height:1.1;margin:0 0 4px;width:100%}.preps>.omen+p{display:none}.omen>.ico{width:26px;height:26px}.omen b{display:block;flex:1}.omen>.ico:last-child{display:block;width:20px;height:20px;color:var(--bone);transform:rotate(-90deg)}.omen.open>.ico:last-child{transform:rotate(90deg)}.omen>span{display:none}.omen.open>span{display:block;position:absolute;left:-3px;right:0;bottom:100%;background:var(--ink);border-left:3px solid var(--redl);padding:10px 12px;font-size:1.125rem;line-height:1.25;z-index:3}}
+@media(max-width:640px),(max-height:480px){.preps>.omen{position:relative;min-height:44px;padding:2px 8px;gap:.5rem;font-size:1.0625rem;line-height:1.1;margin:0 0 4px;width:100%}.preps>.omen~.one{display:none}.omen>.ico{width:26px;height:26px}.omen b{display:block;flex:1}.omen>.ico:last-child{display:block;width:20px;height:20px;color:var(--bone);transform:rotate(-90deg)}.omen.open>.ico:last-child{transform:rotate(90deg)}.omen>span{display:none}.omen.open>span{display:block;position:absolute;left:-3px;right:0;bottom:100%;background:var(--ink);border-left:3px solid var(--redl);padding:10px 12px;font-size:1.125rem;line-height:1.25;z-index:3}}
 /* nobody at the door: everything keeps its place and sleeps */
 .resting .btn,.resting .ask,.resting .tool{opacity:1!important}.resting .ask,.resting .tool,.resting .oil{color:#5d574b!important}.resting .btn{color:#6f685a!important}.resting .tool small,.resting kbd{color:#5d574b!important}
 /* phones: the list of marks is a low sheet, the face stays in sight */
@@ -250,3 +251,51 @@ html.calm *,html.calm *::before,html.calm *::after{animation-duration:.01ms!impo
 /* the stamp falls above the last words, never on them */
 .hit{align-content:start!important;align-items:start!important;padding-top:24vh}
 @media(max-height:480px){.hit{padding-top:16vh}.stampmark{width:min(300px,40vw)}}
+
+/* ---- after the phone test ---- */
+.askb,.why{display:none!important}.askb small{font:1rem/1 var(--old)}
+.held{position:absolute;left:-8px;bottom:calc(100% + 8px);max-width:380px;background:var(--ink);padding:4px 12px 6px!important;font-size:1rem;line-height:1.25;border-left:2px solid var(--bone);pointer-events:none}.held b{font:400 1.2rem/1.2 var(--fell);display:block}.held span{color:var(--dim)}.tool.on:not(.look) .tip{visibility:hidden!important}
+.edge{display:flex;align-items:center;gap:4px;background:var(--ink);padding:4px 10px!important;min-height:44px;transform:translateY(-50%);pointer-events:none;color:var(--bone)}.edge[hidden]{display:none}.edge b{font:400 1.5rem/1 var(--fell)}.edge.left{flex-direction:row}.edge.left .ico{transform:scaleX(-1)}.edge.right{flex-direction:row-reverse}
+.tok .pre,.guest .pre{text-decoration:none}
+@media(min-width:760px) and (min-height:481px){.shelf.wide{grid-template-columns:auto repeat(6,50px)}}
+html[data-input=touch] .link{display:inline-flex;align-items:center;min-height:44px}html[data-input=touch] .facts dd:has(.link){line-height:1.2}html[data-input=touch] .facts dt:has(+dd .link){padding-top:11px}
+html[data-input=touch] .lines .full .liebtn{position:relative}html[data-input=touch] .lines .full .liebtn::after{content:"";position:absolute;inset:-9px -6px}
+/* touch: a finger along the waiting guests scrolls them, across takes one */
+.wait .tok{touch-action:pan-y!important}
+/* between a phone and a laptop: speech above the foot, coaching under the title */
+@media(min-width:641px) and (max-width:1150px) and (min-height:481px){.scr.door~.ly-say{bottom:calc(var(--sayb,250px) + 12px);width:min(640px,calc(100vw - 40px))}.teach{left:calc(var(--lef) - 10px);top:calc(var(--head,90px) + 8px);transform:none;max-width:440px;animation-name:rise}}
+@media(min-width:641px) and (max-width:1000px) and (min-height:481px){.plan{grid-template-columns:190px 1fr;gap:12px}.house::before,.house::after{display:none}.house{grid-template-areas:"at at at at at at" "sa sa di di ki ki" "ea ea we we pr pr" "ha ha ha st st st";grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1.5fr 1.1fr 1.1fr}.rm .tok{gap:.45rem}.rm>.nm .ico{display:none}}
+@media(max-width:800px) and (max-height:480px){.scr.door~.ly-say{bottom:calc(var(--sayb,170px) + 6px);width:calc(100vw - 40px)}}
+/* small screens: a guest in a room has a face and, under it, a name */
+@media(max-width:640px),(max-height:480px){.rm .tok{flex-direction:column;gap:3px;min-width:46px;max-width:64px;padding:3px 2px!important;--s:30px}.rm .tok>span:last-child{display:block!important}.rm .tok b{font-size:.9375rem;line-height:1;text-align:center;overflow-wrap:anywhere}.rm .tok>span>span,.rm .tok .pre{display:none}.rm .in{gap:0 2px}
+  .preps .prep{min-height:46px!important;grid-template-columns:28px 1fr!important;gap:0 .5rem!important}.preps .prep .ico{width:28px;height:28px;grid-row:1}.preps .prep b{align-self:center;font-size:1.125rem}.preps .prep span{display:none}.prep.open{border-image-source:var(--c-white)!important}
+  .preps{position:relative}.why{display:block!important;position:absolute;left:0;right:0;bottom:100%;width:auto!important;font:1.0625rem/1.25 var(--old)!important;background:var(--ink);border-left:3px solid var(--bone);padding:8px 12px!important;margin:0!important;z-index:3}.why i{display:block;font-size:1.0625rem;color:var(--dim);margin-top:2px}}
+@media(max-width:640px){
+  .wait .tok{touch-action:pan-x!important;--s:40px;width:76px}.wait .guests{overscroll-behavior-x:contain}
+  .house{grid-template-rows:minmax(min-content,1fr) minmax(min-content,1.5fr) minmax(min-content,1.1fr) minmax(min-content,1.1fr);overscroll-behavior:contain}.rm{min-height:66px}.rooms .plan{bottom:calc(var(--bot) + 64px)}.rooms .where p{font-size:.9375rem;line-height:1.2}.rm .tok{padding:2px 2px 1px!important}.wait{padding:6px 10px}.wait .tok{min-height:0}.rm .guard{position:static;margin-top:auto}
+  .scr.door~.ly-say{bottom:calc(var(--sayb,170px) + 8px)}
+  .askb{display:inline-flex!important}.asks,.asks.four{display:none}.asks.open{display:grid!important;grid-template-columns:1fr;gap:0;position:absolute;left:0;right:0;bottom:100%;background:var(--ink);padding:6px var(--rig) 2px var(--lef)!important;border-top:1px solid var(--dim)}.asks.open .ask{font-size:1.3rem!important;min-height:46px;padding:.2rem 0!important}
+  .door .do{gap:6px}.door .do .btn{padding:0 .15rem!important;flex:1 1 auto;gap:.35em}.door .do .bund{flex-basis:100%!important}
+  .shelf,.shelf.wide{display:grid!important;grid-template-columns:34px repeat(6,minmax(44px,1fr));overflow:visible;margin:0 0 6px;padding:4px 0 0}.shelf .oil{grid-row:1/3;grid-column:1;order:0;align-self:center;margin:0}.shelf .tool{width:auto;height:48px;padding-bottom:16px!important}.shelf .tool small{font-size:.875rem}.shelf .tool.on::before{inset:-3px 1px 16px}.shelf .tool .ico{width:28px;height:28px}.shelf .pen{order:0}
+  .held{left:0;right:0;max-width:none;bottom:100%;border:0;border-top:1px solid var(--dim);padding:6px var(--rig) 4px var(--lef)!important}.held b{display:inline}.asks.open~.held,.held:has(~.side>.asks.open){display:none}
+}
+@media(max-height:480px){.held{max-width:300px;bottom:calc(100% + 4px)}.shelf.wide{grid-template-columns:repeat(4,46px)}.preps .prep b{font-size:1.0625rem}.preps>.one{font-size:1rem}}
+/* small screens: what a room is good for shows over the waiting row for a moment */
+@media(max-width:640px),(max-height:480px){.rooms .hintline{display:none!important}.rooms .hintline.up{display:block!important;position:fixed;z-index:5;left:8px;right:8px;width:auto;max-width:none;top:calc(var(--head,80px) + 4px);background:var(--ink);padding:10px 12px;font-size:1rem;min-height:0;pointer-events:none;border-left:3px solid var(--bone)}}
+@media(max-height:480px){.rooms .hintline.up{left:var(--lef);right:auto;width:300px;top:auto;bottom:8px}}
+/* large text on phones is really large */
+@media(max-width:640px),(max-height:480px){html.large{font-size:20px}}
+@media(max-width:640px){.large .where h2{font-size:1.25rem}.large .where p{font-size:.9rem}.large .tab{padding:0 .3rem!important;font-size:.9rem!important}.large .brush{font-size:.8rem!important}.large .do .btn{font-size:1.05rem!important}.large .askb small{font-size:.85rem}.large .shelf .tool small{font-size:.75rem}.large .rm .tok b{font-size:.8rem}.large .rm>.nm{font-size:.9rem!important}.large .preps .prep b{font-size:1.0625rem}.large .preps>.one,.large .omen b{font-size:1rem}.large .seg button{font-size:.9rem}.large .sealbtn{font-size:1.05rem!important}}
+@media(max-width:640px),(max-height:480px){.rm .tok{min-width:44px;max-width:58px;padding:2px 0 1px!important}.rm .tok b{font-size:.875rem}.rm .in{gap:0}}
+@media(max-width:640px){.large .rm .tok b{font-size:.75rem}}
+@media(max-height:480px){.held{bottom:100%;border-left:0;left:0}.held span{display:none}.house{grid-template-rows:repeat(4,minmax(min-content,1fr))}.rm{padding:2px 6px;gap:1px}.rm .tok{--s:26px}.rm .in{flex-wrap:nowrap}.r-sala .in{flex-wrap:wrap}.large .rm>.nm{font-size:.85rem}.large .rm .tok b{font-size:.75rem}.large .shelf .tool small{font-size:.75rem}.large .ask{font-size:1rem!important}}
+@media(min-width:641px) and (max-width:900px) and (min-height:481px){.dusk .foot{flex-wrap:wrap;gap:12px}.dusk .preps{flex:1 1 100%}.dusk .do{margin-left:auto}}
+@media(min-width:641px) and (max-width:1150px) and (min-height:481px){.teaching .marks{top:calc(var(--head,96px) + 72px)}}
+/* tablets and small phones on their side fold the questions too, so speech can stay low */
+@media(min-width:641px) and (max-width:1150px) and (min-height:481px),(min-width:641px) and (max-width:800px) and (max-height:480px){.askb{display:inline-flex!important}.door .side{position:relative}.asks,.asks.four{display:none}.asks.open{display:flex!important;position:absolute;right:0;bottom:calc(100% + 6px);width:330px;max-width:100%;background:var(--ink)}.door .do .btn{padding:0 .2rem!important;flex:1 1 auto;gap:.35em}}
+@media(max-height:480px){.held{left:200px;bottom:118px}}
+@media(min-width:641px) and (max-width:800px) and (max-height:480px){.door .side{width:330px}.door .do .btn{font-size:1.1rem!important}.scr.door~.ly-say{left:calc(50% + 100px);bottom:62px;width:calc(100vw - 240px)}.scr.door:has(.asks.open)~.ly-say{left:50%;bottom:calc(var(--sayb,170px) + 6px)}.rooms .where{display:none}.r-prayer>.nm small{display:none}.asks.open{max-height:none}}
+@media(min-width:641px) and (max-width:1150px){.door .do kbd{display:none}}
+@media(min-width:641px) and (max-width:800px) and (max-height:480px){.scr.door:has(.bund):not(:has(.asks.open))~.ly-say{bottom:112px}.door:has(.bund) .held{bottom:168px}}
+.choice .btn{white-space:normal!important;max-width:100%;text-align:center!important;padding-top:4px!important;padding-bottom:4px!important}
+@media(max-width:640px){.slip{min-height:var(--foot,170px)}}

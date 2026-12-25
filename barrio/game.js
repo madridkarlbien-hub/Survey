@@ -66,7 +66,7 @@ const DATA = { // what every screen is given
   door: () => ({ ...extras(), view: vis ? V : { ...V, visitor: null }, held: hold }), morning: () => ({ ...extras(), room }), end: () => ({ ...extras(), run, lesson: Town.lesson(run), score: Town.score(run), fresh }), unlocks: () => ({ have: book.open }), settings: () => ({ opts, inRun: !!run && mode !== 'title' && sub && !['title', 'level', 'unlocks'].includes(sub) }), how: () => ({}),
 };
 function draw() { call('UI', 'screen', mode, (DATA[mode] || extras)()); fitT = 0; if (window.UI && UI.open) call('UI', 'book', true, extras()); }
-function go(m) { if (m !== mode) { clock = 0; if (m !== 'door') teach(null); } mode = m; tune(); if (run) weather(); draw(); In.play(m === 'door' ? 'lamp' : ['dusk', 'rooms', 'morning', 'title', 'night', 'last', 'level', 'end'].includes(m) ? 'point' : 'off'); }
+function go(m) { if (m !== 'door') stepBack(); if (m !== mode) { clock = 0; if (m !== 'door') teach(null); } mode = m; tune(); if (run) weather(); draw(); In.play(m === 'door' ? 'lamp' : ['dusk', 'rooms', 'morning', 'title', 'night', 'last', 'level', 'end'].includes(m) ? 'point' : 'off'); }
 function tune() { const m = sub || mode; if (m === 'boot') return; call('Sound', 'scene', m === 'level' || m === 'unlocks' || m === 'how' ? 'title' : m, { view: V || undefined, night: V ? V.night : undefined, room: room || undefined, ending: run && run.ending || undefined, k: V && V.siege ? V.siege.i / Math.max(1, V.siege.n) : undefined }); }
 
 /* ================= the show: events one by one ================= */
@@ -113,13 +113,15 @@ const SHOW = {
   found(e) { share(e); refresh(); draw(); wait(.3); }, // the note with what it says is on the page: nobody reads it out
 };
 SHOW.lost = SHOW.astray = SHOW.hurt;
+/* ---- a closer look at whoever is at the door. Any new visitor, decision or reveal steps back ---- */
+const canClose = () => mode === 'door' && !sub && !!vis && !exhibit && !waitCard && !busy() && typeof window.Stage?.close === 'function', isClose = () => call('Stage', 'isClose') === true, stepBack = () => { if (isClose()) call('Stage', 'close', false); };
 const vis2 = v => { vis = v; lowerAt = 0; hold = null; if (mode === 'door' && !rush) draw(); }, refreshLight = () => { if (!V || !run || sub || !(mode === 'dusk' || mode === 'door' && !busy())) return; refresh(); if (vis && V.visitor) vis = V.visitor; draw(); };
 const endData = () => ({ ending: run.ending, good: Town.score(run).won, people: V.guests.map(g => g.id) });
 const firstRoom = () => { const e = V.evidence.find(e => e.night === V.night && !e.found && e.room) || V.evidence.find(e => !e.found && e.room), c = V.cases[V.cases.length - 1], h = c && c.night === V.night && c.victims[0]; return e ? e.room : h && V.guests.find(g => g.id === h.id)?.room || 'sala'; };
 /* Two hard shocks in a run at most: the first disguise that falls, and one blow later on (a ward that breaks, or the last of your nerve). The rest swell softly. */
 let softNow = null; const soften = b => { if (b === softNow) return; softNow = b; call('Stage', 'soft', b); call('Sound', 'soft', b); }, calmly = () => opts.calm || calmQ.matches;
 function dose(e) { const k = e[0] === 'reveal' ? 1 : e[0] === 'broke' || e[0] === 'you' && e[1] <= 0 ? 2 : 0; if (!['reveal', 'broke', 'you', 'hurt', 'lost', 'astray'].includes(e[0])) { if (e[0][0] !== '_') soften(calmly()); return; } const hard = k && !(shocks & k) && !calmly() && !rush; if (hard) { shocks |= k; keep(); } soften(!hard); }
-function exec(e) { dose(e); log.push(e); if (log.length > 400) log.shift(); heavy = HEAVY.has(e[0]); const f = has(SHOW, e[0]) ? SHOW[e[0]] : null; try { if (f) f(e); else share(e); } catch (x) { complain('event ' + e[0], x); } }
+function exec(e) { dose(e); if (HEAVY.has(e[0])) stepBack(); log.push(e); if (log.length > 400) log.shift(); heavy = HEAVY.has(e[0]); const f = has(SHOW, e[0]) ? SHOW[e[0]] : null; try { if (f) f(e); else share(e); } catch (x) { complain('event ' + e[0], x); } }
 const waiting = () => waitT > 0 || !!waitCard || waitSay > 0 || waitBusy > 0;
 function advance(dt) { // once a frame
   const k = dt * turbo; if (waitT > 0) waitT -= k; if (waitSay > 0) { waitSay -= k; if (turbo > 4 || !call('UI', 'saying')) waitSay = 0; } if (waitBusy > 0) { waitBusy -= k; if (!call('Stage', 'busy')) waitBusy = 0; } if (turbo > 4) waitBusy = 0;
@@ -129,7 +131,7 @@ function advance(dt) { // once a frame
 function flush() { // the player goes on: what is left of a light show happens at once
   if (Q.length || waiting()) { rush = true; let n = 0; while (Q.length && n++ < 200) exec(Q.shift()); rush = false; waitT = waitSay = waitBusy = 0; waitCard = false; heavy = false; } if (call('UI', 'saying')) call('UI', 'say', null, null); call('Sound', 'voice', null);
 }
-function clearShow() { Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
+function clearShow() { stepBack(); Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
 
 /* Building a person takes a moment. It happens in the silence, behind the shut door, so the knock itself never stumbles. */
 const warm = v => { if (v && turbo <= 4) call('People', 'warm', v.person, { signs: v.signs || [], prop: v.prop, bundle: v.bundle }); };
@@ -140,7 +142,7 @@ const LATE = new Set(['admit', 'refuse', 'bundle', 'door', 'sleep', 'choose', 'w
 function order(name, data) { // a Town.act. Returns true when it was accepted
   if (!run) return false; if (busy()) { if (['ask', 'tool', 'mark'].includes(name) && vis && vis.index === run.qi) pend = { name, data, token: token() }; else if (mode !== 'door') call('UI', 'hurry'); return false; } if (!Town.can(run, name, data)) { const e = Town.act(copy(run), name, data)[0] || []; if (e[0] === 'no') { share(e); } return false; }
   flush(); if (run.phase === 'door' && oilT > 0) spill(); let ev; try { ev = Town.act(run, name, data); } catch (x) { complain('Town.act ' + name, x); return false; } keep(); if (bot) log.push(['>', name, data]);
-  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(1.2 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28)); lesson('answer'); }
+  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; stepBack(); const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(1.2 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28)); answered(); }
   if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(run.night === 1 ? 2.6 : 2)); }
   if (!LATE.has(name)) { refresh(); if (vis && V.visitor) vis = V.visitor; } if (name !== 'mark') Q.push(...ev); else sfx('pen'); if (!LATE.has(name) && name !== 'find') draw(); if (LATE.has(name)) heavy = stale = true; if (name === 'accuse') { const e = ev.find(e => e[0] === 'reveal'); if (e) warm({ person: e[1] }); } advance(0); return true;
 }
@@ -181,6 +183,7 @@ const ACT = {
   prep(d) { if (run && run.phase === 'dusk' && !sub) order('prep', d); }, accuse(d) { if (run && run.phase === 'dusk' && !sub) order('accuse', d); }, door() { if (IN('dusk')) order('door', {}); }, peek(d) { peeked = d && d.who || null; const s = peeked && call('Stage', 'spots'), p = s && s.people && s.people[peeked]; if (p && In.mode === 'touch') In.at(p[0], p[1] + 10); },
   hold(d) { if (!IN('door')) return; const id = d && d.id; if (!id || id === hold) return setHold(null); if (!TOOL(id)) return; if (!uses(id)) { sfx('deny'); return note('None left.', 'bad'); } setHold(id); }, tool(d) { if (!IN('door')) return; const id = d && d.id || hold; if (TOOL(id)) use(id, null, null); },
   ask(d) { if (!IN('door') || !obj(d)) return; if (order('ask', { q: d.q, sign: d.sign })) lesson('ask'); }, mark(d) { if (!IN('door') || !obj(d)) return; if (order('mark', { sign: d.sign, on: d.on !== false })) lesson('look'); },
+  close(d) { if (!canClose()) return; const b = typeof d.on === 'boolean' ? d.on : !isClose(); if (b === isClose()) return; call('Stage', 'close', b); sfx(b ? 'open' : 'close'); if (b) lesson('close'); draw(); },
   admit() { if (IN('door') && vis) order('admit', {}); }, refuse() { if (IN('door') && vis) order('refuse', {}); }, bundle() { if (IN('door') && vis) order('bundle', {}); },
   place(d) { if (IN('rooms') && obj(d)) { over = null; if (order('place', { who: d.who, room: d.room })) sfx('go'); else draw(); } }, auto() { if (IN('rooms')) order('auto', {}); }, sleep() { if (IN('rooms')) order('sleep', {}); }, over(d) { over = d && d.room || null; },
   choose(d) { if (IN('night') && obj(d)) order('choose', { id: d.id }); }, ward(d) { if (IN('last') && obj(d)) order('ward', { id: d.id }); },
@@ -202,31 +205,33 @@ function use(id, x, y) { // the tool goes to the visitor
   if (busy()) { if (vis && vis.index === run.qi) pend = { name: 'tool', data: { id }, token: token() }; return; } if (!vis || !uses(id)) { sfx('deny'); return note('None left.', 'bad'); } if (vis.tests[id]) { sfx('deny'); note('You tried that.', 'bad'); return; }
   if (hold !== id) setHold(id); call('Stage', 'tool', id, x ?? In.lamp.x, y ?? In.lamp.y, { use: true }); if (order('tool', { id })) lesson('tool');
 }
-function press({ x, y, by }) { // a click on the scene
-  if (sub) return; if (exhibit) { if (exhibit.still) { clearShow(); go('end'); } return; } if (waitCard) return; if (busy()) { call('UI', 'hurry'); return; } const h = call('Stage', 'pick', x, y);
+function press({ x, y, by, late }) { // a click on the scene. late: something else was pressed right after it, so only a tool still counts
+  if (late && !hold) return;  if (sub) return; if (exhibit) { if (exhibit.still) { clearShow(); go('end'); } return; } if (waitCard) return; if (busy()) { call('UI', 'hurry'); return; } const h = call('Stage', 'pick', x, y);
   if (mode === 'door') { if (!vis) return; const body = h && h.type === 'visitor'; if (hold) { if (vis.tests[hold]) return setHold(null); if (body || ANYWHERE.has(hold)) return use(hold, x, y); if (call('UI', 'hurry')) return; sfx('deny'); return note('Hold it closer to them.'); }
     if (body || !h && noGl) { const p = h ? h.part : '*', l = WIDE[p] || [p]; if (call('UI', 'inspect', vis.bundle && ['clothes', 'waist', 'hands'].includes(p) ? ['bundle', ...l] : l, x, y)) lesson('look'); return; } if (call('UI', 'back')) return; if (call('UI', 'hurry')) return; if (h) call('UI', 'inspect', ['dark', 'shadow'], x, y); return; }
   if (['dusk', 'rooms', 'morning'].includes(mode)) { if (h) call('UI', 'pick', h.type === 'guest' ? { person: h.id, room: h.room } : h.type === 'room' ? { room: h.id } : h.type === 'evidence' ? { evidence: h.id } : {}); if (!h || h.type === 'room') call('UI', 'hurry'); return; } call('UI', 'hurry');
 }
+In.twice = canClose;
 const KEYNAME = { in: 'in', out: 'out', ask1: 'ask1', ask2: 'ask2', ask3: 'ask3', ask4: 'ask4', book: 'book' };
 In.on = (what, v) => {
-  if (what === 'any') { away = false; call('Sound', 'init'); } else if (what === 'mode') call('UI', 'fit', opts); else if (what === 'act') press(v); else if (what === 'back') escape();
+  if (what === 'any') { away = false; call('Sound', 'init'); } else if (what === 'mode') call('UI', 'fit', opts); else if (what === 'act') press(v); else if (what === 'back') escape(); else if (what === 'close') { if (!asking && !(window.UI && UI.open)) act('close', { on: v }); }
   else if (what === 'hold') { if (!IN('door') || !vis) return; const l = [null, ...V.tools.filter(t => t.uses > 0 && !vis.tests[t.id]).map(t => t.id)], i = Math.max(0, l.indexOf(hold)); setHold(l[(i + v + l.length) % l.length]); }
   else if (what === 'lower') { if (!IN('door')) return; if (hold) setHold(null); else if (lastHold && uses(lastHold) && vis && !vis.tests[lastHold]) setHold(lastHold); else call('UI', 'back'); }
-  else if (what === 'key') { if (sub || asking || window.UI && UI.open && v !== 'book') return; if (has(KEYNAME, v)) call('UI', 'key', KEYNAME[v]); } else if (what === 'digit') { if (!sub && !asking && !(window.UI && UI.open)) call('UI', 'digit', v); }
+  else if (what === 'key') { if (sub || asking || window.UI && UI.open && v !== 'book') return; if (v === 'close') act('close'); else if (has(KEYNAME, v)) call('UI', 'key', KEYNAME[v]); } else if (what === 'digit') { if (!sub && !asking && !(window.UI && UI.open)) call('UI', 'digit', v); }
 };
 
 /* ================= the first night teaches by doing: five short lines, each once ================= */
 const LINES = [ // bit, who must be at the door, text
-  ['lamp', () => In.mode === 'touch' ? 'Drag the lamp to look. Go to an edge to see more.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. The notebook knows if the answer is true.'],
-  ['tool', () => `Take a tool, then ${In.mode === 'touch' ? 'tap' : 'click'} them to try it.`], ['answer', () => 'Now decide. Let them in, or turn them away.'],
+  ['lamp', () => In.mode === 'touch' ? 'Drag the lamp to look. Go to an edge to see more.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. Then decide: let them in, or turn them away.'],
+  ['tool', () => `Take a tool, then ${In.mode === 'touch' ? 'tap' : 'click'} them to try it.`], ['close', () => (In.mode === 'touch' ? 'Tap twice' : 'Click twice') + ' to look closer. Twice again to step back.'],
 ];
-let at = -1, swept = 0, lx = 0, ly = 0, teachT = 0;
+const ORDER = [0, 1, 4, 2, 3]; let at = -1, swept = 0, lx = 0, ly = 0, teachT = 0;
 const learned = i => (taught >> i & 1) === 1; function teach(i) { if (i === at) return; at = i === null ? -1 : i; teachT = 0; fitT = 0; call('UI', 'teach', at < 0 ? null : LINES[at][1]()); }
-function lesson(id) { const i = LINES.findIndex(l => l[0] === id); if (i < 0 || learned(i) || !run || run.night > 1) return; if (id === 'answer' && at >= 0 && at !== i) taught |= 1 << at; if (id === 'answer' && at !== i) { teach(null); save('taught', taught); return; } taught |= 1 << i; save('taught', taught); if (at === i) { teach(null); teachT = -1; } }
+function lesson(id) { const i = LINES.findIndex(l => l[0] === id); if (i < 0 || learned(i) || !run || run.night > 1) return; taught |= 1 << i; save('taught', taught); if (at === i) { teach(null); teachT = -1; } }
+const answered = () => { if (at >= 0) lesson(LINES[at][0]); }; // whoever decides needs no more help with this one
 function lessons(dt) {
-  if (mode !== 'door' || bot || !opts.hints || taught === 31 || !run || run.night > 1 || busy() || !vis || covered()) { if (at >= 0 && !covered()) teach(null); return; } teachT += dt; if (at < 0) { if (teachT < .5) return; const next = LINES.findIndex((l, i) => !learned(i) && !(l[0] === 'tool' && vis.index === 0) && !(l[0] === 'ask' && !vis.left)); if (next < 0) return; swept = 0; lx = In.lamp.x; ly = In.lamp.y; return teach(next); }
-  if (at === 0) { swept += Math.hypot(In.lamp.x - lx, In.lamp.y - ly); lx = In.lamp.x; ly = In.lamp.y; if (swept > innerHeight * 1.1 && teachT > 2.5) lesson('lamp'); } else if (teachT > 25 && at < 4) lesson(LINES[at][0]);
+  if (mode !== 'door' || bot || !opts.hints || taught === 31 || !run || run.night > 1 || busy() || !vis || covered()) { if (at >= 0 && !covered()) teach(null); return; } teachT += dt; if (at < 0) { if (teachT < .5) return; const next = ORDER.find(i => !learned(i) && !(i === 3 && vis.index === 0) && !(i === 2 && !vis.left) && !(i === 4 && (!canClose() || isClose()))); if (next === undefined) return; swept = 0; lx = In.lamp.x; ly = In.lamp.y; return teach(next); }
+  if (at === 0) { swept += Math.hypot(In.lamp.x - lx, In.lamp.y - ly); lx = In.lamp.x; ly = In.lamp.y; if (swept > innerHeight * .5 && teachT > 2 || teachT > 6) lesson('lamp'); } else if (teachT > (at === 4 ? 12 : 25)) lesson(LINES[at][0]);
 }
 
 /* ================= settings ================= */
