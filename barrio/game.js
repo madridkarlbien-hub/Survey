@@ -34,7 +34,7 @@ const PEN = ['maybe', 'no', 'yes'], readPencil = o => { const r = {}; if (obj(o)
 const line = t => typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 200) : '', readTexts = o => { const r = {}; if (obj(o)) for (const k in o) if (known(k) && line(o[k])) r[k] = line(o[k]); return r; };
 const PHASES = ['dusk', 'door', 'rooms', 'night', 'morning', 'end'];
 function fitBeds(r) { // beds may have changed since the save. Whoever no longer fits gets a free bed, or waits for one when rooms are being given out
-  const n = {}, free = () => Town.ROOMS.find(q => (n[q.id] || 0) < q.beds), l = Object.values(r.guests), over = []; for (const g of l) { if (g.room === null || g.room === undefined) continue; const q = Town.ROOMS.find(q => q.id === g.room); if (!q || (n[g.room] || 0) >= q.beds) over.push(g); else n[g.room] = (n[g.room] || 0) + 1; }
+  const n = {}, open = ['rooms', 'night'].includes(r.phase) ? Town.view(r).rooms : Town.ROOMS /* a room can be shut for a night */, free = () => open.find(q => (n[q.id] || 0) < q.beds), l = Object.values(r.guests), over = []; for (const g of l) { if (g.room === null || g.room === undefined) continue; const q = open.find(q => q.id === g.room); if (!q || (n[g.room] || 0) >= q.beds) over.push(g); else n[g.room] = (n[g.room] || 0) + 1; }
   for (const g of over) { const q = r.phase === 'rooms' ? null : free(); g.room = q ? q.id : null; if (q) n[q.id] = (n[q.id] || 0) + 1; }
 }
 function runOk(r) { // the shape first, then tried out on a copy
@@ -71,13 +71,13 @@ function tune() { const m = sub || mode; if (m === 'boot') return; call('Sound',
 
 /* ================= the show: events one by one ================= */
 let Q = [], waitT = 0, waitSay = 0 /* the most seconds a line may take */, waitCard = false, waitBusy = 0, heavy = false, rush = false, stale = false, saidTonight = new Set(), pend = null;
-const HEAVY = new Set(['phase', 'knock', 'reveal', 'enter', 'refused', 'accused', 'bundleout', 'leaves', 'wave', 'held', 'broke', 'sound', 'hurt', 'lost', 'astray', 'end', 'chose', 'night', 'blocked', 'leftbundle']);
+const HEAVY = new Set(['phase', 'knock', 'reveal', 'enter', 'refused', 'accused', 'bundleout', 'leaves', 'wave', 'held', 'broke', 'sound', 'hurt', 'lost', 'astray', 'end', 'chose', 'there', 'night', 'blocked', 'leftbundle']);
 const busy = () => heavy || Q.some(e => HEAVY.has(e[0])), token = () => run ? run.night + run.phase + run.qi + (run.siege ? run.siege.i : '') : '';
 const wait = s => { if (!rush) waitT = Math.max(waitT, s); }, settle = (most = 5) => { if (!rush) waitBusy = most; };
 const hush = s => call('Sound', 'hush', s);
 function speak(who, text, kind, o = {}) {
   if (!text) return; if (rush) return; const face = vis && vis.person === who && mode === 'door' ? vis.face : kind === 'hurt' ? 'sick' : kind === 'plead' ? 'afraid' : kind === 'away' ? 'sad' : undefined;
-  if (who) call('Sound', 'voice', who, text, { mood: face, wall: o.wall }); call('UI', 'say', who || null, text, { slow: o.slow, hold: o.hold }); if (!o.free) waitSay = 3 + String(text).length * .1;
+  if (who) call('Sound', 'voice', who, text, { mood: face, wall: o.wall }); call('UI', 'say', who || null, text, { slow: o.slow, hold: o.hold }); waitSay = 3 + String(text).length * .1; if (parting && who === parting) waitSay = 1.3; // the words of someone on their way in or out stay up while they walk
 }
 function card(o) { if (rush || turbo > 4) return; waitCard = true; const c = waitCard = {}; const p = call('UI', 'card', o), end = () => { if (waitCard === c) waitCard = false; }; if (p && p.then) p.then(end, end); else waitCard = false; wait(.2); }
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'last'], Cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -88,23 +88,24 @@ const SHOW = {
     const [, p, n] = e; heavy = true; if (!rush) call('UI', 'say', null, null); hold = null; exhibit = null; over = null; refresh();
     if (p === 'door') { warm(Town.visitor(run)); vis = null; shown = false; saidTonight.clear(); share(e); go('door'); card({ head: `The ${ORD[n]} night`, text: n >= 7 ? 'They all know the way now.' : '', night: n }); wait(n === 1 ? 2.2 : 1.6); }
     else if (p === 'rooms') { vis = null; share(e); go('rooms'); wait(.6); } else if (p === 'night') { saidTonight.clear(); share(e); mode = 'night'; tune(); call('UI', 'screen', null); In.play('point'); wait(1.6); }
-    else if (p === 'morning') { room = firstRoom(); share(e); mode = 'morning'; const c = V.cases.find(c => c.night === n && c.victims.length); call('UI', 'screen', null); card({ head: 'Morning', text: c ? 'Someone in this house did not sleep well.' : 'Everyone is at the table.' }); go('morning'); wait(.8); }
+    else if (p === 'morning') { room = firstRoom(); share(e); mode = 'morning'; const c = V.cases.find(c => c.night === n && c.victims.length); call('UI', 'screen', null); card({ head: 'Morning', text: c ? 'Someone in this house did not sleep well.' : V.matter && !V.matter.done ? '' : 'Everyone is at the table.' }); go('morning'); wait(.8); }
     else if (p === 'dusk') { room = null; peeked = null; share(e); go('dusk'); wait(.7); } else if (p === 'end') { count(); wait(1); }
   },
   knock(e) { // the rain thins, nothing happens for a breath, and then
-    refresh(); vis = Town.visitor(run); hold = null; shown = true; if (V.visitor) V.visitor = vis; const s = share(e); call('Stage', 'show', 'door', { visitor: vis, tool: null }); draw(); wait(Math.max(1.7, Math.min(s, 3.4))); settle(3); keep(); Q.push(['_warm']);
+    parting = null; if (!rush) call('UI', 'say', null, null); refresh(); vis = Town.visitor(run); hold = null; shown = true; if (V.visitor) V.visitor = vis; const s = share(e); call('Stage', 'show', 'door', { visitor: vis, tool: null }); draw(); wait(Math.max(1.7, Math.min(s, 3.4))); settle(3); keep(); Q.push(['_warm']);
   },
   say(e) { const [, who, text, kind] = e; if (kind === 'morning' && saidTonight.has(text)) return; saidTonight.add(text); share(e); if (kind === 'word') { call('Sound', 'voice', who, text); return; } speak(who, text, kind, { wall: mode === 'night' }); },
   tell(e) { if (mode === 'dusk' && V.board && e[1] === V.board.text) return; share(e); speak(null, e[1], 'tell'); }, answer(e) { share(e); },
   react(e) { share(e); if (e[4]) { wait(.55); speak(null, e[4], 'react'); } const id = e[1]; lowerAt = id === 'mirror' ? 0 : 1.9; wait(1); },
-  enter(e) { const s = share(e); vis2(null); wait(Math.max(1.3, Math.min(s, 2.4))); }, refused(e) { const s = share(e); vis2(null); wait(Math.max(2.2, Math.min(s, 3))); }, leftbundle(e) { share(e); wait(.8); },
+  enter(e) { const s = share(e); vis2(null); wait(Math.max(1.2, Math.min(s, 1.4))); }, refused(e) { const s = share(e); vis2(null); wait(1.7); }, leftbundle(e) { share(e); wait(.8); },
   help(e) { share(e); refreshLight(); speak(null, `${nick(e[1])}: ${e[3]}`, 'help'); }, tie(e) { share(e); saidTonight.add(e[3]); speak(e[1], e[3], 'tie'); },
   accused(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); settle(); if (!e[2]) Q.unshift(['_card', { head: 'You were wrong', text: `${nick(e[1])} walks out into the rain.` }]); }, bundleout(e) { share(e); wait(1); speak(null, e[2] ? `What ${nick(e[1])} carried was never a child.` : 'It was only what it looked like.', 'tell'); },
   leaves(e) { share(e); speak(null, e[2] === 'grief' ? `${nick(e[1])} will not stay in the house that did this.` : `${nick(e[1])} no longer trusts your lamp, and goes.`, 'tell'); },
   reveal(e) { // softer when asked: Stage and Sound know the setting
     call('UI', 'say', null, null); if (!rush) { call('UI', 'screen', null); exhibit = { kind: 'reveal', data: { person: e[1], creature: e[2] }, t: 4.7 / (turbo > 1 ? turbo : 1) }; stage(); } const s = share(e); wait(Math.max(4.7, Math.min(s, 6))); settle(14); Q.unshift(['_after', e[1], e[2]]);
   },
-  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (mode === 'dusk') refresh(); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _warm() { warmNext(); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
+  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (mode === 'dusk') refresh(); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _quiet(e) { const s = Math.max(e[2], e[1] - (performance.now() - pressed) / 1000 * turbo); wait(s * e[3]); if (e[3] < 1) hush(s); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _warm() { warmNext(); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
+  matter(e) { share(e); refresh(); draw(); sayUnlessShown(e[2]); }, settled(e) { share(e); sayUnlessShown(e[2]); }, tested(e) { share(e); refreshNow(); speak(null, `${nick(e[1])}. ${e[5]}`, 'react'); }, there(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); sayUnlessShown(e[4]); },
   prep(e) { const s = share(e); draw(); speak(null, e[2], 'prep'); wait(Math.min(s, 1)); }, omen(e) { const s = share(e); draw(); wait(Math.min(s, 1.5)); },
   night(e) { const s = share(e); go('night'); wait(Math.min(s, 1.5)); heavy = false; }, chose(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(1.2, Math.min(s, 3))); }, sound(e) { const s = share(e); wait(mode === 'night' ? Math.max(1.8, Math.min(s, 3.6)) : .6); },
   blocked(e) { const s = share(e); wait(Math.max(1.2, Math.min(s, 2.6))); }, hurt(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); }, you(e) { const s = share(e); refreshLight(); wait(Math.min(s, 1.4)); }, healed(e) { share(e); refreshLight(); }, trust(e) { share(e); refreshLight(); }, evidence() {},
@@ -114,10 +115,18 @@ const SHOW = {
 };
 SHOW.lost = SHOW.astray = SHOW.hurt;
 /* ---- a closer look at whoever is at the door. Any new visitor, decision or reveal steps back ---- */
-const canClose = () => mode === 'door' && !sub && !!vis && !exhibit && !waitCard && !busy() && typeof window.Stage?.close === 'function', isClose = () => call('Stage', 'isClose') === true, stepBack = () => { if (isClose()) call('Stage', 'close', false); };
+const canClose = () => mode === 'door' && !sub && !!vis && !exhibit && !waitCard && !busy() && typeof window.Stage?.close === 'function', isClose = () => !!call('Stage', 'isClose'), PARTS = ['face', 'hands', 'feet'], nearAt = () => { const k = call('Stage', 'isClose'); return PARTS.includes(k) ? k : k ? 'face' : null; },  stepBack = () => { wish = 0; if (isClose()) call('Stage', 'close', false); };
+let wish = 0; const wishing = dt => { if (wish <= 0) return; const left = wish - dt; if (!canClose()) { wish = left; return; } act('close', { on: true, again: true }); if (!isClose()) wish = left; };
+const sayUnlessShown = t => { const u = document.getElementById('ui'); if (t && !(u && u.textContent.replace(/\s+/g, ' ').includes(String(t).slice(0, 24)))) speak(null, t, 'tell'); };
+/* close by, a lamp held low goes down to the hands and then the feet, held high back up. It must come back to the middle before the next step */
+let lowT = 0, armed = false; function lower(dt) {
+  if (!canClose() || !PARTS.includes(call('Stage', 'isClose')) || covered() || In.resting) { lowT = 0; return; } const s = call('UI', 'safe') || {}, top = num(s.t, 0, 1e4) ? s.t : 0, k = (In.lamp.ty - top) / Math.max(80, innerHeight - top - (num(s.b, 0, 1e4) ? s.b : 0)), d = k > .84 ? 1 : k < .1 ? -1 : 0; if (!d) { lowT = 0; if (k > .2 && k < .75) armed = true; return; }
+  if (!armed || (lowT += dt) < .35) return; lowT = 0; const p = PARTS[PARTS.indexOf(nearAt()) + d]; if (p) act('close', { on: true, part: p });
+}
+In.rest = () => { if (!canClose() || covered() || !['face', null].includes(nearAt()) || document.querySelector('#ui .slip')) return null; const s = call('Stage', 'spots'), m = s && s.mouth; return m && num(m[0], 0, innerWidth) && num(m[1], 0, innerHeight) ? [m[0], m[1] - innerHeight * .02] : null; };
 const vis2 = v => { vis = v; lowerAt = 0; hold = null; if (mode === 'door' && !rush) draw(); }, refreshLight = () => { if (!V || !run || sub || !(mode === 'dusk' || mode === 'door' && !busy())) return; refresh(); if (vis && V.visitor) vis = V.visitor; draw(); };
 const endData = () => ({ ending: run.ending, good: Town.score(run).won, people: V.guests.map(g => g.id) });
-const firstRoom = () => { const e = V.evidence.find(e => e.night === V.night && !e.found && e.room) || V.evidence.find(e => !e.found && e.room), c = V.cases[V.cases.length - 1], h = c && c.night === V.night && c.victims[0]; return e ? e.room : h && V.guests.find(g => g.id === h.id)?.room || 'sala'; };
+const firstRoom = () => { const e = V.evidence.find(e => e.night === V.night && !e.found && e.room) || V.evidence.find(e => !e.found && e.room), c = V.cases[V.cases.length - 1], h = c && c.night === V.night && c.victims[0], m = V.matter, at = id => id && V.guests.find(g => g.id === id)?.room; return e ? e.room : at(h && h.id) || at(m && m.who) || (V.guests.find(g => g.room) || V.evidence.find(e => e.night === V.night && e.room) || {}).room || 'sala'; }; // never a room with nothing in it, if another has something
 /* Two hard shocks in a run at most: the first disguise that falls, and one blow later on (a ward that breaks, or the last of your nerve). The rest swell softly. */
 let softNow = null; const soften = b => { if (b === softNow) return; softNow = b; call('Stage', 'soft', b); call('Sound', 'soft', b); }, calmly = () => opts.calm || calmQ.matches;
 function dose(e) { const k = e[0] === 'reveal' ? 1 : e[0] === 'broke' || e[0] === 'you' && e[1] <= 0 ? 2 : 0; if (!['reveal', 'broke', 'you', 'hurt', 'lost', 'astray'].includes(e[0])) { if (e[0][0] !== '_') soften(calmly()); return; } const hard = k && !(shocks & k) && !calmly() && !rush; if (hard) { shocks |= k; keep(); } soften(!hard); }
@@ -131,19 +140,21 @@ function advance(dt) { // once a frame
 function flush() { // the player goes on: what is left of a light show happens at once
   if (Q.length || waiting()) { rush = true; let n = 0; while (Q.length && n++ < 200) exec(Q.shift()); rush = false; waitT = waitSay = waitBusy = 0; waitCard = false; heavy = false; } if (call('UI', 'saying')) call('UI', 'say', null, null); call('Sound', 'voice', null);
 }
-function clearShow() { stepBack(); Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
+function clearShow() { stepBack(); parting = null; Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
 
 /* Building a person takes a moment. It happens in the silence, behind the shut door, so the knock itself never stumbles. */
 const warm = v => { if (v && turbo <= 4) call('People', 'warm', v.person, { signs: v.signs || [], prop: v.prop, bundle: v.bundle }); };
 const warmNext = () => { if (!run || run.phase !== 'door') return; try { const c = copy(run); c.qi++; warm(Town.visitor(c)); } catch (e) { complain('warm', e); } }; // carved a few milliseconds at a time while the one before is at the door
+let parting = null /* who is on their way in or out */, pressed = 0; /* the silence before a knock ends so many seconds after the press, however long the rest took */
+const quietly = (s, least) => [['_quiet', s, least, .6], ['_build'], ['_quiet', s, least * .4, 1]];
 const silence = s => [['_wait', s * .6, true], ['_build'], ['_wait', s * .4]];
 /* ================= a choice ================= */
 const LATE = new Set(['admit', 'refuse', 'bundle', 'door', 'sleep', 'choose', 'ward', 'rest', 'accuse']); // the screen waits for the show
 function order(name, data) { // a Town.act. Returns true when it was accepted
   if (!run) return false; if (busy()) { if (['ask', 'tool', 'mark'].includes(name) && vis && vis.index === run.qi) pend = { name, data, token: token() }; else if (mode !== 'door') call('UI', 'hurry'); return false; } if (!Town.can(run, name, data)) { const e = Town.act(copy(run), name, data)[0] || []; if (e[0] === 'no') { share(e); } return false; }
-  flush(); if (run.phase === 'door' && oilT > 0) spill(); let ev; try { ev = Town.act(run, name, data); } catch (x) { complain('Town.act ' + name, x); return false; } keep(); if (bot) log.push(['>', name, data]);
-  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; stepBack(); const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(1.2 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28)); answered(); }
-  if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(run.night === 1 ? 2.6 : 2)); }
+  flush(); if (run.phase === 'door' && oilT > 0) spill(); const who = vis && vis.person; pressed = performance.now(); parting = null; let ev; try { ev = Town.act(run, name, data); } catch (x) { complain('Town.act ' + name, x); return false; } keep(); if (bot) log.push(['>', name, data]);
+  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; stepBack(); const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...quietly(2.5 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .1, .8)); parting = who; answered(); }
+  if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...quietly(run.night === 1 ? 3.5 : 2.6, .8)); }
   if (!LATE.has(name)) { refresh(); if (vis && V.visitor) vis = V.visitor; } if (name !== 'mark') Q.push(...ev); else sfx('pen'); if (!LATE.has(name) && name !== 'find') draw(); if (LATE.has(name)) heavy = stale = true; if (name === 'accuse') { const e = ev.find(e => e[0] === 'reveal'); if (e) warm({ person: e[1] }); } advance(0); return true;
 }
 /* ---- the lamp burns only while there is someone to look at, and nothing covers them ---- */
@@ -183,11 +194,11 @@ const ACT = {
   prep(d) { if (run && run.phase === 'dusk' && !sub) order('prep', d); }, accuse(d) { if (run && run.phase === 'dusk' && !sub) order('accuse', d); }, door() { if (IN('dusk')) order('door', {}); }, peek(d) { peeked = d && d.who || null; const s = peeked && call('Stage', 'spots'), p = s && s.people && s.people[peeked]; if (p && In.mode === 'touch') In.at(p[0], p[1] + 10); },
   hold(d) { if (!IN('door')) return; const id = d && d.id; if (!id || id === hold) return setHold(null); if (!TOOL(id)) return; if (!uses(id)) { sfx('deny'); return note('None left.', 'bad'); } setHold(id); }, tool(d) { if (!IN('door')) return; const id = d && d.id || hold; if (TOOL(id)) use(id, null, null); },
   ask(d) { if (!IN('door') || !obj(d)) return; if (order('ask', { q: d.q, sign: d.sign })) lesson('ask'); }, mark(d) { if (!IN('door') || !obj(d)) return; if (order('mark', { sign: d.sign, on: d.on !== false })) lesson('look'); },
-  close(d) { if (!canClose()) return; const b = typeof d.on === 'boolean' ? d.on : !isClose(); if (b === isClose()) return; call('Stage', 'close', b); sfx(b ? 'open' : 'close'); if (b) lesson('close'); draw(); },
+  close(d) { if (!canClose()) return; const b = typeof d.on === 'boolean' ? d.on : !isClose(), part = PARTS.includes(d.part) ? d.part : null; if (b === isClose() && !(b && part && part !== nearAt())) return; call('Stage', 'close', b && part || b); lowT = 0; armed = false; wish = 0; if (isClose() !== b) { wish = b && !d.again ? 1.5 : 0; return; } /* the door still opens, or a reaction plays: it follows as soon as it can */ sfx(b ? 'open' : 'close'); if (b) lesson('close'); draw(); },
   admit() { if (IN('door') && vis) order('admit', {}); }, refuse() { if (IN('door') && vis) order('refuse', {}); }, bundle() { if (IN('door') && vis) order('bundle', {}); },
   place(d) { if (IN('rooms') && obj(d)) { over = null; if (order('place', { who: d.who, room: d.room })) sfx('go'); else draw(); } }, auto() { if (IN('rooms')) order('auto', {}); }, sleep() { if (IN('rooms')) order('sleep', {}); }, over(d) { over = d && d.room || null; },
   choose(d) { if (IN('night') && obj(d)) order('choose', { id: d.id }); }, ward(d) { if (IN('last') && obj(d)) order('ward', { id: d.id }); },
-  look(d) { if (IN('morning') && d && Town.ROOMS.some(r => r.id === d.room) && d.room !== room) { room = d.room; keep(); draw(); tune(); } }, find(d) { if (run && ['morning', 'dusk'].includes(run.phase) && !sub && obj(d)) { const e = V.evidence.find(x => x.id === d.id); if (e && !e.found) order('find', { id: d.id });  } }, rest() { if (IN('morning')) order('rest', {}); },
+  look(d) { if (IN('morning') && d && Town.ROOMS.some(r => r.id === d.room) && d.room !== room) { room = d.room; keep(); draw(); tune(); } }, find(d) { if (run && ['morning', 'dusk'].includes(run.phase) && !sub && obj(d)) { const e = V.evidence.find(x => x.id === d.id); if (e && !e.found) order('find', { id: d.id });  } }, rest() { if (IN('morning')) order('rest', {}); }, settle(d) { if (IN('morning') && obj(d) && order('settle', { id: d.id })) sfx('stamp'); },
   show(d) { if (!IN('end') || !obj(d) || !known(d.person) || !known(d.sign)) return; const s = Town.find(d.sign), t = s.needs; clearShow(); call('UI', 'screen', null); exhibit = { kind: 'door', still: true, data: { visitor: { person: d.person, signs: [d.sign], strength: { [d.sign]: 1 }, index: 'l' + d.sign, face: 'calm', bundle: s.where === 'bundle' ? 'foundling' : null, creature: d.creature }, tool: t && t !== 'lamp' ? t : null, still: true }, t: 0 }; Q.push(['_wait', .8], ['_run', () => { if (s.where === 'sound') call('Sound', 'sign', s.id); }], ['tell', s.how], ['_wait', 1.6], ['_run', () => { exhibit = null; go('end'); }]); In.play('lamp'); },
 };
 function leave() { drop(); clearShow(); run = null; V = null; trial = false; }
@@ -205,16 +216,23 @@ function use(id, x, y) { // the tool goes to the visitor
   if (busy()) { if (vis && vis.index === run.qi) pend = { name: 'tool', data: { id }, token: token() }; return; } if (!vis || !uses(id)) { sfx('deny'); return note('None left.', 'bad'); } if (vis.tests[id]) { sfx('deny'); note('You tried that.', 'bad'); return; }
   if (hold !== id) setHold(id); call('Stage', 'tool', id, x ?? In.lamp.x, y ?? In.lamp.y, { use: true }); if (order('tool', { id })) lesson('tool');
 }
+/* the arrows at the edge of a morning room: a tap swings the lamp just far enough to bring the nearest clue on that side into the picture */
+let seek = null, lastX = 0, lastY = 0; const things = () => (call('Stage', 'spots') || {}).things || {};
+function arrow(x, y) {
+  const e = [...document.querySelectorAll('#ui .edge')].find(e => { const r = e.getBoundingClientRect(); return !e.hidden && r.width > 0 && x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8; }); if (!e) return false; const left = e.classList.contains('left'), t = things(), l = V.evidence.filter(e => !e.found && t[e.id] && (left ? t[e.id][0] < innerWidth * .1 : t[e.id][0] > innerWidth * .9)).sort((a, b) => (t[a.id][0] - t[b.id][0]) * (left ? -1 : 1));
+  if (!l.length) return false; if (In.mode === 'touch') In.aim(lastX, lastY); seek = { id: l[0].id, t: 6, x: In.lamp.tx, ok: 0 }; sfx('page'); return true;
+}
+function seeking(dt) { if (!seek) { lastX = In.lamp.tx; lastY = In.lamp.ty; return; } const q = things()[seek.id], W = innerWidth; if (mode !== 'morning' || sub || !q || (seek.t -= dt) < 0 || Math.abs(In.lamp.tx - seek.x) > 1 || In.lamp.held) { seek = null; return; } const err = q[0] - W / 2; if (Math.abs(err) < W * .2) { if ((seek.ok += dt) > .6) seek = null; return; } seek.ok = 0; In.aim(In.lamp.tx + clamp(err * .4, -W * .45, W * .45) * dt, In.lamp.ty); if (seek) seek.x = In.lamp.tx; }
 function press({ x, y, by, late }) { // a click on the scene. late: something else was pressed right after it, so only a tool still counts
   if (late && !hold) return;  if (sub) return; if (exhibit) { if (exhibit.still) { clearShow(); go('end'); } return; } if (waitCard) return; if (busy()) { call('UI', 'hurry'); return; } const h = call('Stage', 'pick', x, y);
   if (mode === 'door') { if (!vis) return; const body = h && h.type === 'visitor'; if (hold) { if (vis.tests[hold]) return setHold(null); if (body || ANYWHERE.has(hold)) return use(hold, x, y); if (call('UI', 'hurry')) return; sfx('deny'); return note('Hold it closer to them.'); }
     if (body || !h && noGl) { const p = h ? h.part : '*', l = WIDE[p] || [p]; if (call('UI', 'inspect', vis.bundle && ['clothes', 'waist', 'hands'].includes(p) ? ['bundle', ...l] : l, x, y)) lesson('look'); return; } if (call('UI', 'back')) return; if (call('UI', 'hurry')) return; if (h) call('UI', 'inspect', ['dark', 'shadow'], x, y); return; }
-  if (['dusk', 'rooms', 'morning'].includes(mode)) { if (h) call('UI', 'pick', h.type === 'guest' ? { person: h.id, room: h.room } : h.type === 'room' ? { room: h.id } : h.type === 'evidence' ? { evidence: h.id } : {}); if (!h || h.type === 'room') call('UI', 'hurry'); return; } call('UI', 'hurry');
+  if (['dusk', 'rooms', 'morning'].includes(mode)) { if (mode === 'morning' && !(h && h.type === 'evidence') && arrow(x, y)) return; if (h) call('UI', 'pick', h.type === 'guest' ? { person: h.id, room: h.room } : h.type === 'room' ? { room: h.id } : h.type === 'evidence' ? { evidence: h.id } : {}); if (!h || h.type === 'room') call('UI', 'hurry'); return; } call('UI', 'hurry');
 }
-In.twice = canClose;
+In.twice = canClose; const partAt = (x, y) => { const h = call('Stage', 'pick', x, y), p = h && h.type === 'visitor' ? h.part : ''; return ['hands', 'waist'].includes(p) ? 'hands' : ['legs', 'feet'].includes(p) ? 'feet' : 'face'; };
 const KEYNAME = { in: 'in', out: 'out', ask1: 'ask1', ask2: 'ask2', ask3: 'ask3', ask4: 'ask4', book: 'book' };
 In.on = (what, v) => {
-  if (what === 'any') { away = false; call('Sound', 'init'); } else if (what === 'mode') call('UI', 'fit', opts); else if (what === 'act') press(v); else if (what === 'back') escape(); else if (what === 'close') { if (!asking && !(window.UI && UI.open)) act('close', { on: v }); }
+  if (what === 'any') { away = false; seek = null; call('Sound', 'init'); } else if (what === 'mode') call('UI', 'fit', opts); else if (what === 'act') press(v); else if (what === 'back') escape(); else if (what === 'close') { if (!asking && !(window.UI && UI.open)) act('close', obj(v) ? { part: partAt(v.x, v.y) } : { on: v }); }
   else if (what === 'hold') { if (!IN('door') || !vis) return; const l = [null, ...V.tools.filter(t => t.uses > 0 && !vis.tests[t.id]).map(t => t.id)], i = Math.max(0, l.indexOf(hold)); setHold(l[(i + v + l.length) % l.length]); }
   else if (what === 'lower') { if (!IN('door')) return; if (hold) setHold(null); else if (lastHold && uses(lastHold) && vis && !vis.tests[lastHold]) setHold(lastHold); else call('UI', 'back'); }
   else if (what === 'key') { if (sub || asking || window.UI && UI.open && v !== 'book') return; if (v === 'close') act('close'); else if (has(KEYNAME, v)) call('UI', 'key', KEYNAME[v]); } else if (what === 'digit') { if (!sub && !asking && !(window.UI && UI.open)) call('UI', 'digit', v); }
@@ -227,11 +245,11 @@ const LINES = [ // bit, who must be at the door, text
 ];
 const ORDER = [0, 1, 4, 2, 3]; let at = -1, swept = 0, lx = 0, ly = 0, teachT = 0;
 const learned = i => (taught >> i & 1) === 1; function teach(i) { if (i === at) return; at = i === null ? -1 : i; teachT = 0; fitT = 0; call('UI', 'teach', at < 0 ? null : LINES[at][1]()); }
-function lesson(id) { const i = LINES.findIndex(l => l[0] === id); if (i < 0 || learned(i) || !run || run.night > 1) return; taught |= 1 << i; save('taught', taught); if (at === i) { teach(null); teachT = -1; } }
+function lesson(id) { const i = LINES.findIndex(l => l[0] === id); if (i < 0 || !run || run.night > 1) return; const was = taught; taught |= 1 << i; if (at >= 0) { taught |= 1 << at; teach(null); teachT = -1; } if (taught !== was) save('taught', taught); } // whatever was done, the line on show has had its turn
 const answered = () => { if (at >= 0) lesson(LINES[at][0]); }; // whoever decides needs no more help with this one
 function lessons(dt) {
   if (mode !== 'door' || bot || !opts.hints || taught === 31 || !run || run.night > 1 || busy() || !vis || covered()) { if (at >= 0 && !covered()) teach(null); return; } teachT += dt; if (at < 0) { if (teachT < .5) return; const next = ORDER.find(i => !learned(i) && !(i === 3 && vis.index === 0) && !(i === 2 && !vis.left) && !(i === 4 && (!canClose() || isClose()))); if (next === undefined) return; swept = 0; lx = In.lamp.x; ly = In.lamp.y; return teach(next); }
-  if (at === 0) { swept += Math.hypot(In.lamp.x - lx, In.lamp.y - ly); lx = In.lamp.x; ly = In.lamp.y; if (swept > innerHeight * .5 && teachT > 2 || teachT > 6) lesson('lamp'); } else if (teachT > (at === 4 ? 12 : 25)) lesson(LINES[at][0]);
+  if (at === 0) { swept += Math.hypot(In.lamp.x - lx, In.lamp.y - ly); lx = In.lamp.x; ly = In.lamp.y; if (swept > innerHeight * .5 && teachT > 2 || teachT > 6) lesson('lamp'); } else if (teachT > 8) lesson(LINES[at][0]);
 }
 
 /* ================= settings ================= */
@@ -258,7 +276,7 @@ function stage() { // which picture belongs to this moment
 function frame(t) {
   requestAnimationFrame(frame); let dt = (t - lastT) / 1000; lastT = t; if (document.hidden || !(dt > 0)) return; fps += (1 / Math.max(dt, .001) - fps) * .06; const real = Math.min(dt, .5); dt = Math.min(dt, .1); clock += real; frames++;
   try {
-    const l = In.step(dt); if (!lost && !sub && !asking) { if (!(window.UI && UI.open)) advance(real); if (lowerAt > 0 && (lowerAt -= dt * turbo) <= 0 && hold) setHold(null); burn(dt); lessons(dt); if (bot) play(dt * turbo); }
+    const l = In.step(dt); if (!lost && !sub && !asking) { if (!(window.UI && UI.open)) advance(real); if (lowerAt > 0 && (lowerAt -= dt * turbo) <= 0 && hold) setHold(null); burn(dt); lessons(real); wishing(dt); seeking(Math.min(dt, .04)) /* the pace of the light itself, or a slow machine swings past */; lower(dt); if (bot) play(dt * turbo); }
     call('Stage', 'lamp', l.x, l.y); if (mode === 'door' && hold) call('Stage', 'tool', hold, l.x, l.y); stage(); if ((fitT -= dt) <= 0) { fitT = .5; fit(); }
     if (mode === 'door' && V) { call('UI', 'hud', V, dt); if ((slowT -= dt) < 0) { slowT = .12; const s = vis && call('Stage', 'spots'), m = s && s.mouth; call('Sound', 'lamp', m ? clamp(1 - Math.hypot(l.x - m[0], l.y - m[1]) / (innerHeight * .45), 0, 1) : 0); } } if (!lost) call('Stage', 'draw', dt); paint(dt);
   } catch (e) { complain('loop', e); }
@@ -277,7 +295,7 @@ let how = 'sharp', playT = 0;
 function move(v, h) { // the next act of a player who reasons, or one who does not
   if (v.phase === 'dusk') { if (h === 'sharp') { const s = Town.solve(run); if (s && s.who && !v.accused && v.guests.some(g => g.id === s.who) && Town.can(run, 'accuse', { who: s.who, bundle: s.verdict === 'bundle' })) return ['accuse', { who: s.who, bundle: s.verdict === 'bundle' }]; const a = !v.prep && Town.answerOmen && Town.answerOmen(run); if (a && a.prep) { const d = { id: a.prep, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } } if (h === 'accuse' && !v.accused && v.guests.length) return ['accuse', { who: v.guests[0].id }]; if (!v.prep) for (const id of v.preps) { const d = { id, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } return ['door', {}]; }
   if (v.phase === 'door') { if (h === 'open' || h === 'accuse') return ['admit', {}]; if (h === 'shut' || h === 'mixed' && (run.night + run.qi) % 3) return ['refuse', {}]; if (h === 'mixed') return ['admit', {}]; const s = Town.solve(run) || {}, p = (s.plan || []).find(a => ['ask', 'tool'].includes(a[0]) && Town.can(run, a[0], a[1])); if (p) return p; if (['admit', 'refuse', 'bundle'].includes(s.verdict) && Town.can(run, s.verdict, {})) return [s.verdict, {}]; return [/refuse|creature|out|no/.test(String(s.verdict)) ? 'refuse' : 'admit', {}]; }
-  if (v.phase === 'rooms') return Town.can(run, 'sleep', {}) ? ['sleep', {}] : ['auto', {}]; if (v.siege) { const s = h === 'sharp' && Town.solve(run), p = s && (s.plan || []).find(a => a[0] === 'ward'); return p || ['ward', { id: v.siege.options[0] }]; } if (v.phase === 'night') return ['choose', { id: v.scene.options[0].id }]; if (v.phase === 'morning') { const e = v.evidence.find(e => !e.found && Town.can(run, 'find', { id: e.id })); return e && h === 'sharp' ? ['find', { id: e.id }] : ['rest', {}]; } return null;
+  if (v.phase === 'rooms') return Town.can(run, 'sleep', {}) ? ['sleep', {}] : ['auto', {}]; if (v.siege) { const s = h === 'sharp' && Town.solve(run), p = s && (s.plan || []).find(a => a[0] === 'ward'); return p || ['ward', { id: v.siege.options[0] }]; } if (v.phase === 'night') return ['choose', { id: v.scene.options[0].id }]; if (v.phase === 'morning') { const m = v.matter; if (m && !m.done) { const o = m.options.filter(o => !o.off); return ['settle', { id: o[(run.seed + run.night) % o.length].id }]; } const e = v.evidence.find(e => !e.found && Town.can(run, 'find', { id: e.id })); return e && h === 'sharp' ? ['find', { id: e.id }] : ['rest', {}]; } return null;
 }
 function play(dt) { if (!run || run.phase === 'end' || busy() || (playT += dt) < .7) return; playT = 0; const m = move(Town.view(run), how); if (m) { if (m[0] === 'find') { const e = V.evidence.find(x => x.id === m[1].id); if (e && e.room) act('look', { room: e.room }); } act(...m); } }
 function quiet(stop, h) { let n = 0; while (run.phase !== 'end' && !stop() && n++ < 2000) { const m = move(Town.view(run), h); if (!m) break; const e = Town.act(run, ...m); if (e[0] && e[0][0] === 'no') { complain('quiet play', m.join() + ': ' + e[0][1]); break; } } }
