@@ -74,7 +74,7 @@ The live artifact runs version 2 as of commit 547d977 (Dec 24, Manila). Contract
 - [x] Fix the laptop QA list: rolled skill keys, orders while stunned, act 1 plays itself, stops too short, readable timetable numbers, friendly fire colour, twins framing, act dressing in menus, first-fight teaching, map travel; then update the artifact again
 - [x] Update the artifact (slug 0928845b-7a17-4dda-af50-230ca5c177bd), delete puppets.js
 - [ ] Ideas for later: teach-by-play for each performer, idle player still wins some Carousel and Twins fights on the first night, Bruno slightly behind, real laptop frame rate unknown (ask the user)
-- [ ] After that: use what was learned to raise the other games (Seven Moons, Tournament Arc, Monster Next Door, Share or Steal)
+- [ ] After that: use what was learned to raise the other games (Tournament Arc done; left: Seven Moons, Monster Next Door, Share or Steal)
 
 ## Tournament Arc 2 (`arc/`), started Dec 24: the same studio treatment as Closing Night
 Contract for the team of agents: `arc/TEAM.md`. Version 1 stays in `draft/` and stays live until this one is tested. Cel-shaded 3D fighters, commanded with the mouse, formation, counters, 48 fighters with two paths each, camp events, rival leaders, a much deeper captain creator.
@@ -84,5 +84,7 @@ Contract for the team of agents: `arc/TEAM.md`. Version 1 stays in `draft/` and 
 - [x] ui.js, icons.js, style.css, index.html
 - [x] audio.js
 - [x] game.js, input.js
-- [ ] Integrate, QA at laptop and phone size, fix
-- [ ] Update the artifact at the same link (slug 022516fd-4273-4da5-8568-63bb1e77f1c4)
+- [x] Integrate, QA at laptop and phone size, fix
+- [x] Update the artifact at the same link, done Dec 25 (slug 022516fd-4273-4da5-8568-63bb1e77f1c4)
+Results: careless bot wins the title 19%, decent 62%, sharp 89% at rank 0. No person has played it yet; real frame rate and sound unknown.
+Ideas for later: fighters are small on landscape phones, the "Hold anything" hint covers part of the first phone draft, a new lost-ending scene, gamepad.
