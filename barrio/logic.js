@@ -382,12 +382,12 @@ const ENDINGS = {
   host: { name: 'One Too Many', text: 'At breakfast you count the plates. There is one more than there should be. It thanks you for the coffee, by name.' }, taken: { name: 'The Lamp Goes Out', text: 'Your light goes out before the week does. In the morning a neighbor finds the door open, and someone who looks like you in the window.' },
   cast: { name: 'The Wrong Side of the Door', text: 'They no longer believe you. They put you out, kindly, with a coat. You knock. Someone inside lifts a lamp to your face.' },
 };
-/* second: chance from night 4 that two things come in one night. betray: hearts lost when a creature inside opens the door on the last night. prowl: chance that the thing from outside also reaches you when it gets in. bold: nights inside before a creature strikes twice in one night. quiet: chance that a creature rests on its first night. extra: clues beyond the needed ones. sly: how early the hard cases come. return: chance that a true neighbor comes back. */
+/* empty: chance on the last night that holding an empty room yourself costs a heart. breach: hearts lost when a wave gets in. second: chance from night 4 that two things come in one night. betray: hearts lost when a creature inside opens the door on the last night. prowl: chance that the thing from outside also reaches you when it gets in. bold: nights inside before a creature strikes twice in one night. quiet: chance that a creature rests on its first night. extra: clues beyond the needed ones. sly: how early the hard cases come. return: chance that a true neighbor comes back. */
 const LEVELS = {
-  gentle: { name: 'Gentle', text: 'Clear marks, more tools, more time.', visitors: [4, 4, 4, 5, 5, 5, 2], creatures: [1, 1, 1, 2, 2, 2, 1], hearts: 4, oil: 60, bold: 2, prowl: .3, betray: 1, second: .35, quiet: .7, extra: 2, sly: -.25, back: .6, waves: 5, tools: { salt: 1, garlic: 1, ash: 1, holy: 1 }, faint: -.1 },
-  normal: { name: 'Normal', text: 'The storm as it was.', visitors: [4, 4, 5, 5, 5, 5, 3], creatures: [1, 1, 2, 2, 2, 2, 1], hearts: 3, oil: 45, bold: 2, prowl: .5, betray: 2, second: .6, quiet: .7, extra: 1, sly: 0, back: .4, waves: 7, tools: {}, faint: 0 },
-  hard: { name: 'Hard', text: 'Fainter marks, better liars.', visitors: [4, 5, 5, 5, 6, 6, 3], creatures: [1, 2, 2, 2, 3, 3, 2], hearts: 3, oil: 38, bold: 1, prowl: .6, betray: 2, second: .6, quiet: .2, extra: 0, sly: .2, back: .3, waves: 8, tools: {}, faint: .1 },
-  cruel: { name: 'Cruel', text: 'For those who sleep with the lamp off.', visitors: [5, 5, 5, 6, 6, 6, 3], creatures: [2, 2, 2, 3, 3, 3, 2], hearts: 2, oil: 32, bold: 0, prowl: .7, betray: 2, second: .6, quiet: 0, extra: 0, sly: .4, back: .2, waves: 9, tools: {}, faint: .2, locked: true },
+  gentle: { name: 'Gentle', text: 'Clear marks, more tools, more time.', visitors: [4, 4, 4, 5, 5, 5, 2], creatures: [1, 1, 1, 2, 2, 2, 1], hearts: 4, oil: 60, bold: 2, prowl: .8, betray: 2, second: .6, empty: .8, breach: 2, quiet: .7, extra: 2, sly: -.25, back: .6, waves: 6, tools: { salt: 1, garlic: 1, ash: 1, holy: 1 }, faint: -.1 },
+  normal: { name: 'Normal', text: 'The storm as it was.', visitors: [4, 4, 5, 5, 5, 6, 3], creatures: [1, 1, 2, 2, 2, 3, 2], hearts: 3, oil: 45, bold: 2, prowl: 1, betray: 2, second: .85, empty: 1, breach: 3, quiet: .7, extra: 1, sly: 0, back: .4, waves: 8, tools: {}, faint: 0 },
+  hard: { name: 'Hard', text: 'Fainter marks, better liars.', visitors: [4, 5, 5, 5, 6, 6, 3], creatures: [1, 2, 2, 2, 3, 3, 2], hearts: 3, oil: 38, bold: 1, prowl: 1, betray: 2, second: .9, empty: 1, breach: 3, quiet: .2, extra: 0, sly: .2, back: .3, waves: 9, tools: {}, faint: .1 },
+  cruel: { name: 'Cruel', text: 'For those who sleep with the lamp off.', visitors: [5, 5, 5, 6, 6, 6, 3], creatures: [2, 2, 2, 3, 3, 3, 2], hearts: 2, oil: 32, bold: 0, prowl: 1, betray: 2, second: 1, empty: 1, breach: 3, quiet: 0, extra: 0, sly: .4, back: .2, waves: 10, tools: {}, faint: .2, locked: true },
 };
 const UNLOCKS = [
   { id: 'heir:lantern', name: 'Ship\'s lantern', need: 'Finish any run.', test: (r, p) => p.runs >= 1 }, { id: 'heir:almanac', name: 'Old almanac', need: 'Reach night 5.', test: (r, p) => p.night >= 5 },
@@ -576,6 +576,7 @@ function dusk(run, ev) {
   const opts = r.shuffle(PREPS.filter(p => (p.id !== 'broth' || guests(run).some(g => g.hurt)) && (p.id !== 'lock' || guests(run).length) && (n < LAST || !['tale', 'ash'].includes(p.id)) && (n > 1 || ['wick', 'search', 'tale', 'salt', 'garlic'].includes(p.id))));
   const guard = opts.filter(p => p.stops.some(k => run.kinds.includes(k)) || p.id === 'lock' || p.id === 'pairs'), other = opts.filter(p => !guard.includes(p));
   run.prowl = null;
+  if (n === LAST) ev.push(['tell', 'Tonight they all come. Every room needs someone well enough to hold up a ward, and the ones who can hold a door should not share one.']);
   if (n > 1 && n < LAST) { // something is seen before dark: name it, and one of the three preparations will keep it out
     const k = r.pick(uniq(run.outside.concat(run.kinds.slice(0, n + 1))).filter(x => x !== 'mangkukulam')), all = r.shuffle(SIGNS.filter(s => s.creature === k && !s.needs && s.where !== 'bundle')), soft = all.filter(s => !s.sure), t = n > 3 && soft.length > 1 ? soft.slice(0, 2) : all.slice(0, 2);
     const right = r.pick(PREPS.filter(p => p.stops.includes(k))); run.prowl = { kind: k, tells: t.map(s => s.id) }; run.preps = r.shuffle([right, ...r.shuffle(guard.filter(p => !p.stops.includes(k))).slice(0, 1), ...other, ...guard].filter((p, i, a) => a.indexOf(p) === i && (p === right || !p.stops.includes(k))).slice(0, 3)).map(p => p.id);
@@ -847,8 +848,8 @@ function startSiege(run, ev) {
     const v = r.shuffle(guests(run).filter(x => !isBad(x) && x.id !== g.id)).slice(0, 2); ev.push(['reveal', g.id, g.kind], ['tell', g.kind === 'tiyanak' ? 'The bundle climbs out of its cloth and lifts the bar from the front door.' : P[g.id].name + ' lifts the bar from the front door, and smiles at you with too much of the mouth.']);
     for (const x of v) strikeLast(run, x, ev); if (!run.host) heartsDown(run, ev, lvl(run).betray); run.host = true; if (run.phase === 'end') return; if (isBad(g)) drop(run, g.id, 'lost'); else { g.kind = null; g.bundle = null; }
   }
-  const kinds = r.shuffle(uniq(run.outside.concat(run.kinds))), n = lvl(run).waves + (run.host ? 2 : 0), spots = r.shuffle(ROOMS.filter(x => x.id !== 'prayer').map(x => x.id)); run.siege = { i: 0, n, waves: [] };
-  if (run.host) { run.siege.guard = run.siege.spare = 1; ev.push(['tell', 'The front door is open now. There will be more of them, and nobody left to hold it.']); }
+  const kinds = r.shuffle(uniq(run.outside.concat(run.kinds))), n = lvl(run).waves + (run.host ? 2 : 0), spots = r.shuffle(ROOMS.filter(x => x.id !== 'prayer').map(x => x.id)); run.siege = { i: 0, n, waves: [], tired: [] };
+  if (run.host) { ev.push(['tell', 'The front door is open now. There will be more of them.']); }
   for (let i = 0; i < n; i++) {
     const k = kinds[i % kinds.length], right = W[r.pick(C[k].wards)], wrong = r.shuffle(WARDS.filter(w => !w.beats.includes(k))).slice(0, 3), tells = r.shuffle(SIGNS.filter(s => s.creature === k && !s.needs)).slice(0, 2).map(s => s.id);
     run.siege.waves.push({ kind: k, room: spots[i % spots.length], tells, options: r.shuffle([right, ...wrong]).map(w => w.id) });
@@ -858,15 +859,17 @@ function startSiege(run, ev) {
 function tellWave(run, ev) { const s = run.siege, w = s.waves[s.i]; ev.push(['wave', s.i, s.n, w.room, waveText(w)], ['sound', C[w.kind].sound, w.room]); }
 const waveText = w => 'At the ' + ROOM[w.room].name.toLowerCase() + '. ' + w.tells.map(t => SG[t].how).join(' ');
 function strikeLast(run, x, ev) { const mates = inRoom(run, x.room, x.id).length; if (x.hurt || !mates) { drop(run, x.id, 'lost'); ev.push(['lost', x.id, x.room]); } else { x.hurt = 1; x.hurtOn = run.night; ev.push(['hurt', x.id, x.room]); } }
+const DOORS = ['mend', 'watch', 'pray', 'dog']; // guests who can hold a door once on the last night
 function wave(run, ward, ev) {
-  const s = run.siege, w = s.waves[s.i], ok = W[ward].beats.includes(w.kind);
-  if (ok) ev.push(['held', ward, w.kind]);
-  else {
-    const spare = C[w.kind].wards.find(x => run.tools[x] > 0 && x !== 'mirror'), guard = inRoom(run, w.room).find(g => ['mend', 'watch'].includes(P[g.id].ability) && !g.hurt);
-    if (guard && !s.guard) { s.guard = 1; ev.push(['broke', ward, w.kind, null], ['help', guard.id, P[guard.id].ability, 'Holds the door shut with both arms until it goes away.']); }
-    else if (spare && !s.spare) { s.spare = 1; run.tools[spare]--; ev.push(['broke', ward, w.kind, null], ['tell', 'It is not enough. You throw the ' + T[spare].name.toLowerCase() + ' at it, and that is.'], ['tools', { ...run.tools }]); }
-    else { const r = dice(run, 'wave', s.i), here = inRoom(run, w.room), near = guests(run).filter(g => ROOM[w.room].near.includes(g.room)), v = r.pick(here.length ? here : near.length ? near : [null]); ev.push(['broke', ward, w.kind, v ? v.id : null]); if (v) strikeLast(run, v, ev); heartsDown(run, ev); }
-  }
+  const s = run.siege, w = s.waves[s.i], ok = W[ward].beats.includes(w.kind), here = inRoom(run, w.room).filter(g => !isBad(g)), well = here.filter(g => !g.hurt);
+  const guard = well.find(g => DOORS.includes(P[g.id].ability) && !s.tired.includes(g.id)), spare = C[w.kind].wards.find(x => run.tools[x] > 1 && x !== 'mirror');
+  const hold = text => { s.tired.push(guard.id); ev.push(['help', guard.id, P[guard.id].ability, text]); };
+  if (ok && well.length) ev.push(['held', ward, w.kind]);
+  else if (ok) { // the right thing, and nobody with two good hands to hold it up
+    ev.push(['held', ward, w.kind], ['tell', here.length ? 'Nobody well enough to hold the door. You hold it yourself.' : 'The room is empty. You run there and hold the door yourself.']); if (dice(run, 'alone', s.i).chance(lvl(run).empty)) heartsDown(run, ev);
+  } else if (guard) { ev.push(['broke', ward, w.kind, null]); hold('Holds the door shut with both arms until it goes away. Will not manage that twice.'); }
+  else if (spare && !s.spare) { s.spare = 1; run.tools[spare] -= 2; ev.push(['broke', ward, w.kind, null], ['tell', 'It is not enough. You throw everything you have after it, two measures of ' + T[spare].name.toLowerCase() + ', and that is.'], ['tools', { ...run.tools }]); }
+  else { const r = dice(run, 'wave', s.i), near = guests(run).filter(g => ROOM[w.room].near.includes(g.room)), v = r.pick(here.length ? here : near.length ? near : [null]); ev.push(['broke', ward, w.kind, v ? v.id : null]); if (v) strikeLast(run, v, ev); heartsDown(run, ev, lvl(run).breach); }
   if (run.phase === 'end') return;
   s.i++; if (s.i < s.n) return tellWave(run, ev);
   const sc = score(run); finish(run, run.host ? 'host' : !sc.saved ? 'alone' : sc.saved * 2 < sc.came ? 'few' : sc.saved === sc.came ? 'all' : 'dawn', ev);

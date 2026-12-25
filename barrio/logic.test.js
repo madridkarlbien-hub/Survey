@@ -11,17 +11,17 @@ for (const s of T.SIGNS) { s.why.forEach(t => ok(T.TAGS[t] && T.PEOPLE.some(p =>
 for (const r of T.ROOMS) for (const n of r.near) ok(R[n].near.includes(r.id), 'near', r.id, n);
 
 /* players. miss: chance not to see a faint mark (a clear one is missed far less often). They only read the view. */
-const KIND = { // ask: checks an odd mark with a question. test: uses a tool on it. rooms: how well they place. clue: chance to pick up and use a clue. ward: knows the last night
-  random: { rnd: 1 }, careless: { miss: .5, ask: .5, test: .35, rooms: .2, clue: .55, ward: .75, guess: .3 }, decent: { miss: .28, ask: .85, test: .7, rooms: .65, clue: .85, ward: .8, guess: .1 }, sharp: { miss: .17, ask: 1, test: 1, rooms: 1, clue: 1, ward: .9, guess: 0 },
+const KIND = { // ask: checks an odd mark with a question. test: uses a tool on it. lie: notices that an answer is wrong. rooms: how well they place. clue: chance to pick up and use a clue. ward: knows the last night
+  random: { rnd: 1 }, careless: { miss: .5, lie: .5, ask: .5, test: .35, rooms: .2, clue: .55, ward: .75, guess: .3 }, decent: { miss: .28, lie: .75, ask: .85, test: .7, rooms: .65, clue: .85, ward: .8, guess: .1 }, sharp: { miss: .17, lie: .95, ask: 1, test: 1, rooms: 1, clue: 1, ward: .9, guess: 0 },
 };
 const BADR = ['none', 'sneeze', 'sting'];
 function door(run, b, r, st) {
-  const act = (n, d) => T.act(run, n, d); let v = T.visitor(run); act('burn', { s: b.rnd ? 30 : 22 + r() * 14 });
+  let flag = false; const act = (n, d) => { const e = T.act(run, n, d); if (e.some(x => x[0] === 'help' && x[2] === 'write')) flag = true; return e; }; let v = T.visitor(run); act('burn', { s: b.rnd ? 30 : 22 + r() * 14 });
   if (b.rnd) { if (v.bundle && r() < .3) return act('bundle'); return act(r() < .5 ? 'admit' : 'refuse'); }
-  const got = new Set(v.signs.filter(s => r() > b.miss * (1.7 - v.strength[s]))); got.forEach(s => act('mark', { sign: s }));
+  const got = new Set(v.signs.filter(s => v.heard.includes(s) || r() > b.miss * (1.7 - v.strength[s]))), caught = {}; if (v.growl && !P[v.person].tags.some(t => t === 'cook' || t === 'birds')) v.signs.forEach(s => { if (r() > b.miss) got.add(s); }); // a growl is a reason to look again got.forEach(s => act('mark', { sign: s }));
   for (let i = 0; i < 9; i++) {
     v = T.visitor(run); const sg = [...got], page = {}; sg.forEach(s => S[s].pages.forEach(c => (page[c] = page[c] || []).push(s)));
-    const lies = v.answers.filter(a => a.claim && T.isLie(run, v.person, a.claim)).length, two = Object.values(page).some(x => x.length > 1), sure = sg.some(s => S[s].sure);
+    const lies = v.answers.filter((a, k) => { if (!a.claim || !T.isLie(run, v.person, a.claim)) return false; if (caught[k] === undefined) caught[k] = flag || r() < b.lie; return caught[k]; }).length, two = Object.values(page).some(x => x.length > 1), sure = sg.some(s => S[s].sure);
     if (sure || two || (sg.length && lies)) { if (v.bundle && sg.some(s => S[s].pages.includes('tiyanak'))) return act('bundle'); return act('refuse'); }
     const open = sg.filter(s => !T.fits(s, v.person) && !v.answers.some(a => a.sign === s && a.claim) && !Object.keys(v.tests).some(t => BADR.includes(v.tests[t]) && S[s].pages.every(c => TL[t].pages.includes(c))));
     if (!open.length) { if (!sg.length && v.left && !v.answers.length && r() < b.ask * .6) { act('ask', { q: r.pick(['home', 'family', 'road', 'last']) }); if (T.visitor(run).answers.some(a => a.claim && T.isLie(run, v.person, a.claim))) { v.signs.forEach(s => { if (r() > b.miss) got.add(s); }); } continue; } return act('admit'); }

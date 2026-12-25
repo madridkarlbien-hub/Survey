@@ -22,7 +22,7 @@ const raw = k => { if (mem.has(k)) return mem.get(k); try { return localStorage.
 const load = k => { try { return JSON.parse(raw(k)); } catch (e) { return null; } };
 const write = (k, t) => { try { if (t === null) localStorage.removeItem(KEEP + k); else localStorage.setItem(KEEP + k, t); mem.delete(k); nosave = mem.size > 0; } catch (e) { mem.set(k, t); nosave = true; } };
 const save = (k, v) => { if (!trial || k === 'opts') write(k, v === null || v === undefined ? null : JSON.stringify(v)); };
-const BASE = { music: .7, sfx: .8, voice: .8, quality: 'auto', large: false, calm: false, hints: true };
+const BASE = { music: .7, sfx: .8, voice: .8, quality: 'auto', large: false, calm: false, hints: true, captions: true };
 const goodOpt = (k, v) => has(BASE, k) && (k === 'quality' ? ['auto', 0, 1, 2].includes(v) : typeof BASE[k] === 'boolean' ? typeof v === 'boolean' : num(v, 0, 1));
 const readOpts = o => { const r = { ...BASE }; if (obj(o)) for (const k in BASE) if (goodOpt(k, o[k])) r[k] = o[k]; return r; };
 const ids = (l, ok) => Array.isArray(l) ? [...new Set(l.filter(x => typeof x === 'string' && ok(x)))] : [], known = id => !!Town.find(id);
@@ -100,7 +100,7 @@ const SHOW = {
   reveal(e) { // softer when asked: Stage and Sound know the setting
     call('UI', 'say', null, null); if (!rush) { call('UI', 'screen', null); exhibit = { kind: 'reveal', data: { person: e[1], creature: e[2] }, t: 4.7 / (turbo > 1 ? turbo : 1) }; stage(); } const s = share(e); wait(Math.max(4.7, Math.min(s, 6))); Q.unshift(['_after', e[1], e[2]]);
   },
-  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); },
+  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
   prep(e) { const s = share(e); draw(); speak(null, e[2], 'prep'); wait(Math.min(s, 1)); }, omen(e) { const s = share(e); draw(); wait(Math.min(s, 1.5)); },
   night(e) { const s = share(e); go('night'); wait(Math.min(s, 1.5)); heavy = false; }, chose(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(1.2, Math.min(s, 3))); }, sound(e) { const s = share(e); wait(mode === 'night' ? Math.max(1.8, Math.min(s, 3.6)) : .6); },
   blocked(e) { const s = share(e); wait(Math.max(1.2, Math.min(s, 2.6))); }, hurt(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); }, you(e) { const s = share(e); refreshLight(); wait(Math.min(s, 1.4)); }, healed(e) { share(e); refreshLight(); }, trust(e) { share(e); refreshLight(); }, evidence() {},
@@ -127,13 +127,15 @@ function flush() { // the player goes on: what is left of a light show happens a
 }
 function clearShow() { Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
 
+/* Building a person takes a moment. It happens in the silence, behind the shut door, so the knock itself never stumbles. */
+const silence = s => [['_wait', s * .6, true], ['_build'], ['_wait', s * .4]];
 /* ================= a choice ================= */
 const LATE = new Set(['admit', 'refuse', 'bundle', 'door', 'sleep', 'choose', 'ward', 'rest', 'accuse']); // the screen waits for the show
 function order(name, data) { // a Town.act. Returns true when it was accepted
   if (!run) return false; if (busy()) { if (['ask', 'tool', 'mark'].includes(name) && vis && vis.index === run.qi) pend = { name, data, token: token() }; else if (mode !== 'door') call('UI', 'hurry'); return false; } if (!Town.can(run, name, data)) { const e = Town.act(copy(run), name, data)[0] || []; if (e[0] === 'no') { share(e); } return false; }
   flush(); if (run.phase === 'door' && oilT > 0) spill(); let ev; try { ev = Town.act(run, name, data); } catch (x) { complain('Town.act ' + name, x); return false; } keep(); if (bot) log.push(['>', name, data]);
-  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ['_wait', 1.2 + ((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28, true]); lesson('answer'); }
-  if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ['_wait', run.night === 1 ? 2.6 : 2, true]); }
+  if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(1.2 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28)); lesson('answer'); }
+  if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(run.night === 1 ? 2.6 : 2)); }
   if (!LATE.has(name)) { refresh(); if (vis && V.visitor) vis = V.visitor; } if (name !== 'mark') Q.push(...ev); else sfx('pen'); if (!LATE.has(name) && name !== 'find') draw(); if (LATE.has(name)) heavy = stale = true; advance(0); return true;
 }
 /* ---- the lamp burns only while there is someone to look at, and nothing covers them ---- */
@@ -151,7 +153,7 @@ function resume() { const s = anyRun(); if (!s) { note('That night could not be 
 function enter() { // into the phase the run is in, from anywhere
   sub = null; hold = null; vis = null; refresh(); const p = run.phase; saidTonight.clear();
   if (p === 'dusk') { go('dusk'); if (run.night === 1 && !run.prep) Q.push(['_wait', .8], ['tell', 'The bridge is down. Yours is the last lit lamp in San Telmo. They will come here.']); }
-  else if (p === 'door') { go('door'); const v = Town.visitor(run); Q.push(['_wait', 1, true], ['knock', v.index, v.count]); if (!v.asked.length && !Object.keys(v.tests).length) Q.push(['say', v.person, Town.speak(run, v.person, v.again ? 'again' : 'knock'), 'knock']); if (v.twin) Q.push(['tell', `${person(v.person).name} is already in your house. If you let this one in, the other goes out.`]); }
+  else if (p === 'door') { go('door'); const v = Town.visitor(run); Q.push(...silence(1), ['knock', v.index, v.count]); if (!v.asked.length && !Object.keys(v.tests).length) Q.push(['say', v.person, Town.speak(run, v.person, v.again ? 'again' : 'knock'), 'knock']); if (v.twin) Q.push(['tell', `${person(v.person).name} is already in your house. If you let this one in, the other goes out.`]); }
   else if (p === 'rooms') go('rooms'); else if (p === 'night') go(V.siege ? 'last' : 'night'); else if (p === 'morning') { if (!room) room = firstRoom(); go('morning'); } else { count(); mode = 'end'; go('end'); }
 }
 function count() { // once for every run, even when the page closes in the middle
@@ -224,7 +226,7 @@ function lessons(dt) {
 /* ================= settings ================= */
 function apply(k) {
   if (!k || k === 'music' || k === 'sfx' || k === 'voice') for (const q of ['music', 'sfx', 'voice']) call('Sound', 'volume', q, opts[q]); if (!k || k === 'sfx') call('Sound', 'volume', 'weather', Math.min(1, opts.sfx * 1.1)); if (!k || k === 'quality') call('Stage', 'quality', opts.quality);
-  if (!k || k === 'calm' || k === 'large') { softNow = null; soften(calmly()); call('UI', 'fit', opts); } if (k === 'hints' && !opts.hints) teach(null);
+  if (!k || k === 'calm' || k === 'large' || k === 'captions') { softNow = null; soften(calmly()); call('UI', 'fit', opts); } if (k === 'hints' && !opts.hints) teach(null);
 }
 
 /* ================= pictures of people are painted while nothing is happening ================= */
@@ -250,7 +252,7 @@ function frame(t) {
     if (mode === 'door' && V) { call('UI', 'hud', V, dt); if ((slowT -= dt) < 0) { slowT = .12; const s = vis && call('Stage', 'spots'), m = s && s.mouth; call('Sound', 'lamp', m ? clamp(1 - Math.hypot(l.x - m[0], l.y - m[1]) / (innerHeight * .45), 0, 1) : 0); } } if (!lost) call('Stage', 'draw', dt); paint(dt);
   } catch (e) { complain('loop', e); }
 }
-function fit() { const r = call('UI', 'room'); if (!r || !num(r.w, 1, 1e5)) return; const k = [r.x, r.y, r.w, r.h, innerWidth, innerHeight].map(Math.round).join(); if (k === seen) return; seen = k; call('Stage', 'safe', { t: Math.max(0, r.y), l: Math.max(0, r.x), r: Math.max(0, innerWidth - r.x - r.w), b: Math.max(0, innerHeight - r.y - r.h) }); }
+function fit() { const r = call('UI', 'safe'); if (!r || !num(r.t, 0, 1e5)) return; const k = [r.t, r.b, r.l, r.r, innerWidth, innerHeight].map(Math.round).join(); if (k === seen) return; seen = k; call('Stage', 'safe', { t: r.t, b: r.b, l: r.l, r: r.r }); }
 function weather() { const n = V ? V.night : 3; call('Stage', 'weather', { rain: clamp(.45 + n * .07, 0, 1), wind: clamp(.3 + n * .09, 0, 1), fog: V && V.twist === 'fog' ? .7 : .25 }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (oilT > 0) spill(); keep(); In.reset(); } call('Sound', 'pause', document.hidden); lastT = performance.now(); });
 addEventListener('blur', () => { away = true; }); addEventListener('focus', () => { away = false; }); addEventListener('pagehide', () => { if (oilT > 0) spill(); keep(); }); const turn = () => { call('Stage', 'size'); seen = null; fitT = 0; }; addEventListener('resize', turn); addEventListener('orientationchange', () => setTimeout(turn, 250)); calmQ.addEventListener?.('change', () => apply('calm'));
