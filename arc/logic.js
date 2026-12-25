@@ -5,7 +5,7 @@ GRID    slot 0 1 2 = front row (left, middle, right ON SCREEN, seen from behind 
         has the same x on both sides, so slot 1 faces enemy slot 1. Arc.spot(side, slot) -> [x, z]. Side 0 = you (z > 0), side 1 = enemies.
 TEAM    an array of 6 cells, index = slot, null = empty. Unit {id, form 1-3, gear id|null, slot, path 0|1|null, plus {hp,atk,spd}, second key|null}
 FIGHT   f = new Arc.Fight(mine, theirs, power, arenaId, opts)  or, from a run, f = Arc.begin(run)  (does everything: foe, arena, techniques, camp)
-        opts {tech [ids], mods {next-match camp effects}, perk {atk,hp}, rule leader rule id, rank, foeEnergy, auto (your side fires by itself), power0}
+        opts {tech [ids], mods {next-match camp effects}, perk {atk,hp}, rule leader rule id, rank, foeEnergy, energy (both sides), health (multiplier, both sides), rush (when the rush starts), auto (your side fires by itself), power0}
   f.units    [{n, side, slot, f (fighter data), id, form, gear, path, move (final special), move2 (captain's second)|null, hp, max, sh, en, stun, wind, windMax,
               target n|-1, dodge, burn [..], pow, haste, taunt, hit (seconds since last hurt), leader bool, dmg, healed}]   Your units come first, in slot order = Q W E R T.
   f.cast(n, target n|null, second bool)  -> events. Needs f.ready(n). Target may be an enemy or, for moves with who 'ally', a teammate. null = smart default (focus first).
@@ -13,10 +13,10 @@ FIGHT   f = new Arc.Fight(mine, theirs, power, arenaId, opts)  or, from a run, f
   f.focus(n|null) -> events. The whole team prefers this enemy. Melee fighters blocked by a front row fighter hit the blocker.
   f.ready(n)  f.canBrace(n)  f.next(n) combo key it would make now|null  f.chain(0) {n, left seconds, who unit}  f.aims(n, target, second) [unit numbers it would touch]
   f.danger()  the enemy unit whose special lands soonest|null    f.canCounter(n) true when n is ready, breaks, and an enemy is winding up
-  f.step() advances 0.05 s -> events   f.over()  f.win()  f.time  f.best (longest chain)  f.combos [keys]  f.counters  f.braces  f.rule {id, left seconds to next pulse|null}
+  f.step() advances 0.05 s -> events   f.over()  f.win()  f.time  f.best (longest chain)  f.combos [keys]  f.counters  f.braces  f.rule {id, short (label for the countdown, like 'Rows swap'), left seconds to next pulse|null}
 RULES   Melee hit the front row, nearest column first; a back row enemy is open to melee when nobody stands in front of them. Far fighters hit anyone.
         Melee standing in the back row deal 40% less. A living Guardian makes the fighter right behind them take 45% less. Specials go where you point.
-        100 energy = ready; holding on overcharges up to 150. A special that was wound up hits 25% harder. Specials within 1.6 s chain (+25% each); two chained elements make a combo, once each per fight.
+        100 energy = ready; holding on overcharges up to 150. A special that was wound up hits 25% harder. Specials within 1.6 s chain (+15% each); two chained elements make a combo, once each per fight.
         Counter: stun or a `breaks` move on an enemy during its wind-up. It loses the special and is stunned; the team gains 12 energy, the caster 30.
 EVENTS  every event is [time, name, ...]; numbers a, b, n are unit numbers, -1 = nobody
   swing a b reach            a normal attack starts ('melee' | 'far'); its hit or dodge follows in the same list
@@ -31,7 +31,7 @@ EVENTS  every event is [time, name, ...]; numbers a, b, n are unit numbers, -1 =
   dodge n    rise n    fall n    bond [ns] (heroes answer a fall)
   shift n slot               n now stands in another slot (walk there quickly)
   rule n id                  leader n's rule just did something (wave, swap, wall ...)
-  rush                       40 s have passed, everyone hits harder every second   over side   the winning side (last event)
+  rush                       40 s have passed (25 s in match 1, 28 s in match 2), everyone hits harder every second   over side   the winning side (last event)
 DATA    ELEMENTS TROPES FIGHTERS (48) byId (also leaders 'l-..', 'cap', 'dark') MOVES (captain specials) MODS (captain modifiers) STYLES (6) CAPTAIN (default)
         PAS (passives used by paths) GEAR gearById ARENAS (10) arenaById COMBOS (15) TECHS (12) LEADERS (8 + rival + dark) leaderById CAMP (22) campById PRIZES RANKS (8)
         LOOKS {key: [[id, label], ...]}  SWATCH {hair, cloth, skin, odd}: [[id, label, hex], ...]; (the id 'grey' is labeled Gray) look.hairCol uses hair, col and col2 use cloth, skin uses skin or odd (odd = not for the captain)
@@ -39,10 +39,10 @@ DATA    ELEMENTS TROPES FIGHTERS (48) byId (also leaders 'l-..', 'cap', 'dark') 
         move {name, text, kind hit|area|stun|heal|shield|buff|curse, shape one|near|column|row|all|none, who (allies) self|ally|team|front|back|none, breaks, ...numbers}
 LOOK    {hair, hairCol, eyes, brow, skin, outfit, col, col2, weapon, head, back, build, aura, face, pose, frame (captain only, optional: sturdy | slender)}   Arc.hex(id, 'hair'|'cloth'|'skin') -> '#rrggbb'
 RUN     newRun(seed, rank)  {v, seed, rank, round 1-8, lives, gold, team[6], bench[4], bag [gear ids], shop [5 ids|null], lock, tech, second, perk, mods, hard, bet,
-          offer [3 gear]|null, camp [3 event ids]|null, learn [3 technique ids]|null, seconds [3 move keys]|null, rival {met, won}, log [{round, leader, win}]}
+          offer [3 gear]|null, camp [3 event ids]|null, learn [3 technique ids]|null, seconds [3 move keys]|null, rival {met, won, avoid (ids the next enemy team may not use)}, log [{round, leader, win}]}
         buy(run, k)  sell(run, 'team'|'bench', i)  roll(run)  equip(run, bagIndex, where, i)  unequip(run, where, i)  place(run, where, i, where2, j) moves or swaps, false if full
         needPath(run) [{where, i, u}] form 2+ fighters still without a path   setPath(run, where, i, 0|1)   arrange(run) sensible formation for the current team
-        foe(run) the next opponent {leader, name, title, rule, text, say, power, hard, arena, team[6], again null|'won'|'lost'}   canHard(run) prize(run) set run.hard = true to accept
+        foe(run) the next opponent {leader, name, title, rule, short, text, say, power, hard, arena, team[6], again null|'won'|'lost'}   canHard(run) prize(run) set run.hard = true to accept
         next(run, win) after a match; then take(run, gearId), camp(run, eventId, where, i), learn(run, techId), learnSecond(run, key). All return true when they worked.
         camp events with `pick: true` need a fighter (where, i); campOk(run, id, where, i) tells if it is allowed. canCamp(run, id) for the card.
 OTHER   setCaptain(c) c = {name, el, tr, style, key, mod, move (its name), say, look}   capForm(round)  teamSize(round)  income(round)  sellFor(u)  bonuses(team, tech) {key: {n, lv}}
@@ -261,15 +261,15 @@ LF('jinx', 'Jack Twice', 'iron', 'trick', 860, 62, .95, 'far', 'charged', ['Borr
 LF('ulla', 'Pack Mother Ulla', 'wind', 'beast', 950, 56, .9, 'melee', 'front', ['Call the Pack', { haste: .15, pow: .12, who: 'team' }], 'Touch one of mine. Go on.', 'Raised nineteen champions and four actual wolves.', 'braid white cat thick s4 furs cream brown axe ears tail tall feathers scar arms');
 LF('kuro', 'Ryker', 'bolt', 'rival', 780, 60, .95, 'melee', 'strong', ['Dead Heat', { x: 3.6, aim: 'strong' }], 'You and me. Everyone else is scenery.', 'Your oldest rival. He says you started it.', 'spikes grey sharp cocky s4 coat navy red twin eyepatch swords average sparks bandage back');
 const LEADERS = [
-  { id: 'brasso', rule: 'wall', title: 'The Wall Coach', text: 'Every 7 s his front row gets a new shield.', hint: 'Reach the back row, or drag it forward.', arena: 'gym' }, { id: 'mei', rule: 'swap', title: 'The Turning Stage', text: 'Every 8 s her front and back rows trade places.', hint: 'Watch who comes forward, then strike.', arena: 'lantern' },
-  { id: 'volkov', rule: 'baton', title: 'The Conductor', text: 'When he winds up, every teammate with 60 energy winds up with him.', hint: 'Save a stun or a brace for his signal.', arena: 'crowd' }, { id: 'vesper', rule: 'feast', title: 'The Hungry Countess', text: 'Each time one of yours falls, her whole team heals 25%.', hint: 'Keep everyone standing, or beat her first.', arena: 'ruin' },
-  { id: 'cass', rule: 'floor', title: 'The Boiler Queen', text: 'The floor under your front row burns.', hint: 'Keep your front row small and sturdy.', arena: 'neon' }, { id: 'tidemar', rule: 'wave', title: 'The Pier King', text: 'Every 7 s a wave hits one column of yours and swaps its rows.', hint: 'Pick fighters who can stand in either row.', arena: 'rain' },
-  { id: 'jinx', rule: 'copy', title: 'The Copycat', text: 'He uses the last special you used, 30% stronger.', hint: 'Mind which special you use last.', arena: 'fog' }, { id: 'ulla', rule: 'pack', title: 'The Pack', text: 'Each time one of hers falls, the others gain 15% attack and speed.', hint: 'Hurt them evenly, then finish them together.', arena: 'snow' },
-  { id: 'kuro', rule: 'duel', title: 'Your Rival', text: 'His whole team hunts your captain and deals 20% more to them.', hint: 'Put a Guardian in front of your captain.', arena: 'train', rival: true, won: 'You beat me once. I trained. My team starts with 25 energy.', lost: 'You again? I brought my spare gloves.' },
-  { id: 'dark', rule: 'mirror', title: 'The Dark Mirror', text: 'Your two best fighters stand with it. When your captain uses a special, its own is ready at once.', hint: 'Hold a stun for right after your captain\'s special.', arena: 'crowd', last: true },
+  { id: 'brasso', rule: 'wall', short: 'New shields', title: 'The Wall Coach', text: 'Every 7 s his front row gets a new shield.', hint: 'Reach the back row, or drag it forward.', arena: 'gym' }, { id: 'mei', rule: 'swap', short: 'Rows swap', title: 'The Turning Stage', text: 'Every 8 s her front and back rows trade places.', hint: 'Watch who comes forward, then strike.', arena: 'lantern' },
+  { id: 'volkov', rule: 'baton', short: 'All wind up', title: 'The Conductor', text: 'When he winds up, every teammate with 60 energy winds up with him.', hint: 'Save a stun or a brace for his signal.', arena: 'crowd' }, { id: 'vesper', rule: 'feast', short: 'They feast', title: 'The Hungry Countess', text: 'Each time one of yours falls, her whole team heals 25%.', hint: 'Keep everyone standing, or beat her first.', arena: 'ruin' },
+  { id: 'cass', rule: 'floor', short: 'Hot floor', title: 'The Boiler Queen', text: 'The floor under your front row burns.', hint: 'Keep your front row small and sturdy.', arena: 'neon' }, { id: 'tidemar', rule: 'wave', short: 'Wave hits', title: 'The Pier King', text: 'Every 7 s a wave hits one column of yours and swaps its rows.', hint: 'Pick fighters who can stand in either row.', arena: 'rain' },
+  { id: 'jinx', rule: 'copy', short: 'Copies you', title: 'The Copycat', text: 'He uses the last special you used, 30% stronger.', hint: 'Mind which special you use last.', arena: 'fog' }, { id: 'ulla', rule: 'pack', short: 'Pack rage', title: 'The Pack', text: 'Each time one of hers falls, the others gain 15% attack and speed.', hint: 'Hurt them evenly, then finish them together.', arena: 'snow' },
+  { id: 'kuro', rule: 'duel', short: 'Hunts captain', title: 'Your Rival', text: 'His whole team hunts your captain and deals 20% more to them.', hint: 'Put a Guardian in front of your captain.', arena: 'train', rival: true, won: 'You beat me once. I trained. My team starts with 25 energy.', lost: 'You again? I brought my spare gloves.' },
+  { id: 'dark', rule: 'mirror', short: 'Mirrors you', title: 'The Dark Mirror', text: 'Your two best fighters stand with it. When your captain uses a special, its own is ready at once.', hint: 'Hold a stun for right after your captain\'s special.', arena: 'crowd', last: true },
 ].map(l => ({ ...l, fighter: l.id === 'dark' ? 'dark' : 'l-' + l.id, get name() { return byId[this.fighter].name; }, get say() { return byId[this.fighter].say; } })), leaderById = Object.fromEntries(LEADERS.map(l => [l.id, l]));
 
-const FORM = [0, 1, 1.75, 2.9], WINS = 8, LIVES = 3, ROLL = 1, SHOP = 5, BENCH = 4, CHAIN = 1.6, OVER = 150, POWER = [.75, 1, 1.09, 1.32, 1.4, 1.42, 1.55, 1.78];
+const FORM = [0, 1, 1.75, 2.9], WINS = 8, LIVES = 3, ROLL = 1, SHOP = 5, BENCH = 4, CHAIN = 1.6, OVER = 150, POWER = [.75, .97, 1.13, 1.36, 1.44, 1.48, 1.58, 1.71];
 const maxLives = run => run.rank >= 7 ? 2 : LIVES, teamSize = round => Math.min(5, 3 + Math.floor((round - 1) / 2)), income = (round, rank = 0) => (round === 1 ? 6 : 7 + Math.floor(round / 2)) - (rank >= 4 && round > 1 ? 1 : 0);
 const sellFor = u => u.id === 'cap' ? 0 : Math.max(1, byId[u.id].cost * [0, 1, 2, 4][u.form] - 1);
 function rng(n) { let a = n >>> 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.pick = x => x[Math.floor(f() * x.length)]; return f; }
@@ -286,7 +286,7 @@ function build(u) { const f = byId[u.id], p = u.form >= 2 && u.path != null ? f.
 /* ---- one fight ---- */
 const HIT = .36, BIG = .58, GAIN = 11, PAIN = 4; // how hard normal hits and specials land, energy for hitting and for being hit
 function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
-  const A = this, U = [], D = .05, tech = opts.tech || [], T = k => tech.includes(k), MD = opts.mods || {}, PK = opts.perk || {}, rule = opts.rule || null, rank = opts.rank || 0, big = rank >= 6 ? 1.4 : 1;
+  const A = this, U = [], D = .05, tech = opts.tech || [], T = k => tech.includes(k), MD = opts.mods || {}, PK = opts.perk || {}, rule = opts.rule || null, rank = opts.rank || 0, big = rank >= 6 ? 1.4 : 1, RUSH = opts.rush || 40, STEEP = opts.rush ? 3 : 8;
   const B = [bonuses(mine, tech), bonuses(theirs)], lv = (s, k) => B[s][k] ? B[s][k].lv : 0, used = {}, LINK = CHAIN + (T('beat') ? 1 : 0) + (MD.link || 0) + (arena === 'lantern' ? 1 : 0), CB = (arena === 'lantern' ? 1.4 : 1) * (MD.combo || 1);
   let log = [], t = 0, sec = 0, tick = 0, wave = 0, slide = 0, rushed = false, ended = false, windGap = [0, 0], lastMine = null; const chain = [{ n: 0, t: -9 }, { n: 0, t: -9 }], echo = [];
   const every = { wall: 7, swap: 8, wave: 7 }[rule] || 0;
@@ -294,11 +294,11 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   [[mine, opts.power0 || 1], [theirs, power]].forEach(([team, pw], side) => team.map((u, i) => u && { ...u, slot: u.slot == null || team.length === 6 ? i : u.slot }).filter(Boolean).sort((a, b) => a.slot - b.slot).forEach((u, i) => {
     const { f, move, pas } = build(u), G = u.gear || null, cp = u.id === 'cap' && !side, plus = u.plus || {}, m = FORM[u.form] * pw, bo = lv(side, 'bolt'), wi = lv(side, 'wind'), gu = lv(side, 'guard');
     const mem = x => f.el === x || f.tr === x || cp && T('faces') && !!TROPES[x] || isBadge(G) && G.slice(3) === x;
-    const hp = Math.round(f.hp * m * (1 + (plus.hp || 0) + (side ? 0 : PK.hp || 0)) * (f.leader ? 1.25 : 1) * (G === 'belt' ? 1.25 : isBadge(G) ? 1.08 : G === 'boots' || G === 'cloak' ? 1.12 : 1) * (pas === 'tough' ? 1.25 : 1) * (arena === 'glass' ? .75 : 1));
+    const hp = Math.round(f.hp * m * (1 + (plus.hp || 0) + (side ? 0 : PK.hp || 0)) * (f.leader ? 1.25 : 1) * (opts.health || 1) * (G === 'belt' ? 1.25 : isBadge(G) ? 1.08 : G === 'boots' || G === 'cloak' ? 1.12 : 1) * (pas === 'tough' ? 1.25 : 1) * (arena === 'glass' ? .75 : 1));
     let sh = (gu === 2 ? .4 : gu && u.slot < 3 ? .2 : 0) + (G === 'plate' ? .3 : 0) + (pas === 'shield' ? .25 : 0) + (!side && u.slot < 3 ? MD.shield || 0 : 0);
     U.push({ n: U.length, side, slot: u.slot, f, id: u.id, form: u.form, gear: G, path: u.path == null ? null : u.path, pas, mem, move, move2: cp && u.second ? MOVES[u.second] : null, mod: cp ? f.mod : null, leader: !!f.leader, max: hp, hp, sh: sh * hp,
       atk: f.atk * m * (1 + (plus.atk || 0) + (side ? 0 : PK.atk || 0)) * (G === 'wraps' ? 1.22 : 1) * (pas === 'strong' ? 1.2 : 1), spd: f.spd * (1 + (plus.spd || 0)) * (bo === 2 ? 1.35 : bo && mem('bolt') ? 1.35 : 1) * (G === 'shoes' ? 1.25 : 1) * (pas === 'quick' ? 1.2 : 1) * (arena === 'neon' ? 1.25 : 1) * (side ? 1 - (MD.foeSlow || 0) : 1 + (MD.haste || 0)),
-      cd: .5 + i * .13 + side * .05, en: Math.min(100, (cp && T('opener') ? 100 : 0) + [0, 30, 50][lv(side, 'mentor')] + (G === 'pill' ? 60 : 0) + (pas === 'ready' ? 60 : 0) + (side ? opts.foeEnergy || 0 : MD.energy || 0)), dodge: (wi === 2 ? 4 : wi && mem('wind') ? 2 : 0) + (G === 'cloak' ? 6 : 0) + (pas === 'dodge' ? 3 : 0),
+      cd: .5 + i * .13 + side * .05, en: Math.min(100, (cp && T('opener') ? 100 : 0) + [0, 30, 50][lv(side, 'mentor')] + (G === 'pill' ? 60 : 0) + (pas === 'ready' ? 60 : 0) + (side ? opts.foeEnergy || 0 : MD.energy || 0) + (opts.energy || 0)), dodge: (wi === 2 ? 4 : wi && mem('wind') ? 2 : 0) + (G === 'cloak' ? 6 : 0) + (pas === 'dodge' ? 3 : 0),
       stun: 0, wind: 0, windMax: 0, target: -1, alt: false, burn: [], pow: 1, haste: 1, taunt: 0, braced: false, hit: 9, dmg: 0, healed: 0, up: [G === 'phoenix' ? .3 : 0, pas === 'rise' ? .35 : 0, cp && T('stand') ? .5 : 0].filter(Boolean), mark: side && f.leader && MD.mark ? 1 + MD.mark : 1 });
   }));
   const live = s => U.filter(u => u.side === s && u.hp > 0), alive = u => u && u.hp > 0, put = (...a) => { a.unshift(Math.round(t * 100) / 100); log.push(a); }, over_ = () => { let a = 0, b = 0; for (let i = 0; i < U.length; i++) if (U[i].hp > 0) { if (U[i].side) b = 1; else a = 1; } return !a || !b; }, col = u => u.slot % 3, row = u => u.slot < 3 ? 0 : 1;
@@ -306,7 +306,8 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
   const open = e => row(e) === 0 || !at(e.side, e.slot - 3), top = u => u.id === 'cap' && !u.side && T('limit') ? 200 : OVER, cost = u => u.mod === 'quick' ? 80 : 100;
   const gain = (u, n) => { if (alive(u)) u.en = Math.max(0, Math.min(top(u), u.en + n * (u.id === 'cap' && !u.side && T('breath') ? 1.35 : 1) * [1, .8, .62][lv(1 - u.side, 'trick')] * (u.gear === 'radio' ? 1.3 : 1) * (u.pas === 'charge' ? 1.25 : 1) * (arena === 'rain' ? 1.35 : 1) * (u.en >= 100 ? .8 : 1))); };
   const flag = u => U.some(q => q !== u && q.side === u.side && q.hp > 0 && q.gear === 'flag' && near(q, u)) ? 1.15 : 1, near = (q, u) => row(q) === row(u) && Math.abs(col(q) - col(u)) === 1 || col(q) === col(u) && row(q) === 0 && row(u) === 1;
-  const might = u => u.atk * u.pow * flag(u) * (u.id === 'cap' && !u.side && T('rage') && u.hp < u.max / 2 ? 1.5 : 1) * (1 + Math.max(0, t - 40) / 8);
+  const rushK = () => { const k = Math.max(0, t - RUSH) / STEEP; return 1 + k + (opts.rush ? k * k / 3 : 0); }; // the rush: everyone hits harder every second
+  const might = u => u.atk * u.pow * flag(u) * (u.id === 'cap' && !u.side && T('rage') && u.hp < u.max / 2 ? 1.5 : 1) * rushK();
   const heal = (u, n, show) => { if (!alive(u)) return; const k = Math.min(u.max - u.hp, n * (arena === 'ruin' ? .5 : 1)); u.hp += k; u.healed += k; if (show && k >= 1) put('heal', u.n, Math.round(k)); };
   const pickBy = (l, fn) => l.reduce((a, b) => fn(b) > fn(a) + 1e-9 ? b : a), solid = u => u.gear === 'boots';
 
@@ -361,21 +362,21 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
     if (key === 'dark+iron') foes.forEach(e => { if (e.hp < e.max * .2 * z) { e.up = []; e.dodge = 0; hurt(v, e, (e.hp + e.sh) * 4, 'big'); } else hit(e, .5); });
   }
   // Applies a move. e is the target, x the strength.
-  function apply(u, m, e, x, half) {
-    const cap = u.mod, p = might(u) * BIG * x * half, soft = (1 + (x - 1) * .6) * half * (cap === 'wide' && !m.x ? 1.25 : 1), foes = touch(m, e && e.side !== u.side ? e : aimSpecial(u, m)), main = foes.includes(e) ? e : foes[0], us = pals(u, m, e), br = m.breaks || u.gear === 'horn' || cap === 'breaker', buff = (l, w, fn) => l.forEach(q => { if (alive(q)) { fn(q); put('buff', q.n, w); } });
+  function apply(u, m, e, x, half, again) {
+    const cap = u.mod, p = might(u) * BIG * x * half, soft = (again ? x : 1 + (x - 1) * .6) * half * (cap === 'wide' && !m.x ? 1.25 : 1), foes = touch(m, e && e.side !== u.side ? e : aimSpecial(u, m)), main = foes.includes(e) ? e : foes[0], us = pals(u, m, e), br = m.breaks || u.gear === 'horn' || cap === 'breaker', buff = (l, w, fn) => l.forEach(q => { if (alive(q)) { fn(q); put('buff', q.n, w); } });
     let dealt = 0; for (const q of foes) {
       if (!alive(q)) continue; if (m.sec) stun(u, q, m.sec * (half < 1 ? .5 : Math.min(1.4, soft))); if (br) counter(u, q); if (m.x) { const k = m.x * (m.kill && q.hp < q.max * .3 ? 2 : 1); if (hurt(u, q, p * k, 'big')) dealt += p * k; }
-      if (!alive(q)) continue; if (m.burn) burn(u, q, 1.4 * half); if (m.drain) { q.en = Math.max(0, q.en - m.drain * soft); put('buff', q.n, 'Drained'); } if (m.weak) { q.pow = Math.max(.4, q.pow - m.weak * soft); put('buff', q.n, 'Weaker'); } if (m.slow) { q.haste = Math.max(.5, q.haste - m.slow * soft); put('buff', q.n, 'Slower'); }
+      if (!alive(q)) continue; if (m.burn) burn(u, q, 1.4 * half * (again ? x : 1)); if (m.drain) { q.en = Math.max(0, q.en - m.drain * soft); put('buff', q.n, 'Drained'); } if (m.weak) { q.pow = Math.max(.4, q.pow - m.weak * soft); put('buff', q.n, 'Weaker'); } if (m.slow) { q.haste = Math.max(.5, q.haste - m.slow * soft); put('buff', q.n, 'Slower'); }
     }
-    if (m.pull) for (const q of foes.sort((a, b) => row(b) - row(a)).filter((q, i, l) => l.findIndex(z => col(z) === col(q)) === i)) if (alive(q) && !solid(q)) shove(q, row(q) ? q.slot - 3 : q.slot + 3);
+    if (m.pull && !again) for (const q of foes.sort((a, b) => row(b) - row(a)).filter((q, i, l) => l.findIndex(z => col(z) === col(q)) === i)) if (alive(q) && !solid(q)) shove(q, row(q) ? q.slot - 3 : q.slot + 3);
     if (m.leech && dealt) heal(u, Math.min(dealt * m.leech, u.max * .35), true); if (m.mend) heal(u, u.max * m.mend * soft, true); if (m.heal) us.forEach(q => heal(q, q.max * m.heal * soft, true)); if (m.shield) buff(us, 'Shield', q => { q.sh = Math.min(q.max * .8, q.sh + u.max * m.shield * soft); });
-    if (m.en) buff(us.filter(q => q !== u), 'Energy', q => gain(q, m.en * soft)); if (m.dodge) buff(us, 'Dodge up', q => { q.dodge += m.dodge + (x > 1.7 ? 1 : 0); }); if (m.haste) buff(us, 'Faster', q => { q.haste = Math.min(2.2, q.haste + m.haste * soft); }); if (m.pow) buff(us, 'Stronger', q => { q.pow = Math.min(3, q.pow + m.pow * soft); }); if (m.taunt) buff([u], 'Taunt', q => { q.taunt = m.taunt * soft; });
+    if (m.en) buff(us.filter(q => q !== u), 'Energy', q => gain(q, m.en * soft)); if (m.dodge) buff(us, 'Dodge up', q => { q.dodge += again ? 0 : m.dodge + (x > 1.7 ? 1 : 0); }); if (m.haste) buff(us, 'Faster', q => { q.haste = Math.min(2.2, q.haste + m.haste * soft); }); if (m.pow) buff(us, 'Stronger', q => { q.pow = Math.min(3, q.pow + m.pow * soft); }); if (m.taunt) buff([u], 'Taunt', q => { q.taunt = m.taunt * soft; });
     if (cap === 'wide' && m.x && main) live(main.side).filter(q => !foes.includes(q) && Math.abs(col(q) - col(main)) + Math.abs(row(q) - row(main)) === 1).forEach(q => hurt(u, q, p * m.x / 3, 'big'));
     if (cap === 'breaker' && !foes.length) { const d = A.danger(); if (d) counter(u, d); } if (cap === 'scorch') (foes.length ? foes : [choose(u, live(1 - u.side), 'front')]).forEach(q => q && burn(u, q, 1.4)); if (cap === 'thirst') heal(u, u.max * .09, true);
   }
   function special(u, target, second) {
     const c = chain[u.side], own = second && u.move2 ? u.move2 : u.move, m = u.leader && rule === 'copy' && lastMine ? lastMine : own; c.n = !u.side && !A.auto && t - c.t <= LINK ? c.n + 1 : 1; c.t = t; const before = c.n > 1 ? c.who : null; c.who = u; const copied = m !== own ? 1.3 : 1; if (!u.side) { A.best = Math.max(A.best, c.n); lastMine = m; }
-    const x = Math.max(1, Math.min(top(u), u.en) / 100) * (1 + .25 * (c.n - 1)) * (u.gear === 'bomb' ? 1.25 : u.gear === 'horn' ? 1.15 : 1) * (arena === 'crowd' ? 1.3 : 1) * copied * (u.windMax ? 1.25 : 1), half = u.braced ? .5 : 1; let e = alive(target) ? target : null; if (!e || m.who !== 'ally' && e.side === u.side) e = aimSpecial(u, m);
+    const x = Math.max(1, Math.min(top(u), u.en) / 100) * (1 + .15 * (c.n - 1)) * (u.gear === 'bomb' ? 1.25 : u.gear === 'horn' ? 1.15 : 1) * (arena === 'crowd' ? 1.3 : 1) * copied * (u.windMax ? 1.25 : 1), half = u.braced ? .5 : 1; let e = alive(target) ? target : null; if (!e || m.who !== 'ally' && e.side === u.side) e = aimSpecial(u, m);
     u.en = 0; u.windMax = 0; u.braced = false; if (c.n > 1) put('link', u.n, c.n); put('move', u.n, m.name, c.n, +x.toFixed(2), e ? e.n : -1, m.kind, !!second); apply(u, m, e, x, half); if (u.mod === 'echo') echo.push({ u, m, e, x: x * .3, at: t + .6 });
     const whistle = (u.gear === 'whistle' ? 12 : 0) + (u.pas === 'cheer' ? 12 : 0); if (whistle) live(u.side).forEach(q => { if (q !== u) gain(q, whistle); }); if (u.id === 'cap' && !u.side) { if (T('speech')) live(0).forEach(q => heal(q, q.max * .06, true)); const l = ruleOn('mirror'); if (l && l.wind <= 0) { l.en = 100; put('rule', l.n, 'mirror'); } }
     if (before && !u.side) combo(before, u);
@@ -397,12 +398,12 @@ function Fight(mine, theirs, power = 1, arena = 'gym', opts = {}) {
     if (rule === 'wave') { for (let i = 0; i < 3 && !live(0).some(q => col(q) === wave % 3); i++) wave++; const c = wave++ % 3; put('rule', l.n, 'wave'); live(0).filter(q => col(q) === c).forEach(q => hurt(null, q, q.max * .07 * big, 'floor')); const l0 = live(0).filter(q => col(q) === c); if (!l0.some(solid)) l0.forEach(q => { q.slot = (q.slot + 3) % 6; put('shift', q.n, q.slot); }); }
   }
   function finish() { if (!ended && (over_() || t >= 90)) { ended = true; A.rule.left = null; put('over', A.win() ? 0 : 1); } }
-  A.rule = { id: rule, left: every || null };
+  A.rule = { id: rule, short: rule ? LEADERS.find(l => l.rule === rule).short : '', left: every || null };
   A.step = () => {
-    log = []; if (ended) return log; t += D; sec += D; A.time = t; windGap[0] -= D; windGap[1] -= D; if (!rushed && t >= 40) { rushed = true; put('rush'); }
+    log = []; if (ended) return log; t += D; sec += D; A.time = t; windGap[0] -= D; windGap[1] -= D; if (!rushed && t >= RUSH) { rushed = true; put('rush'); }
     if (every && boss()) { tick += D; if (tick >= every - 1e-9) { tick = 0; pulse(); } A.rule.left = every - tick; } else if (every) A.rule.left = null;
     if (arena === 'train') { slide += D; if (slide >= 10 - 1e-9) { slide = 0; U.filter(q => q.hp > 0).forEach(q => { q.slot = (q.slot < 3 ? 0 : 3) + (q.slot + 1) % 3; put('shift', q.n, q.slot); }); } }
-    for (let i = echo.length - 1; i >= 0; i--) if (t >= echo[i].at) { const { u, m, e, x } = echo.splice(i, 1)[0]; if (alive(u) && live(1 - u.side).length) { put('echo', u.n, m.name); apply(u, m, alive(e) ? e : aimSpecial(u, m), x, 1); } }
+    for (let i = echo.length - 1; i >= 0; i--) if (t >= echo[i].at) { const { u, m, e, x } = echo.splice(i, 1)[0]; if (alive(u) && live(1 - u.side).length) { put('echo', u.n, m.name); apply(u, m, alive(e) ? e : aimSpecial(u, m), x, 1, true); } }
     if (sec >= 1 - 1e-9) {
       sec = 0; for (const u of U) { if (!alive(u)) continue; const w = [0, .01, .024][lv(u.side, 'tide')] + (u.pas === 'regen' ? .015 : 0) + (u.gear === 'tea' ? .015 : 0) + (u.side ? 0 : MD.regen || 0); if (w) heal(u, u.max * w); }
       for (const u of U) { if (!alive(u) || !u.burn.length) continue; const n = u.burn.reduce((s, b) => s + b.n, 0); u.burn.forEach(b => b.left--); u.burn = u.burn.filter(b => b.left > 0); hurt(null, u, n, 'burn'); }
@@ -435,16 +436,18 @@ function formation(units) {
 }
 function opponent(seed, round, rank = 0, hard = false, run = null) {
   const id = schedule(seed)[round - 1], l = leaderById[id], lf = byId[l.fighter], r = rng(seed * 31 + round * 977 + (hard ? 40009 : 0)), size = teamSize(round), max = round < 3 ? 3 : 4, again = l.rival && round > 3 && run && run.rival && run.rival.met ? run.rival.won ? 'won' : 'lost' : null;
-  const el = l.last ? r.pick(Object.keys(ELEMENTS)) : lf.el, tr = l.last ? 'rival' : lf.tr, score = f => (f.el === el ? 1 : 0) + (f.tr === tr ? 1 : 0) + r() * 1.3, pool = FIGHTERS.filter(f => f.cost <= max).map(f => [score(f), f]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  const el = l.last ? r.pick(Object.keys(ELEMENTS)) : lf.el, tr = l.last ? 'rival' : lf.tr, skip = run ? run.rival && run.rival.avoid || all(run).map(u => u.id) : [], score = f => (f.el === el ? 1 : 0) + (f.tr === tr ? 1 : 0) + r() * 1.3, pool = FIGHTERS.filter(f => f.cost <= max).map(f => [score(f), f]).sort((a, b) => b[0] - a[0]).map(x => x[1]).filter(f => !skip.includes(f.id));
   const lead = { id: l.fighter, form: [1, 1, 1, 2, 2, 2, 3, 3][round - 1], gear: null, path: null }, team = [lead];
   if (l.last && run) [...run.team, ...run.bench].filter(u => u && u.id !== 'cap').sort((a, b) => worth(b) - worth(a)).slice(0, 2).forEach(u => { if (!team.some(x => x.id === u.id)) team.push({ id: u.id, form: Math.max(2, u.form), gear: null, path: u.path == null ? 0 : u.path }); });
   const strong = [0, 0, 1, 1, 2, 2, 3, 3][round - 1] + (rank >= 5 ? 1 : 0); for (const f of pool) { if (team.length >= size) break; if (!team.some(x => x.id === f.id)) { const form = team.length <= strong ? 2 : 1; team.push({ id: f.id, form, gear: null, path: form > 1 ? r() < .5 ? 0 : 1 : null }); } }
   if (!team.some(u => byId[u.id].reach === 'melee')) { const g = pool.find(f => f.tr === 'guard' && !team.some(x => x.id === f.id)); team[team.length - 1] = { ...team[team.length - 1], id: g.id }; }
   const gear = [0, 0, 1, 1, 2, 2, 3, 4][round - 1] + (rank >= 3 ? 1 : 0); for (let i = 0; i < Math.min(gear, team.length); i++) team[i].gear = r.pick(PLAIN).id;
-  const mods = run && run.mods || {}; return { leader: id, name: lf.name, title: l.title, rule: l.rule, text: l.text, hint: l.hint, say: again ? l[again] : lf.say, again, round, power: POWER[round - 1] * (1 + rank * .03) * (hard ? 1.13 : 1) * (1 + (mods.foeUp || 0)), energy: again === 'won' ? 25 : 0, hard, arena: round === 1 ? ARENAS[0] : r() < .5 ? arenaById[l.arena] : r.pick(ARENAS), team: formation(team) };
+  const mods = run && run.mods || {}; return { leader: id, name: lf.name, title: l.title, rule: l.rule, short: l.short, text: l.text, hint: l.hint, say: again ? l[again] : lf.say, again, round, power: POWER[round - 1] * (1 + rank * .03) * (hard ? 1.13 : 1) * (1 + (mods.foeUp || 0)), energy: again === 'won' ? 25 : 0, hard, arena: round === 1 ? ARENAS[0] : l.last ? arenaById.crowd : r() < .5 ? arenaById[l.arena] : r.pick(ARENAS), team: formation(team) };
 }
+// The first matches are short: a head start in energy, less health, and the rush comes sooner.
+const EARLY = { 1: { energy: 40, health: .78, rush: 25 }, 2: { rush: 28 } };
 const foe = run => opponent(run.seed, Math.min(WINS, run.round), run.rank, run.hard, run);
-function begin(run, auto) { const o = foe(run), f = new Fight(run.team, o.team, o.power, o.arena.id, { auto, tech: run.tech, mods: run.mods, perk: run.perk, rule: o.rule, rank: run.rank, foeEnergy: o.energy }); f.foe = o; return f; }
+function begin(run, auto) { const o = foe(run), f = new Fight(run.team, o.team, o.power, o.arena.id, { auto, tech: run.tech, mods: run.mods, perk: run.perk, rule: o.rule, rank: run.rank, foeEnergy: o.energy, ...EARLY[run.round] }); f.foe = o; return f; }
 
 const canHard = round => round > 1 && round < WINS, prize = run => { const g = rng(run.seed * 7 + run.round * 53), k = Object.keys(PRIZES).filter(x => x !== 'life' || run.lives < maxLives(run)); return g.pick(k); };
 const all = run => [...run.team, ...run.bench].filter(Boolean), cap = run => all(run).find(u => u.id === 'cap'), plus = (u, k, v) => { u.plus = { ...u.plus, [k]: +(((u.plus || {})[k] || 0) + v).toFixed(3) }; };
@@ -469,7 +472,7 @@ const CAMP = [
   { id: 'mats', name: 'Tape the shields', text: 'Next match: your front row starts with a 25% shield.', go: r => { r.mods.shield = .25; } },
   { id: 'repair', name: 'Repair shop', text: 'Get a piece of gear from the scrap box.', go: (r, u, g) => { r.bag.push(g.pick(PLAIN).id); } },
   { id: 'badge', name: 'The badge maker', text: 'Get a badge for the element or role your team has most of.', go: (r, u, g) => { const b = bonuses(r.team), k = Object.keys(b).sort((a, c) => (b[c].lv < 2 ? b[c].n : 0) - (b[a].lv < 2 ? b[a].n : 0) || (a < c ? -1 : 1)); const x = ELEMENTS[k[0]] ? 'el-' : 'tr-'; r.bag.push(x + k[0]); } },
-  { id: 'runaway', name: 'A runaway star', text: 'A strong fighter joins your bench.', ok: r => r.bench.includes(null) && r.round > 1, go: (r, u, g) => { r.bench[r.bench.indexOf(null)] = { id: g.pick(FIGHTERS.filter(f => f.cost === 4)).id, form: 1, gear: null, slot: null, path: null }; merge(r); } },
+  { id: 'runaway', name: 'A runaway star', text: 'A strong fighter joins your bench.', ok: r => r.bench.includes(null) && r.round > 1, go: (r, u, g) => { r.bench[r.bench.indexOf(null)] = { id: g.pick(FIGHTERS.filter(f => f.cost === 4 && !theirs(r).includes(f.id))).id, form: 1, gear: null, slot: null, path: null }; merge(r); } },
   { id: 'night', name: 'The long night', text: 'Pay 3. A first-form fighter reaches the second form.', pick: true, ok: (r, u) => r.gold >= 3 && r.round > 1 && (u ? u.id !== 'cap' && u.form === 1 : all(r).some(x => x.id !== 'cap' && x.form === 1)), go: (r, u) => { r.gold -= 3; u.form = 2; merge(r); } },
   { id: 'talk', name: 'Talk it over', text: 'A fighter changes to their other path and gains 10% health for good.', pick: true, ok: (r, u) => u ? u.path != null && u.id !== 'cap' : all(r).some(x => x.path != null && x.id !== 'cap'), go: (r, u) => { u.path = 1 - u.path; plus(u, 'hp', .1); } },
 ], campById = Object.fromEntries(CAMP.map(c => [c.id, c]));
@@ -499,9 +502,12 @@ function place(run, a, i, b, j) { const u = run[a][i], v = run[b][j]; if (!u || 
 function arrange(run) { const t = formation(run.team.filter(Boolean)); run.team = t; fix(run); return true; }
 const needPath = run => ['team', 'bench'].flatMap(where => run[where].map((u, i) => u && u.form >= 2 && u.path == null && byId[u.id].paths.length ? { where, i, u } : null).filter(Boolean));
 function setPath(run, a, i, p) { const u = run[a][i]; if (!u || u.form < 2 || u.path != null || p !== 0 && p !== 1 || !byId[u.id].paths.length) return false; u.path = p; return true; }
-function newRun(seed, rank = 0) { const run = { v: 3, seed, rank, round: 1, lives: rank >= 7 ? 2 : LIVES, gold: income(1), team: Array(6).fill(null), bench: Array(BENCH).fill(null), bag: [], offer: null, camp: null, learn: null, seconds: null, second: null, shop: [], rolls: 0, fights: 0, lock: false, tech: [], perk: { atk: 0, hp: 0 }, mods: {}, sponsor: 0, bet: 0, hard: false, rival: { met: false, won: false }, log: [] }; run.team[byId.cap.reach === 'far' ? 4 : 1] = unit('cap'); fix(run); fill(run); return run; }
+function newRun(seed, rank = 0) { const run = { v: 3, seed, rank, round: 1, lives: rank >= 7 ? 2 : LIVES, gold: income(1), team: Array(6).fill(null), bench: Array(BENCH).fill(null), bag: [], offer: null, camp: null, learn: null, seconds: null, second: null, shop: [], rolls: 0, fights: 0, lock: false, tech: [], perk: { atk: 0, hp: 0 }, mods: {}, sponsor: 0, bet: 0, hard: false, rival: { met: false, won: false }, log: [] }; run.team[byId.cap.reach === 'far' ? 4 : 1] = unit('cap'); fix(run); meet(run); fill(run); return run; }
+// Fixes who the next enemy team may not use: your fighters and the cards already on the table. The shop then keeps the enemy's fighters out, so no fighter stands on both sides.
+function meet(run) { run.rival.avoid = [...new Set([...all(run).map(u => u.id), ...(run.lock ? run.shop.filter(Boolean) : [])])]; }
+const theirs = run => { const own = all(run).map(u => u.id); return [false, true].flatMap(h => opponent(run.seed, Math.min(WINS, run.round), run.rank, h, run).team).filter(u => u && !own.includes(u.id)).map(u => u.id); };
 // One card in the shop often shows a fighter you already have.
-function fill(run) { run.rolls++; const r = rng(run.seed + run.rolls * 7919), n = run.round, w = { 2: Math.max(4, 11 - n), 3: 6, 4: Math.min(6, n) }, bag = FIGHTERS.flatMap(f => Array(w[f.cost]).fill(f.id)), mine = all(run).filter(u => u.id !== 'cap' && u.form < 3); run.shop = Array.from({ length: SHOP }, () => r.pick(bag)); if (mine.length && r() < .5) run.shop[Math.floor(r() * SHOP)] = r.pick(mine).id; }
+function fill(run) { run.rolls++; const r = rng(run.seed + run.rolls * 7919), n = run.round, w = { 2: Math.max(4, 11 - n), 3: 6, 4: Math.min(6, n) }, no = theirs(run), bag = FIGHTERS.filter(f => !no.includes(f.id)).flatMap(f => Array(w[f.cost]).fill(f.id)), mine = all(run).filter(u => u.id !== 'cap' && u.form < 3); run.shop = Array.from({ length: SHOP }, () => r.pick(bag)); if (mine.length && r() < .5) run.shop[Math.floor(r() * SHOP)] = r.pick(mine).id; }
 function roll(run) { if (run.gold < ROLL) return false; run.gold -= ROLL; fill(run); return true; }
 function next(run, win) {
   const o = foe(run), g = rng(run.seed * 13 + run.fights * 331); run.fights++; run.log.push({ round: run.round, leader: o.leader, win: !!win, hard: run.hard }); if (o.leader === 'kuro' && !run.rival.met) run.rival = { met: true, won: !!win };
@@ -510,7 +516,7 @@ function next(run, win) {
   if (win) { if ([2, 4, 6].includes(run.round)) { const q = rng(run.seed * 5 + run.round * 71), l = Object.keys(TECHS).filter(k => !run.tech.includes(k)); run.learn = []; while (run.learn.length < 3) run.learn.push(l.splice(Math.floor(q() * l.length), 1)[0]); } if (run.round === 4) { const q = rng(run.seed * 9 + 5), l = Object.keys(MOVES).filter(k => k !== byId.cap.move.key); run.seconds = []; while (run.seconds.length < 3) run.seconds.push(l.splice(Math.floor(q() * l.length), 1)[0]); } run.round++; } else run.lives--;
   if (run.round > WINS || run.lives <= 0) { run.offer = run.camp = run.learn = run.seconds = null; return; }
   const r = run.round; run.gold += income(r, run.rank) + run.sponsor; const c = cap(run); if (c) c.form = capForm(r);
-  const of = [g.pick(PLAIN)]; while (of.length < 3) { const x = g.pick(of.length === 2 ? BADGE : PLAIN); if (!of.includes(x)) of.push(x); } run.offer = of.map(x => x.id);
+  meet(run); const of = [g.pick(PLAIN)]; while (of.length < 3) { const x = g.pick(of.length === 2 ? BADGE : PLAIN); if (!of.includes(x)) of.push(x); } run.offer = of.map(x => x.id);
   const l = CAMP.filter(e => !e.ok || e.ok(run)).filter(e => !(run.lastCamp || []).includes(e.id)); run.camp = []; if (run.lives === 1 && l.some(e => e.id === 'rest') && g() < .6) { run.camp.push('rest'); l.splice(l.findIndex(e => e.id === 'rest'), 1); } while (run.camp.length < 3) run.camp.push(l.splice(Math.floor(g() * l.length), 1)[0].id); run.lastCamp = run.camp.slice();
   if (!run.lock) fill(run); run.lock = false;
 }
