@@ -19,7 +19,7 @@ const label = code => { if (!code) return 'None'; if (PRETTY[code] !== undefined
 
 let canvas = null, state = 'off', f = null, mode = 'mouse', cb = () => {}, capturing = null, lastTouch = -1e9, cursor = '', hover = null, hx = 0, hy = 0, aimShown = false;
 const opts = { cast: 'quick' }, binds = { ...DEFAULTS }, mouse = { x: 0, y: 0, seen: false };
-let armed = null /* {n, second, from, x, y} */, grab = null /* a finger or button that went down on one of your own fighters */, queue = [];
+let armed = null /* {n, second, from, x, y} */, grab = null /* the mouse button that went down on one of your own fighters */, queue = [];
 const stage = (k, a, b) => { const s = window.Stage; if (!s || typeof s[k] !== 'function') return undefined; try { return s[k](a, b); } catch (e) { return undefined; } };
 const setMode = m => { if (m === mode) return; mode = m; document.documentElement.dataset.input = m; if (m === 'touch') setHover(null); cb('mode', m); };
 const unit = n => f && f.units[n], alive = n => { const u = unit(n); return !!u && u.hp > 0; }, mine = () => f ? f.units.filter(u => !u.side) : [], live = () => state === 'play' && !!f;
@@ -46,10 +46,11 @@ function cast(n, target = null, second = false, quiet) {
   const o = queue.find(q => q.n === n && q.second === second); if (o) { if (target !== null) o.target = target; o.left = BUFFER; } else if (queue.length < 10) queue.push({ n, target, second, left: BUFFER, near: near(u) });
   if (!quiet && !f.ready(n) && !(f.canBrace && f.canBrace(n)) && !near(u)) deny(n, 'wait'); return true;
 }
+let rescue = null; // while the counter lesson is on, a special that can stop the charging enemy goes to it wherever the cursor is
 function deny(n, why) { cb('deny', { n, why }); return false; }
 function take(g) { // in the order they were pressed. One that is not ready yet lets the others pass
   for (let i = 0; i < queue.length; i++) { const o = queue[i], u = g.units[o.n]; if (!u || u.hp <= 0) { queue.splice(i--, 1); continue; } const brace = !g.ready(o.n) && g.canBrace && g.canBrace(o.n); if (!g.ready(o.n) && !brace) continue; queue.splice(i, 1);
-    if (o.target !== null && !(g.units[o.target] && g.units[o.target].hp > 0)) o.target = null; if (o.target === null && g.danger && g.canCounter && g.canCounter(o.n)) { const d = g.danger(), m = moveOf(u, o.second); if (d && m && m.who !== 'ally') o.target = d.n; } return o; } // no target given: stop the special that lands first
+    if (o.target !== null && !(g.units[o.target] && g.units[o.target].hp > 0)) o.target = null; if (rescue !== null && g.units[rescue] && g.units[rescue].hp > 0 && g.units[rescue].wind > 0 && g.canCounter(o.n) && moveOf(u, o.second)?.who !== 'ally') o.target = rescue; if (o.target === null && g.danger && g.canCounter && g.canCounter(o.n)) { const d = g.danger(), m = moveOf(u, o.second); if (d && m && m.who !== 'ally') o.target = d.n; } return o; } // no target given: stop the special that lands first
   return null;
 }
 function age(dt) { for (let i = 0; i < queue.length; i++) { const o = queue[i]; if ((o.left -= dt) <= 1e-6) { queue.splice(i--, 1); if (o.near) deny(o.n, 'wait'); } } }
@@ -107,11 +108,17 @@ function setBinds(b) { Object.assign(binds, DEFAULTS); if (b && typeof b === 'ob
 
 /* ---- touch: tap one of yours to use the special, pull to a target to choose, tap an enemy to focus ---- */
 function touchDown(e) {
-  if (e.pointerType === 'mouse') return; lastTouch = now(); setMode('touch'); cb('any'); drop(); if (!live() || onUi(e)) return; e.preventDefault();
-  if (armed && armed.from !== 'drag') { if (!fire(e.clientX, e.clientY)) cancel(); return; } if (grab) return; const n = pick(e.clientX, e.clientY, 46); if (n === null) return; if (unit(n).side) cb('focus', f.focused === n ? null : n); else grab = { n, x: e.clientX, y: e.clientY, id: e.pointerId, far: false };
+  if (e.pointerType === 'mouse') return; lastTouch = now(); setMode('touch'); cb('any'); drop(); if (!live()) return; const c = cardAt(e); if (c) { c.x = e.clientX; c.y = e.clientY; cards.set(e.pointerId, c); } if (onUi(e)) return; e.preventDefault();
+  if (armed && armed.from !== 'drag') { if (!fire(e.clientX, e.clientY)) cancel(); return; } const n = pick(e.clientX, e.clientY, 46); if (n === null) return; if (unit(n).side) cb('focus', f.focused === n ? null : n); else fingers.set(e.pointerId, { n, x: e.clientX, y: e.clientY, far: false });
 }
-function touchMove(e) { if (e.pointerType === 'mouse') return; lastTouch = now(); if (!grab || grab.id !== e.pointerId) return; if (!grab.far && hyp(e.clientX - grab.x, e.clientY - grab.y) > 16) grab.far = true; if (grab.far) drag(grab.n, e.clientX, e.clientY, 'move'); }
-function touchUp(e) { if (e.pointerType === 'mouse') return; lastTouch = now(); if (!grab || grab.id !== e.pointerId) return; const g = grab; grab = null; if (e.type === 'pointercancel' || !live()) return void cancel(); if (g.far) drag(g.n, e.clientX, e.clientY, 'end'); else tap(g.n); }
+const SLIP = 24, fingers = new Map() /* on your fighters in the arena */, cards = new Map() /* on the portraits */;
+function touchMove(e) { if (e.pointerType === 'mouse') return; lastTouch = now(); const g = fingers.get(e.pointerId); if (!g || !live()) return; if (!g.far && hyp(e.clientX - g.x, e.clientY - g.y) > SLIP && !(armed && armed.from === 'drag')) g.far = true; if (g.far) drag(g.n, e.clientX, e.clientY, 'move'); }
+function touchUp(e) { // every finger on its own. A slow tap, or one that slips a little, is still a tap
+  if (e.pointerType === 'mouse') return; lastTouch = now(); early(e); const g = fingers.get(e.pointerId); if (!g) return; fingers.delete(e.pointerId); if (e.type === 'pointercancel' || !live()) { if (g.far) cancel(); return; } if (g.far && hyp(e.clientX - g.x, e.clientY - g.y) > SLIP) drag(g.n, e.clientX, e.clientY, 'end'); else tap(g.n);
+}
+/* A portrait pressed a moment too early waits in the queue too. The interface answers for the portraits that are ready, on the same event, so nothing counts twice. */
+const cardAt = e => { const b = e.target && e.target.closest && e.target.closest('.hero[data-n],.second[data-n]'); return b && { n: +b.dataset.n, second: !!b.dataset.second, b }; }, waits = n => alive(n) && !f.ready(n) && !(f.canBrace && f.canBrace(n));
+function early(e) { const c = cards.get(e.pointerId); cards.delete(e.pointerId); if (!c || e.type === 'pointercancel' || !live() || !waits(c.n) || hyp(e.clientX - c.x, e.clientY - c.y) > 60) return; cast(c.n, null, c.second); }
 function tap(n, second) { const u = unit(n); if (!u) return; if (opts.cast === 'confirm' && needsTarget(moveOf(u, second)) && f.ready(n)) arm(n, second, 'icon'); else { cancel(); cast(n, null, second); } }
 
 /* ---- cursors, drawn for this game ---- */
@@ -126,16 +133,15 @@ function read() {
   if (armed) { const d = armed.from === 'drag', ally = moveOf(unit(armed.n), armed.second)?.who === 'ally', t = d ? pick(armed.x, armed.y, 110, ally ? 0 : 1) : mode === 'mouse' ? pick(mouse.x, mouse.y, 90, ally ? 0 : 1) : null; if (d) setHover(t); aimShown = true; stage('aim', armed.n, t); setCursor(t !== null ? 'lock' : 'aim'); }
   else { if (aimShown) { aimShown = false; stage('aim', null, null); } setCursor(under !== null && unit(under).side ? 'attack' : 'default'); }
 }
-function reset() { if (capturing) { drop(); answer(); } cancel(); queue = []; setHover(null); setCursor(''); }
+function reset() { if (capturing) { drop(); answer(); } cancel(); queue = []; fingers.clear(); cards.clear(); rescue = null; setHover(null); setCursor(''); }
 function play(s, fight) { if (fight !== undefined && fight !== f) { reset(); f = fight; } if (s === state) return; state = s; if (s === 'off') { reset(); f = null; } else if (s === 'paused') { cancel(); setHover(null); setCursor(''); } if (canvas) canvas.style.touchAction = 'none'; }
 function init(cv) {
   canvas = cv; if (matchMedia('(hover: none) and (pointer: coarse)').matches) mode = 'touch'; document.documentElement.dataset.input = mode; if (cv) cv.style.touchAction = 'none';
   addEventListener('mousedown', mouseDown); addEventListener('mousemove', mouseMove, { passive: true }); addEventListener('mouseup', mouseUp); document.addEventListener('mouseleave', () => { mouse.seen = false; });
-  addEventListener('pointerdown', touchDown); addEventListener('pointermove', touchMove, { passive: true }); addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchUp); document.addEventListener('touchmove', e => { if (state === 'play' && e.cancelable) e.preventDefault(); }, { passive: false });
+  addEventListener('pointerdown', touchDown); addEventListener('pointermove', touchMove, { passive: true }); addEventListener('pointerup', touchUp, true); addEventListener('pointercancel', touchUp, true); document.addEventListener('touchmove', e => { if (state === 'play' && e.cancelable) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', keyDown, true); addEventListener('blur', cancel); addEventListener('click', answer); addEventListener('contextmenu', e => { if (e.target === canvas || state === 'play') e.preventDefault(); }); addEventListener('dragstart', e => e.preventDefault()); addEventListener('auxclick', e => { if (state === 'play') e.preventDefault(); });
-  // A portrait pressed a moment too early waits in the queue too. The interface only reports the ones that are ready.
-  addEventListener('click', e => { if (!live()) return; const b = e.target.closest && e.target.closest('.hero[data-n],.second[data-n]'); if (!b || b.dataset.dragged) return; const n = +b.dataset.n; if (alive(n) && !f.ready(n) && !(f.canBrace && f.canBrace(n))) cast(n, null, !!b.dataset.second); }, true);
+  addEventListener('click', e => { if (!live() || !isMouse()) return; const c = cardAt(e); if (c && !c.b.dataset.dragged && waits(c.n)) cast(c.n, null, c.second); }, true); // mouse. Fingers are read in touchUp
 }
-window.Input = { init, play, read, take, age, cast, arm, tap, cancel, drag, reset, pick, setBinds, label, opts, binds, NAMES, DEFAULTS, BUFFER, get mode() { return mode; }, get armed() { return armed; }, get queue() { return queue; }, get state() { return state; }, get capturing() { return capturing ? capturing.id : null; }, set on(g) { cb = g || (() => {}); },
+window.Input = { init, play, read, take, age, cast, arm, tap, cancel, drag, reset, pick, setBinds, needsTarget, label, opts, binds, NAMES, DEFAULTS, BUFFER, get mode() { return mode; }, get armed() { return armed; }, get queue() { return queue; }, get state() { return state; }, get capturing() { return capturing ? capturing.id : null; }, set rescue(n) { rescue = n; }, set on(g) { cb = g || (() => {}); },
   capture(id, done) { if (id === null) { capturing = null; return; } if (id in DEFAULTS) capturing = { id, done }; } };
 })();

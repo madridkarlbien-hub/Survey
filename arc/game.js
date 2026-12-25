@@ -14,8 +14,9 @@ function call(who, fn, a, b, c, d) { const o = window[who], g = o && o[fn]; if (
 const sound = k => call('Sound', 'ui', k), note = (t, k) => call('UI', 'note', t, k), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ================= saves. Nothing read from storage is trusted ================= */
-const load = (k, p = KEEP) => { try { return JSON.parse(localStorage.getItem(p + k)); } catch (e) { return null; } };
-const save = (k, v) => { if (trial) return; try { if (v === null || v === undefined) localStorage.removeItem(KEEP + k); else localStorage.setItem(KEEP + k, JSON.stringify(v)); } catch (e) {} };
+const load = (k, p = KEEP) => { if (p === KEEP && mem.has(k)) return JSON.parse(mem.get(k)); try { return JSON.parse(localStorage.getItem(p + k)); } catch (e) { return null; } };
+const save = (k, v) => { if (trial) return; const t = v === null || v === undefined ? null : JSON.stringify(v); try { if (t === null) localStorage.removeItem(KEEP + k); else localStorage.setItem(KEEP + k, t); mem.delete(k); nosave = mem.size > 0; } catch (e) { mem.set(k, t); nosave = true; } };
+const mem = new Map(); let nosave = false; // a page that may not store anything keeps the saves in memory, as text, until it is closed
 let trial = false; // a match started by a tester never touches the saves
 const BASE = { music: .6, sfx: .8, crowd: .6, quality: 'auto', size: 'm', slowAim: true, shake: true, flash: true, hints: true, cast: 'quick', speed: 1, auto: false };
 const ONE = { quality: ['auto', 0, 1, 2], size: ['s', 'm', 'l'], cast: ['quick', 'confirm'], speed: [1, 2] };
@@ -57,10 +58,10 @@ function readBook(b) { b = obj(b) ? b : {}; const n = (k, m = 1e6) => int(b[k], 
 /* ================= state ================= */
 let opts, book, caps, slot, rank, taught; // kept between visits
 let run = null, runCap = null, runSlot = 0, tot = TOT(), saved = null, last = null /* the last result */, ended = null;
-let mode = 'boot', first = false, undo = [], capUndo = [], sel = null, scout = false, sub = null /* what the settings or the rules lie on top of */, clock = 0;
+let drafted = 0, ready = false, mode = 'boot', first = false, undo = [], capUndo = [], sel = null, scout = false, sub = null /* what the settings or the rules lie on top of */, clock = 0;
 let f = null, foe = null, paused = false, acc = 0, tail = 0, begun = false, took = [], stats0 = null, forced = null, lesson = null, slowT = 0, teachText = null, lost = false;
 let view = { part: 'body', turn: 0, form: 1, show: null, t: 0 }, turbo = 0, bot = false, log = [], frames = 0, fps = 60, lastT = 0, tune = '', tuneT = 0;
-function readAll() { opts = readOpts(load('opts')); book = readBook(load('book')); const c = load('caps'); caps = [0, 1, 2].map(i => Array.isArray(c) ? readCap(c[i]) : null); if (!caps.some(Boolean) && !Array.isArray(c)) { const o = oldCap(); if (o) { caps[0] = o; save('caps', caps); } } slot = load('slot'); if (!int(slot, 0, 2) || !caps[slot]) slot = Math.max(0, caps.findIndex(Boolean)); rank = load('rank'); if (!int(rank, 0, book.rank)) rank = book.rank; taught = load('taught') === 1; In.setBinds(load('keys')); In.opts.cast = opts.cast; }
+function readAll() { opts = readOpts(load('opts')); book = readBook(load('book')); const c = load('caps'); caps = [0, 1, 2].map(i => Array.isArray(c) ? readCap(c[i]) : null); if (!caps.some(Boolean) && !Array.isArray(c)) { const o = oldCap(); if (o) { caps[0] = o; save('caps', caps); } } slot = load('slot'); if (!int(slot, 0, 2) || !caps[slot]) slot = Math.max(0, caps.findIndex(Boolean)); rank = load('rank'); if (!int(rank, 0, book.rank)) rank = book.rank; taught = load('taught') === 1; ready = load('ready') === 1; drafted = load('drafted'); if (!int(drafted, 0, 3)) drafted = 0; In.setBinds(load('keys')); In.opts.cast = opts.cast; }
 const capNow = () => run && runCap || caps && caps[slot] || A.CAPTAIN;
 const keep = () => { if (run) save('run', { save: SAVE, cap: runCap, slot: runSlot, run, tot }); };
 const screen = (name, data) => call('UI', 'screen', name, data || {});
@@ -68,7 +69,7 @@ function go(m, data) { if (mode !== m) { clock = 0; if (teachText !== null) teac
 
 /* ================= screens ================= */
 function title() { run = null; sub = null; f = null; paused = false; sel = null; scout = false; saved = readRun(); if (saved && saved.over) { A.setCaptain(saved.cap); ended = saved.over; return go('end', { ...ended, cap: saved.cap, team: ended.run.team, book }); } A.setCaptain(capNow()); call('FX', 'clear'); go('title', titleData()); }
-const titleData = () => ({ canGo: !!saved, round: saved ? saved.run.round : 0, cap: capNow(), rank, maxRank: book.rank, book });
+const titleData = () => ({ canGo: !!saved, round: saved ? saved.run.round : 0, cap: capNow(), rank, maxRank: book.rank, book, nosave });
 const capData = () => ({ cap: caps[slot], slots: caps, slot, first, canUndo: capUndo.length > 0 });
 function captain(isFirst) { first = !!isFirst; if (!caps[slot]) caps[slot] = copy(A.CAPTAIN); A.setCaptain(caps[slot]); capUndo = []; view = { part: 'body', turn: 0, form: 1, show: null, t: 0 }; go('captain', capData()); }
 function capSaved(draw = true) { A.setCaptain(caps[slot]); save('caps', caps); save('slot', slot); if (draw && mode === 'captain') screen('captain', capData()); }
@@ -86,7 +87,12 @@ function step() {
   const p = A.needPath(run)[0]; if (p) return go('path', { at: { where: p.where, i: p.i }, u: p.u, run }); draft();
 }
 const spots = id => ['team', 'bench'].flatMap(w => run[w].map((u, i) => u && A.campOk(run, id, w, i) ? { where: w, i } : null).filter(Boolean));
-function draft() { foe = A.foe(run); go('draft', { run, foe, canUndo: undo.length > 0, sel, scout }); }
+function draft() { foe = A.foe(run); go('draft', { run, foe, canUndo: undo.length > 0, sel, scout }); hints(); }
+/* The first draft: buy a fighter, how many can fight, two copies merge. Each is shown once, and leaves when it is done or the match starts. */
+let hintT = 0; function hints() {
+  if (run.round > 1 || run.fights || drafted >= 3 || bot || trial || !opts.hints) return; const n = run.team.filter(Boolean).length, max = A.teamSize(run.round), twin = run.shop.some(id => id && A.owned(run, id)), all = n + run.bench.filter(Boolean).length; let k = drafted; if (k === 0 && all > 1) k = 1; if (k === 1 && n >= max) k = 2; if (k !== drafted) { drafted = k; hintT = clock; save('drafted', k); }
+  const t = [`Buy a fighter. You have ${run.gold} budget.`, `${max} can fight in this match. You have ${n}.`, twin ? 'You own a fighter in the shop. Buy the second one and they merge.' : 'Two of the same fighter merge into a stronger form.'][k]; teach(t);
+}
 const mark = () => { undo.push(JSON.stringify(run)); if (undo.length > 30) undo.shift(); };
 function change(ok, kind, back) { if (ok === false) { if (back) undo.pop(); sound('deny'); return false; } if (kind) sound(kind); step(); return true; }
 const atOk = at => obj(at) && (at.where === 'team' || at.where === 'bench') && int(at.i, 0, run[at.where].length - 1);
@@ -96,14 +102,14 @@ const total = id => [...run.team, ...run.bench].filter(u => u && u.id === id).re
 const IN = l => l.includes(mode), CHOICE = ['draft', 'path', 'camp', 'pick', 'versus', 'result'];
 const ACT = {
   go() { if (mode === 'title') resume(); },
-  new() { if (mode !== 'title') return; const s = readRun(), start = () => { if (!caps[slot]) captain(true); else begin(); }; if (!s || s.over) return start(); ask({ text: `This ends your tournament in match ${s.run.round}. Start over?`, yes: 'Start over', no: 'Keep it' }, start); },
+  new() { if (mode !== 'title') return; const s = readRun(), start = () => { if (!caps[slot] || !ready) captain(true); else begin(); }; /* the creator opens until a captain was confirmed once */ if (!s || s.over) return start(); ask({ text: `This ends your tournament in match ${s.run.round}. Start over?`, yes: 'Start over', no: 'Keep it' }, start); },
   captain() { if (mode === 'title') captain(false); }, rank(d) { if (d && int(d.n, 0, book.rank)) { rank = d.n; save('rank', rank); if (mode === 'title') screen('title', titleData()); } },
-  book() { if (mode === 'title') go('book', { tab: 'fighters', seen: book.seen, book }); }, settings() { over('settings'); }, how() { over('how'); }, menu() { over('settings'); }, title() { if (mode === 'fight') return; if (IN(['settings', 'how']) && sub && sub.mode === 'fight') return ACT['fight.quit'](); title(); }, back() { sound('back'); back(); },
+  book() { if (mode === 'title') go('book', { tab: 'fighters', seen: book.seen, book }); }, settings() { over('settings'); }, how() { over('how'); }, menu() { over('settings'); }, title() { if (mode === 'boot') return; In.play('off'); teach(null); if (f) { call('Stage', 'bars', false); lesson = null; paused = false; } if (trial) { trial = false; run = null; ended = null; } keepNow(); call('Sound', 'pause', false); title(); }, back() { sound('back'); back(); },
   'cap.set'(d) { if (mode !== 'captain' || !d) return; const c = caps[slot], k = String(d.key), v = d.value, L = k.startsWith('look.') ? k.slice(5) : null; if (L) { if (!lookOk(L, v)) return; if (c.look[L] !== v) { capMark(); c.look[L] = v; } } else if (has(TEXT, k)) { if (typeof v !== 'string') return; if (!d.typing || !capMark.key) capMark(); capMark.key = d.typing; c[k] = v.replace(/[\u0000-\u001f<>]/g, '').slice(0, TEXT[k]); } else if (has(SET, k) && has(SET[k], v)) { if (c[k] !== v) { capMark(); c[k] = v; } } else return; if (!d.typing) { if (L === 'pose') show('win'); if (k === 'key' || k === 'mod') show('special'); } capSaved(!d.typing); },
   'cap.slot'(d) { if (mode !== 'captain' || !d || !int(d.i, 0, 2)) return; if (!caps[d.i]) { caps[d.i] = copy(A.CAPTAIN); slot = d.i; randomCap(null); caps[d.i].name = 'Captain ' + (d.i + 1); } slot = d.i; capUndo = []; capSaved(); }, 'cap.random'(d) { if (mode !== 'captain') return; capMark(); randomCap(d && d.part); capSaved(); },
   'cap.undo'() { if (mode !== 'captain' || !capUndo.length) return; const [i, c] = JSON.parse(capUndo.pop()); slot = i; caps[i] = c; capSaved(); }, 'cap.wipe'(d) { if (mode !== 'captain') return; const i = d && int(d.i, 0, 2) ? d.i : slot; if (!caps[i]) return; ask({ text: `Erase ${caps[i].name.trim() || 'this captain'}?`, yes: 'Erase', no: 'Keep' }, () => { caps[i] = null; if (i === slot) { const j = caps.findIndex(Boolean); slot = j < 0 ? 0 : j; if (j < 0) caps[0] = copy(A.CAPTAIN); } capUndo = []; capSaved(); }); },
   'cap.turn'(d) { if (d && num(d.dx)) view.turn += d.dx * .011; }, 'cap.view'(d) { if (d && ['face', 'body', 'back'].includes(d.part)) { view.part = d.part; view.turn = 0; } }, 'cap.form'(d) { if (d && int(d.n, 1, 3)) { view.form = d.n; if (mode === 'captain') screen('captain', capData()); } }, 'cap.show'(d) { if (d) show(d.what); },
-  'cap.done'() { if (mode !== 'captain') return; const c = caps[slot]; for (const k in TEXT) c[k] = words(c[k], TEXT[k], A.CAPTAIN[k]).trim(); capSaved(false); if (first) { first = false; return begin(); } const s = readRun(); if (s && s.run && s.slot === slot) save('run', { save: SAVE, ...s, cap: { ...s.cap, name: c.name, say: c.say, move: c.move, look: copy(c.look) } }); title(); }, // the tournament under way keeps its skills, but wears the new clothes
+  'cap.done'() { if (mode !== 'captain') return; const c = caps[slot]; for (const k in TEXT) c[k] = words(c[k], TEXT[k], A.CAPTAIN[k]).trim(); capSaved(false); if (!ready) { ready = true; save('ready', 1); } if (first) { first = false; return begin(); } const s = readRun(); if (s && s.run && s.slot === slot) save('run', { save: SAVE, ...s, cap: { ...s.cap, name: c.name, say: c.say, move: c.move, look: copy(c.look) } }); title(); }, // the tournament under way keeps its skills, but wears the new clothes
   'draft.buy'(d) { if (mode !== 'draft' || !d || !int(d.i, 0, run.shop.length - 1)) return; const id = run.shop[d.i], was = id && topForm(id), empty = run.team.map(u => !u); mark(); const ok = id && A.buy(run, d.i); if (!ok) { undo.pop(); sound('deny'); note(!id ? 'Already signed.' : run.gold < A.byId[id].cost ? 'Not enough budget.' : 'No room. Sell or merge a fighter first.', 'bad'); return; }
     if (int(d.slot, 0, 5)) { const j = run.team.findIndex((u, i) => u && u.id === id && empty[i]); if (j >= 0 && j !== d.slot) A.place(run, 'team', j, 'team', d.slot); } if (int(d.bench, 0, run.bench.length - 1)) { const j = run.team.findIndex((u, i) => u && u.id === id && empty[i]); if (j >= 0 && !run.bench[d.bench]) A.place(run, 'team', j, 'bench', d.bench); } seen(id); change(true, topForm(id) > was && was ? 'merge' : 'buy'); },
   'draft.roll'() { if (mode !== 'draft') return; if (!A.roll(run)) return change(false); undo = []; change(true, 'roll'); }, 'draft.lock'(d) { if (mode !== 'draft') return; run.lock = d && 'on' in d ? !!d.on : !run.lock; change(true, 'tab'); }, 'draft.sell'(d) { if (mode !== 'draft' || !d || !atOk(d.at)) return; sel = null; mark(); change(A.sell(run, d.at.where, d.at.i), 'sell', true); },
@@ -115,23 +121,23 @@ const ACT = {
   'camp.take'(d) { if (mode !== 'camp' || !d || !run.camp) return; const id = d.id || run.camp[d.i], at = d.at || {}; if (!has(A.campById, id) || A.campById[id].pick && !atOk(at)) return change(false); const n = [...run.team, ...run.bench].filter(Boolean).length; if (!A.camp(run, id, at.where, at.i)) return change(false); undo = []; change(true, [...run.team, ...run.bench].filter(Boolean).length < n ? 'merge' : 'pick'); },
   'pick.take'(d) { if (mode !== 'pick' || !d) return; const kind = run.offer ? 'gear' : 'levelup', ok = run.offer ? A.take(run, d.id) : run.learn ? A.learn(run, d.id) : run.seconds ? A.learnSecond(run, d.id) : false; undo = []; change(ok, kind); }, 'pick.skip'() { if (mode !== 'pick') return; if (run.offer) run.offer = null; else if (run.learn) run.learn = null; else run.seconds = null; step(); },
   'versus.go'() { if (mode === 'versus') fight(); },
-  'fight.cast'(d) { if (!f || !d) return; if (In.armed) In.cancel(); In.cast(d.n, d.target ?? null, !!d.second); }, 'fight.arm'(d) { if (!f || !d) return; if (d.n === null || d.n === undefined) { In.cancel(); return; } if (In.mode === 'touch' && opts.cast === 'quick') { call('UI', 'arm', null); In.cast(d.n, null, !!d.second); } else In.arm(d.n, !!d.second, 'icon'); }, 'fight.drag'(d) { if (f && d) In.drag(d.n, d.x, d.y, d.phase, !!d.second); }, 'fight.focus'(d) { focus(d ? d.n : null); },
+  'fight.cast'(d) { if (!f || !d) return; if (In.armed && (In.armed.from !== 'drag' || In.armed.n === d.n)) In.cancel(); In.cast(d.n, d.target ?? null, !!d.second); }, 'fight.arm'(d) { if (!f || !d) return; if (d.n === null || d.n === undefined) { if (!In.armed || In.armed.from !== 'drag') In.cancel(); return; } if (In.mode === 'touch' && opts.cast === 'quick') { call('UI', 'arm', null); In.cast(d.n, null, !!d.second); } else In.arm(d.n, !!d.second, 'icon'); }, 'fight.drag'(d) { if (f && d) In.drag(d.n, d.x, d.y, d.phase, !!d.second); }, 'fight.focus'(d) { focus(d ? d.n : null); },
   'fight.speed'(d) { sound('tick'); opts.speed = d && ONE.speed.includes(d.v) ? d.v : opts.speed === 2 ? 1 : 2; save('opts', opts); fightTop(); }, 'fight.auto'(d) { sound('tick'); opts.auto = d && 'on' in d ? !!d.on : !opts.auto; save('opts', opts); if (f) f.auto = opts.auto; if (opts.auto) { In.cancel(); teach(null); } fightTop(); }, 'fight.pause'(d) { pause(d && 'on' in d ? !!d.on : !paused); },
   'fight.quit'() { if (!f) return; ask({ text: 'Give up this match? It counts as a loss.', yes: 'Give up', no: 'Keep fighting' }, () => { sub = null; mode = 'fight'; forced = false; finish(); }); },
   'result.next'() { if (mode !== 'result') return; if (trial) { trial = false; run = null; ended = null; return title(); } f = null; call('FX', 'clear'); if (ended) { return go('end', { ...ended, cap: runCap, team: ended.run.team, book }); } step(); },
   'end.title'() { if (mode === 'end') leave(title); }, 'end.again'() { if (mode === 'end') leave(begin); },
   set(d) { if (!d || !goodOpt(d.k, d.v)) return; opts[d.k] = d.v; save('opts', opts); apply(d.k); if (mode === 'settings' && typeof BASE[d.k] !== 'number') redrawSettings(); }, bind(d) { if (!d || mode !== 'settings') return; In.capture(d.k, r => { if (r) { save('keys', In.binds); sound('ok'); if (r.swapped) note(`${r.name} is now ${r.label}. ${In.NAMES[r.swapped]} is ${In.label(In.binds[r.swapped])}.`); } if (mode === 'settings') redrawSettings(); }); redrawSettings(); }, 'bind.reset'() { In.setBinds(null); save('keys', null); redrawSettings(); },
-  wipe() { ask({ text: 'Erase all captains, records and the tournament?', yes: 'Erase', no: 'Keep' }, () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(KEEP)) localStorage.removeItem(k); } catch (e) {} save('caps', [null, null, null]); run = null; runCap = null; ended = null; f = null; readAll(); apply(); title(); }); },
+  wipe() { ask({ text: 'Erase all captains, records and the tournament?', yes: 'Erase', no: 'Keep' }, () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(KEEP)) localStorage.removeItem(k); } catch (e) {} mem.clear(); save('caps', [null, null, null]); run = null; runCap = null; ended = null; f = null; readAll(); apply(); title(); }); },
 };
 function act(name, data) { call('Sound', 'init'); if (!has(ACT, name)) return void complain('unknown act ' + name, ''); try { ACT[name](obj(data) ? data : undefined); } catch (e) { complain('act ' + name, e); } }
 function ask(o, yes) { const was = mode, p = call('UI', 'ask', o); if (p && p.then) p.then(ok => { if (ok && mode === was) yes(); }); else yes(); }
 function leave(next) { save('run', null); saved = null; ended = null; run = null; runCap = null; next(); }
 function show(what) { view.show = what === 'win' || what === 'special' ? what : null; view.t = 0; }
 /* the settings and the rules lie on top of any screen, also on a paused fight */
-const settingsData = () => ({ opts, binds: In.binds, names: In.NAMES, label: In.label, capturing: In.capturing, inRun: !!run }), redrawSettings = () => screen('settings', settingsData());
+const settingsData = () => ({ opts, binds: In.binds, names: In.NAMES, label: In.label, capturing: In.capturing, inRun: !!run, nosave }), redrawSettings = () => screen('settings', settingsData());
 function over(name) { if (mode === 'fight' && !paused) pause(true, true); if (!IN(['settings', 'how'])) sub = { mode, data: window.UI && window.UI.data }; sub.stack = mode === 'settings' && name === 'how' ? 'settings' : null; go(name, name === 'settings' ? settingsData() : {}); }
 function back() {
-  In.capture(null); if (mode === 'book') return title(); if (mode === 'captain') return ACT['cap.done'](); if (!IN(['settings', 'how'])) return; if (sub && sub.stack) { sub.stack = null; return go('settings', settingsData()); } const m = sub && sub.mode; sub = null;
+  In.capture(null); if (mode === 'book') return title(); if (mode === 'captain') return first ? title() : ACT['cap.done'](); if (!IN(['settings', 'how'])) return; if (sub && sub.stack) { sub.stack = null; return go('settings', settingsData()); } const m = sub && sub.mode; sub = null;
   if (m === 'fight' && f) { mode = 'fight'; In.play('paused', f); return fightTop(); } if (m === 'result' && last) return go('result', last); if (m === 'end' && ended) return go('end', { ...ended, cap: runCap || saved && saved.cap, team: ended.run.team, book }); if (m === 'versus') return versus(); if (m === 'captain') { go('captain', capData()); return; } if (run && !IN(['title'])) return step(); title();
 }
 function escape() { if (call('UI', 'back')) return; if (mode === 'fight') return void pause(!paused); if (IN(['settings', 'how', 'book', 'captain'])) { return ACT.back(); } if (IN(['draft', 'path', 'camp', 'pick', 'result'])) return over('settings'); if (mode === 'versus') return fight(); }
@@ -143,7 +149,7 @@ function apply(k) {
 
 /* ================= the match ================= */
 const seen = (...ids) => { let n = 0; for (const id of ids) if (fighter(id) && !book.seen.fighters.includes(id)) { book.seen.fighters.push(id); n = 1; } if (n) save('book', book); };
-function versus() { foe = A.foe(run); sel = null; scout = false; const r = book.seen.rivals[foe.leader]; keep(); go('versus', { mine: run.team, theirs: foe.team, foe, round: run.round, rounds: A.WINS, hard: !!run.hard, met: foe.again ? { won: foe.again === 'won' } : r && { won: r.won > 0 } }); }
+function versus() { if (mode === 'draft' && !trial && !bot && run.round === 1 && drafted > 0 && drafted < 3) { drafted = 3; save('drafted', 3); } foe = A.foe(run); sel = null; scout = false; const r = book.seen.rivals[foe.leader]; keep(); go('versus', { mine: run.team, theirs: foe.team, foe, round: run.round, rounds: A.WINS, hard: !!run.hard, met: foe.again ? { won: foe.again === 'won' } : r && { won: r.won > 0 } }); gather(); }
 const keyNames = () => [0, 1, 2, 3, 4].map(i => In.label(In.binds['c' + i]));
 const fightData = () => ({ fight: f, foe, round: run.round, lives: run.lives, speed: opts.speed, auto: !!(f && f.auto), paused, keys: keyNames(), key2: In.label(In.binds.second) });
 function fightTop() { if (mode !== 'fight') return; screen('fight', fightData()); call('Stage', 'keys', In.mode === 'mouse' ? keyNames() : null); if (paused) return; const a = document.activeElement; if (a && a !== document.body && a.closest('.ctl,.scr')) a.blur(); }
@@ -152,7 +158,7 @@ function fight(o) {
   call('FX', 'clear'); call('Stage', 'enter', f, foe.arena && foe.arena.id || foe.arena); mode = 'fight'; clock = 0; In.play('play', f); fightTop(); call('UI', 'hud', f, 0); clear(); call('Stage', 'bars', true); music(true); if (f.auto) call('UI', 'arm', null);
 }
 /* the stage keeps the fighters clear of the score on top and the portraits below */
-function clear() { const q = s => { const e = document.querySelector('#ui ' + s), r = e && e.getBoundingClientRect(); return r && r.width > 4 ? r : null; }, a = q('.bug'), b = q('.five'), w = q('.alerts'), h = innerHeight, tall = h > innerWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, top = Math.max(a ? a.bottom : 0, tall && w ? Math.max(w.bottom, w.top + 3.5 * rem) : 0); call('Stage', 'safe', { t: top ? clamp(top + 6, 0, h * .25) : h * .08, b: b ? clamp(h - b.top + 4, 0, h * .36) : h * .18 }); }
+function clear() { const q = s => { const e = document.querySelector('#ui ' + s), r = e && e.getBoundingClientRect(); return r && r.width > 4 ? r : null; }, a = q('.bug'), b = q('.five'), w = q('.alerts'), h = innerHeight, tall = h > innerWidth, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, top = Math.max(a ? a.bottom : 0, tall && w ? Math.max(w.bottom, w.top + 3.5 * rem) : 0); const low = !tall && h < 520; /* a phone on its side: the bars and the red marks over the heads need their own room under the score */ call('Stage', 'safe', { t: top ? clamp(top + (low ? 54 : 6), 0, h * (low ? .32 : .25)) : h * .08, b: b ? clamp(h - b.top + 4, 0, h * .36) : h * .18 }); }
 function pause(on, quiet) { if (mode !== 'fight' || !f || paused === on || tail > 0 && on) return; paused = on; sound(on ? 'open' : 'close'); In.play(on ? 'paused' : 'play', f); call('Sound', 'pause', on); teachText !== null && on && teach(null); if (!quiet) fightTop(); lastT = performance.now(); }
 function focus(n) { if (!f || mode !== 'fight' || paused || f.over()) return; if (n === null || n === undefined || f.units[n] && f.units[n].side && f.units[n].hp > 0) { if ((n ?? null) === f.focused) return; const ev = f.focus(n ?? null); sound('tick'); emit(ev); } }
 /* Events go to the stage in lists. The stage says when each one is seen (Stage.onEvent), and then the interface and the sound hear it too. */
@@ -166,11 +172,11 @@ function count(e) {
 function teach(t) { if (t === teachText) return; teachText = t; call('UI', 'teach', t); }
 /* Three prompts in the very first match: use a special, choose a target for everybody, stop an enemy special. Never again after that. */
 function lessons(dt) {
-  slowT = 0; if (!lesson) return; if (!opts.hints || f.auto) return teach(null); const D = lesson.did, mine = f.units.filter(u => !u.side && u.hp > 0), t = In.mode === 'touch'; lesson.rest -= dt;
+  slowT = 0; const aims = u => In.needsTarget(u.move || u.f.move), ally = u => (u.move || u.f.move).who === 'ally'; if (!lesson) { In.rescue = null; return; } if (!opts.hints || f.auto) return teach(null); const D = lesson.did, mine = f.units.filter(u => !u.side && u.hp > 0), t = In.mode === 'touch'; lesson.rest -= dt;
   if (D.special && D.focus && D.counter) { lesson = null; taught = true; save('taught', 1); return teach(null); }
   const d = f.danger && f.danger(), who = d && !D.counter && mine.find(u => f.canCounter(u.n) || f.canBrace(u.n)), key = u => In.label(In.binds['c' + f.units.filter(q => !q.side).indexOf(u)]);
-  if (who && !(lesson.slow > 6)) { slowT = 1; lesson.slow = (lesson.slow || 0) + dt; const brace = !f.canCounter(who.n); return teach(t ? `${d.f.name} is charging a special. Tap ${who.f.name} to ${brace ? 'halve' : 'stop'} it.` : `${d.f.name} is charging a special. Press ${key(who)} to ${brace ? 'halve' : 'stop'} it.`); }
-  if (lesson.rest > 0) return; if (!D.special) { const u = mine.find(q => f.ready(q.n)); if (u) return teach(t ? `${u.f.name} is ready. Tap the glowing portrait.` : opts.cast === 'confirm' ? `${u.f.name} is ready. Press ${key(u)}, then click an enemy.` : `${u.f.name} is ready. Point at an enemy and press ${key(u)}.`); return teach(null); }
+  In.rescue = null; if (who && !(lesson.slow > 6)) { slowT = 1; lesson.slow = (lesson.slow || 0) + dt; const brace = !f.canCounter(who.n); if (!brace) In.rescue = d.n; return teach(t ? `${d.f.name} is charging a special. Tap ${who.f.name} to ${brace ? 'halve' : 'stop'} it.` : brace ? `${d.f.name} is charging a special. Press ${key(who)} to halve it.` : aims(who) ? opts.cast === 'confirm' ? `${d.f.name} is charging a special. Press ${key(who)}, then click ${d.f.name}.` : `A special is coming. Point at ${d.f.name} and press ${key(who)} to stop it.` : `${d.f.name} is charging a special. Press ${key(who)} to stop it.`); }
+  if (lesson.rest > 0) return; if (!D.special) { const u = mine.find(q => f.ready(q.n)); if (u) return teach(t ? `${u.f.name} is ready. Tap the glowing portrait.` : !aims(u) ? `${u.f.name} is ready. Press ${key(u)}.` : ally(u) ? `${u.f.name} is ready. Point at a teammate and press ${key(u)}.` : opts.cast === 'confirm' ? `${u.f.name} is ready. Press ${key(u)}, then click an enemy.` : `${u.f.name} is ready. Point at an enemy and press ${key(u)}.`); return teach(null); }
   if (!D.focus) { if (!lesson.gap) { lesson.gap = 1; lesson.rest = 1.5; return teach(null); } return teach(t ? 'Tap an enemy. Your whole team will attack it.' : 'Right-click an enemy. Your whole team will attack it.'); } teach(null);
 }
 function finish() { // the match counts from this moment, whatever happens to the page
@@ -197,10 +203,14 @@ function menu(dt) { // the small scene behind every screen that is not a fight
   else if (at === 'versus' && foe) { k = 'versus'; d = sceneData.versus; d.mine = run.team; d.theirs = foe.team; d.leader = foe.leader; d.foe = foe; d.arena = foe.arena.id; } else if (at === 'end') { k = 'end'; d = sceneData.end; d.won = !!(ended && ended.won); d.team = ended ? ended.run.team : []; }
   if (window.Stage && Stage.show) try { Stage.show(k, d, dt); } catch (e) { complain('Stage.show', e); }
 }
+/* The pictures the fight will ask for are painted while the versus screen is up, one every few frames, so none is painted in the middle of the action: portrait or warning card, and the large one for the cut-in. */
+let prints = [], printT = 0;
+function gather() { prints = []; const add = (t, size) => { for (const u of t) { const q = u && A.byId[u.id]; if (q) prints.push([q.look, q.el, size, 'fierce', u.form], [q.look, q.el, 512, 'fierce', u.form]); } }; add(run.team, 200); add(foe.team, 128); printT = .5; }
+function paint(dt) { if (!prints.length || (printT -= dt) > 0) return; printT = mode === 'fight' ? .02 : .09; const a = prints.shift(); if (window.Cast && Cast.portrait) try { Cast.portrait(...a); } catch (e) { complain('Cast.portrait', e); } }
 const busy = () => !(turbo > 4) && !!call('Stage', 'busy');
 function play(real) {
   In.read(); const k = (turbo || opts.speed) * (opts.slowAim && In.armed && !f.auto ? .35 : 1) * (slowT ? .3 : 1); let dt = real * k; clock += 0;
-  if (!begun) { if (clock > (bot ? .2 : .9) && !busy() || clock > 6) begun = true; } else if (!f.over()) {
+  if (!begun) { paint(real); if (clock > (bot ? .2 : prints.length ? 1.8 : .9) && !busy() || clock > 6) begun = true; } else if (!f.over()) {
     orders(); if (!busy()) { acc += Math.min(dt, turbo > 4 ? 2 : .25); while (acc >= STEP - 1e-9 && !f.over()) { acc -= STEP; emit(f.step()); In.age(STEP); if (busy()) { acc = 0; break; } orders(); if (busy()) { acc = 0; break; } } } }
   lessons(real); draw(real, k); call('UI', 'hud', f, real); if ((tuneT -= real) < 0) { tuneT = .5; music(); }
   if (f.over() && !busy()) { if (!tail) { In.cancel(); teach(null); } tail += real * Math.max(1, turbo); if (tail > 1.5) finish(); }
@@ -209,7 +219,7 @@ function orders() { for (let i = 0; i < 8 && !f.over() && !busy(); i++) { const 
 function draw(dt, k = 1) { if (!lost && window.Stage && Stage.draw) try { Stage.draw(dt, k); } catch (e) { complain('Stage.draw', e); } }
 function frame(t) {
   requestAnimationFrame(frame); let real = (t - lastT) / 1000; lastT = t; if (document.hidden || !(real > 0)) return; fps += (1 / Math.max(real, .001) - fps) * .06; real = Math.min(real, .1); clock += real; frames++;
-  try { if (mode === 'fight' && f) { if (forced !== null) return finish(); if (!paused) play(real); else { draw(0); call('UI', 'hud', f, 0); } } else if (f && (mode === 'result' || IN(['settings', 'how']) && sub && (sub.mode === 'fight' || sub.mode === 'result'))) draw(mode === 'result' ? real : 0); else if (!lost) menu(real); if (mode === 'versus' && clock > (bot ? .3 : 6)) fight(); } catch (e) { complain('loop', e); }
+  try { if (mode === 'fight' && f) { if (forced !== null) return finish(); if (!paused) play(real); else { draw(0); call('UI', 'hud', f, 0); } } else if (f && (mode === 'result' || IN(['settings', 'how']) && sub && (sub.mode === 'fight' || sub.mode === 'result'))) draw(mode === 'result' ? real : 0); else if (!lost) menu(real); if (mode === 'draft' && drafted === 2 && teachText !== null && clock - hintT > 9) { drafted = 3; save('drafted', 3); teach(null); } if (mode === 'versus') paint(real); if (mode === 'versus' && clock > (bot ? .3 : 6)) fight(); } catch (e) { complain('loop', e); }
   if (touring) tour(real);
 }
 /* ---- devices, the window, and a graphics card that went away ---- */
@@ -246,6 +256,7 @@ window.Game = { act, get mode() { return mode; }, get opts() { return opts; }, g
 
 /* ================= start ================= */
 function boot() {
+  try { localStorage.setItem(KEEP + 'probe', '1'); localStorage.removeItem(KEEP + 'probe'); } catch (e) { nosave = true; }
   readAll(); const cv = document.getElementById('cv'), top = document.getElementById('over'); In.init(cv); const S = window.Stage; let lit = false; const x = window.FX, own = x && x.init; if (own) x.init = (...a) => { lit = true; x.init = own; return own.apply(x, a); };
   if (S) { hookStage(S); if (call('Stage', 'init', cv, top) === false) note('This game needs 3D graphics. Turn on hardware acceleration or try another browser.', 'bad'); if (!lit && S.scene) call('FX', 'init', window.THREE, S.scene, S.camera); }
   if (cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; hold(); note('The picture stopped. One moment.', 'bad'); }); cv.addEventListener('webglcontextrestored', () => { lost = false; call('Stage', 'size'); note('The picture is back.', 'good'); }); }
