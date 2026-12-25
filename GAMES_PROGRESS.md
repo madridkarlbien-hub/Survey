@@ -96,6 +96,6 @@ Contract: `barrio/TEAM.md`. Version 1 stays in `aswang/` and stays live until th
 - [x] stage.js: engraving shader, door, house, weather
 - [x] ui.js, icons.js, style.css, index.html
 - [x] audio.js
-- [ ] game.js, input.js
+- [x] game.js, input.js
 - [ ] Integrate, QA at laptop and phone size, fix
 - [ ] Update the artifact at the same link (slug eb1845f8-4d71-403a-9697-d4c7f5fdfe1d)

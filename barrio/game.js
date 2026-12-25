@@ -86,13 +86,13 @@ function share(e) { if (rush && !['oil', 'dark', 'knock', 'enter', 'refused'].in
 const SHOW = {
   phase(e) { // the picture changes only here
     const [, p, n] = e; heavy = true; if (!rush) call('UI', 'say', null, null); hold = null; exhibit = null; over = null; refresh();
-    if (p === 'door') { vis = null; shown = false; saidTonight.clear(); share(e); go('door'); card({ head: `The ${ORD[n]} night`, text: n >= 7 ? 'They all know the way now.' : '', night: n }); wait(n === 1 ? 2.2 : 1.6); }
+    if (p === 'door') { warm(Town.visitor(run)); vis = null; shown = false; saidTonight.clear(); share(e); go('door'); card({ head: `The ${ORD[n]} night`, text: n >= 7 ? 'They all know the way now.' : '', night: n }); wait(n === 1 ? 2.2 : 1.6); }
     else if (p === 'rooms') { vis = null; share(e); go('rooms'); wait(.6); } else if (p === 'night') { saidTonight.clear(); share(e); mode = 'night'; tune(); call('UI', 'screen', null); In.play('point'); wait(1.6); }
     else if (p === 'morning') { room = firstRoom(); share(e); mode = 'morning'; const c = V.cases.find(c => c.night === n && c.victims.length); call('UI', 'screen', null); card({ head: 'Morning', text: c ? 'Someone in this house did not sleep well.' : 'Everyone is at the table.' }); go('morning'); wait(.8); }
     else if (p === 'dusk') { room = null; peeked = null; share(e); go('dusk'); wait(.7); } else if (p === 'end') { count(); wait(1); }
   },
   knock(e) { // the rain thins, nothing happens for a breath, and then
-    refresh(); vis = Town.visitor(run); hold = null; shown = true; if (V.visitor) V.visitor = vis; const s = share(e); call('Stage', 'show', 'door', { visitor: vis, tool: null }); draw(); wait(Math.max(1.7, Math.min(s, 3.4))); settle(3); keep();
+    refresh(); vis = Town.visitor(run); hold = null; shown = true; if (V.visitor) V.visitor = vis; const s = share(e); call('Stage', 'show', 'door', { visitor: vis, tool: null }); draw(); wait(Math.max(1.7, Math.min(s, 3.4))); settle(3); keep(); Q.push(['_warm']);
   },
   say(e) { const [, who, text, kind] = e; if (kind === 'morning' && saidTonight.has(text)) return; saidTonight.add(text); share(e); if (kind === 'word') { call('Sound', 'voice', who, text); return; } speak(who, text, kind, { wall: mode === 'night' }); },
   tell(e) { if (mode === 'dusk' && V.board && e[1] === V.board.text) return; share(e); speak(null, e[1], 'tell'); }, answer(e) { share(e); },
@@ -104,7 +104,7 @@ const SHOW = {
   reveal(e) { // softer when asked: Stage and Sound know the setting
     call('UI', 'say', null, null); if (!rush) { call('UI', 'screen', null); exhibit = { kind: 'reveal', data: { person: e[1], creature: e[2] }, t: 4.7 / (turbo > 1 ? turbo : 1) }; stage(); } const s = share(e); wait(Math.max(4.7, Math.min(s, 6))); settle(14); Q.unshift(['_after', e[1], e[2]]);
   },
-  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (mode === 'dusk') refresh(); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
+  _after(e) { exhibit = null; const c = Town.find(e[2]) || {}; speak(null, `It was the ${c.name || 'thing'}.`, 'tell', { slow: true }); if (mode === 'dusk') refresh(); if (['door', 'dusk', 'last'].includes(mode)) draw(); }, _card(e) { card(e[1]); }, _wait(e) { wait(e[1]); if (e[2]) hush(e[1]); }, _screen(e) { go(e[1]); }, _run(e) { e[1](); }, _warm() { warmNext(); }, _build() { if (rush || mode !== 'door') return; const v = Town.visitor(run); if (v) { shown = true; call('Stage', 'show', 'door', { visitor: v, tool: null }); } },
   prep(e) { const s = share(e); draw(); speak(null, e[2], 'prep'); wait(Math.min(s, 1)); }, omen(e) { const s = share(e); draw(); wait(Math.min(s, 1.5)); },
   night(e) { const s = share(e); go('night'); wait(Math.min(s, 1.5)); heavy = false; }, chose(e) { const s = share(e); call('UI', 'screen', null); wait(Math.max(1.2, Math.min(s, 3))); }, sound(e) { const s = share(e); wait(mode === 'night' ? Math.max(1.8, Math.min(s, 3.6)) : .6); },
   blocked(e) { const s = share(e); wait(Math.max(1.2, Math.min(s, 2.6))); }, hurt(e) { const s = share(e); wait(Math.max(1.6, Math.min(s, 3))); }, you(e) { const s = share(e); refreshLight(); wait(Math.min(s, 1.4)); }, healed(e) { share(e); refreshLight(); }, trust(e) { share(e); refreshLight(); }, evidence() {},
@@ -132,6 +132,8 @@ function flush() { // the player goes on: what is left of a light show happens a
 function clearShow() { Q = []; waitT = waitSay = waitBusy = 0; waitCard = heavy = stale = false; pend = null; exhibit = null; lowerAt = 0; call('UI', 'say', null, null); call('Sound', 'voice', null); }
 
 /* Building a person takes a moment. It happens in the silence, behind the shut door, so the knock itself never stumbles. */
+const warm = v => { if (v && turbo <= 4) call('People', 'warm', v.person, { signs: v.signs || [], prop: v.prop, bundle: v.bundle }); };
+const warmNext = () => { if (!run || run.phase !== 'door') return; try { const c = copy(run); c.qi++; warm(Town.visitor(c)); } catch (e) { complain('warm', e); } }; // carved a few milliseconds at a time while the one before is at the door
 const silence = s => [['_wait', s * .6, true], ['_build'], ['_wait', s * .4]];
 /* ================= a choice ================= */
 const LATE = new Set(['admit', 'refuse', 'bundle', 'door', 'sleep', 'choose', 'ward', 'rest', 'accuse']); // the screen waits for the show
@@ -140,7 +142,7 @@ function order(name, data) { // a Town.act. Returns true when it was accepted
   flush(); if (run.phase === 'door' && oilT > 0) spill(); let ev; try { ev = Town.act(run, name, data); } catch (x) { complain('Town.act ' + name, x); return false; } keep(); if (bot) log.push(['>', name, data]);
   if (name === 'admit' || name === 'refuse' || name === 'bundle') { hold = null; const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(1.2 + Math.abs((run.seed ^ run.night * 31 ^ run.qi * 17) % 7) * .28)); lesson('answer'); }
   if (name === 'door') { const i = ev.findIndex(e => e[0] === 'knock'); if (i >= 0) ev.splice(i, 0, ...silence(run.night === 1 ? 2.6 : 2)); }
-  if (!LATE.has(name)) { refresh(); if (vis && V.visitor) vis = V.visitor; } if (name !== 'mark') Q.push(...ev); else sfx('pen'); if (!LATE.has(name) && name !== 'find') draw(); if (LATE.has(name)) heavy = stale = true; advance(0); return true;
+  if (!LATE.has(name)) { refresh(); if (vis && V.visitor) vis = V.visitor; } if (name !== 'mark') Q.push(...ev); else sfx('pen'); if (!LATE.has(name) && name !== 'find') draw(); if (LATE.has(name)) heavy = stale = true; if (name === 'accuse') { const e = ev.find(e => e[0] === 'reveal'); if (e) warm({ person: e[1] }); } advance(0); return true;
 }
 /* ---- the lamp burns only while there is someone to look at, and nothing covers them ---- */
 const burning = () => mode === 'door' && !!vis && !busy() && !away && !lost && !covered() && run && run.phase === 'door' && run.oil > 0 && !call('UI', 'saying');
@@ -216,11 +218,11 @@ In.on = (what, v) => {
 
 /* ================= the first night teaches by doing: five short lines, each once ================= */
 const LINES = [ // bit, who must be at the door, text
-  ['lamp', () => In.mode === 'touch' ? 'Drag the lamp to look closely. Drag it to an edge to see more.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. The notebook knows if the answer is true.'],
+  ['lamp', () => In.mode === 'touch' ? 'Drag the lamp to look. Go to an edge to see more.' : 'Move the lamp. Look at every part of them.'], ['look', () => (In.mode === 'touch' ? 'Tap' : 'Click') + ' any part to write down what you see there.'], ['ask', () => 'Ask a question. The notebook knows if the answer is true.'],
   ['tool', () => `Take a tool, then ${In.mode === 'touch' ? 'tap' : 'click'} them to try it.`], ['answer', () => 'Now decide. Let them in, or turn them away.'],
 ];
 let at = -1, swept = 0, lx = 0, ly = 0, teachT = 0;
-const learned = i => (taught >> i & 1) === 1; function teach(i) { if (i === at) return; at = i === null ? -1 : i; teachT = 0; call('UI', 'teach', at < 0 ? null : LINES[at][1]()); }
+const learned = i => (taught >> i & 1) === 1; function teach(i) { if (i === at) return; at = i === null ? -1 : i; teachT = 0; fitT = 0; call('UI', 'teach', at < 0 ? null : LINES[at][1]()); }
 function lesson(id) { const i = LINES.findIndex(l => l[0] === id); if (i < 0 || learned(i) || !run || run.night > 1) return; if (id === 'answer' && at >= 0 && at !== i) taught |= 1 << at; if (id === 'answer' && at !== i) { teach(null); save('taught', taught); return; } taught |= 1 << i; save('taught', taught); if (at === i) { teach(null); teachT = -1; } }
 function lessons(dt) {
   if (mode !== 'door' || bot || !opts.hints || taught === 31 || !run || run.night > 1 || busy() || !vis || covered()) { if (at >= 0 && !covered()) teach(null); return; } teachT += dt; if (at < 0) { if (teachT < .5) return; const next = LINES.findIndex((l, i) => !learned(i) && !(l[0] === 'tool' && vis.index === 0) && !(l[0] === 'ask' && !vis.left)); if (next < 0) return; swept = 0; lx = In.lamp.x; ly = In.lamp.y; return teach(next); }
@@ -236,7 +238,7 @@ function apply(k) {
 /* ================= pictures of people are painted while nothing is happening ================= */
 let paints = null, paintT = 2; const painted = new Set();
 function paint(dt) {
-  if (bot && turbo > 4 || lost || !['title', 'level', 'dusk', 'rooms', 'morning', 'settings'].includes(mode) || Q.length || waiting() || In.lamp.speed > 40) { paintT = Math.max(paintT, .35); return; } if ((paintT -= dt) > 0) return; if (!window.People || typeof People.portrait !== 'function') { paintT = 5; return; }
+  if (bot && turbo > 4 || lost || !['title', 'level', 'dusk', 'rooms', 'morning', 'settings'].includes(mode) || Q.length || waiting() || In.lamp.speed > 40 || window.People && People.waiting > 0) { paintT = Math.max(paintT, .35); return; } if ((paintT -= dt) > 0) return; if (!window.People || typeof People.portrait !== 'function') { paintT = 5; return; }
   if (!paints || !paints.length) { const l = V ? [...V.guests.map(g => g.id), ...Town.PEOPLE.map(p => p.id)] : Town.PEOPLE.map(p => p.id); paints = [...new Set(l)].filter(id => !painted.has(id)); if (!paints.length) { paintT = 20; return; } }
   const id = paints.shift(), t = performance.now(); painted.add(id); try { People.portrait(person(id), 160, 'calm'); } catch (e) { complain('People.portrait', e); } paintT = clamp((performance.now() - t) / 1000 * 4, .25, 3);
 }
@@ -256,7 +258,7 @@ function frame(t) {
     if (mode === 'door' && V) { call('UI', 'hud', V, dt); if ((slowT -= dt) < 0) { slowT = .12; const s = vis && call('Stage', 'spots'), m = s && s.mouth; call('Sound', 'lamp', m ? clamp(1 - Math.hypot(l.x - m[0], l.y - m[1]) / (innerHeight * .45), 0, 1) : 0); } } if (!lost) call('Stage', 'draw', dt); paint(dt);
   } catch (e) { complain('loop', e); }
 }
-function fit() { const r = call('UI', 'safe'); if (!r || !num(r.t, 0, 1e5)) return; const k = [r.t, r.b, r.l, r.r, innerWidth, innerHeight].map(Math.round).join(); if (k === seen) return; seen = k; call('Stage', 'safe', { t: r.t, b: r.b, l: r.l, r: r.r }); }
+function fit() { const r = call('UI', 'safe'); if (!r || !num(r.t, 0, 1e5)) return; if (mode === 'door' && innerWidth <= 640) { const e = at >= 0 && document.querySelector('#ui .teach'); if (e) r.t = Math.max(r.t, e.getBoundingClientRect().bottom); } /* the coaching line must not lie over the face it speaks of */ const k = [r.t, r.b, r.l, r.r, innerWidth, innerHeight].map(Math.round).join(); if (k === seen) return; seen = k; call('Stage', 'safe', { t: r.t, b: r.b, l: r.l, r: r.r }); }
 function weather() { const n = V ? V.night : 3; call('Stage', 'weather', { rain: clamp(.45 + n * .07, 0, 1), wind: clamp(.3 + n * .09, 0, 1), fog: V && V.twist === 'fog' ? .7 : .25 }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (oilT > 0) spill(); keep(); In.reset(); } call('Sound', 'pause', document.hidden); lastT = performance.now(); });
 addEventListener('blur', () => { away = true; }); addEventListener('focus', () => { away = false; }); addEventListener('pagehide', () => { if (oilT > 0) spill(); keep(); }); const turn = () => { call('Stage', 'size'); seen = null; fitT = 0; }; addEventListener('resize', turn); addEventListener('orientationchange', () => setTimeout(turn, 250)); calmQ.addEventListener?.('change', () => apply('calm'));
@@ -268,7 +270,7 @@ addEventListener('blur', () => { away = true; }); addEventListener('focus', () =
    run view errors log mode busy vis hold opts book taught at fps frames room */
 let how = 'sharp', playT = 0;
 function move(v, h) { // the next act of a player who reasons, or one who does not
-  if (v.phase === 'dusk') { if (h === 'sharp') { const s = Town.solve(run); if (s && s.who && !v.accused && v.guests.some(g => g.id === s.who) && Town.can(run, 'accuse', { who: s.who })) return ['accuse', { who: s.who }]; const a = !v.prep && Town.answerOmen && Town.answerOmen(run); if (a && a.prep) { const d = { id: a.prep, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } } if (h === 'accuse' && !v.accused && v.guests.length) return ['accuse', { who: v.guests[0].id }]; if (!v.prep) for (const id of v.preps) { const d = { id, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } return ['door', {}]; }
+  if (v.phase === 'dusk') { if (h === 'sharp') { const s = Town.solve(run); if (s && s.who && !v.accused && v.guests.some(g => g.id === s.who) && Town.can(run, 'accuse', { who: s.who, bundle: s.verdict === 'bundle' })) return ['accuse', { who: s.who, bundle: s.verdict === 'bundle' }]; const a = !v.prep && Town.answerOmen && Town.answerOmen(run); if (a && a.prep) { const d = { id: a.prep, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } } if (h === 'accuse' && !v.accused && v.guests.length) return ['accuse', { who: v.guests[0].id }]; if (!v.prep) for (const id of v.preps) { const d = { id, who: v.guests[0]?.id }; if (Town.can(run, 'prep', d)) return ['prep', d]; } return ['door', {}]; }
   if (v.phase === 'door') { if (h === 'open' || h === 'accuse') return ['admit', {}]; if (h === 'shut' || h === 'mixed' && (run.night + run.qi) % 3) return ['refuse', {}]; if (h === 'mixed') return ['admit', {}]; const s = Town.solve(run) || {}, p = (s.plan || []).find(a => ['ask', 'tool'].includes(a[0]) && Town.can(run, a[0], a[1])); if (p) return p; if (['admit', 'refuse', 'bundle'].includes(s.verdict) && Town.can(run, s.verdict, {})) return [s.verdict, {}]; return [/refuse|creature|out|no/.test(String(s.verdict)) ? 'refuse' : 'admit', {}]; }
   if (v.phase === 'rooms') return Town.can(run, 'sleep', {}) ? ['sleep', {}] : ['auto', {}]; if (v.siege) { const s = h === 'sharp' && Town.solve(run), p = s && (s.plan || []).find(a => a[0] === 'ward'); return p || ['ward', { id: v.siege.options[0] }]; } if (v.phase === 'night') return ['choose', { id: v.scene.options[0].id }]; if (v.phase === 'morning') { const e = v.evidence.find(e => !e.found && Town.can(run, 'find', { id: e.id })); return e && h === 'sharp' ? ['find', { id: e.id }] : ['rest', {}]; } return null;
 }
